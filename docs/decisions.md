@@ -258,6 +258,40 @@
 
 **Trade-offs:** Minimal overhead in request processing while guaranteeing consistent security headers and fail-fast production startup validation.
 
+## Decision 20: Catalogue Service Layer Architecture and Role-Gated Archive Visibility
+
+**Context:** Batch 4.1 introduces catalogue creation (`POST /api/items`), catalogue listing (`GET /api/items`), and item detail (`GET /api/items/<id>`). The system must enforce role restrictions (only librarians can create items or view archived items), validate input types and length boundaries, and handle identifying code uniqueness.
+
+**Selected:**
+1. **Service Layer Isolation (`ItemService`):** Place validation, normalization, and database transaction rollback handling in `app/services/item_service.py`, keeping the Blueprint route handlers strictly focused on request parsing and response formatting.
+2. **Role-Gated Archive Visibility:**
+   - Listing: By default, queries filter `is_archived == False`. Librarians may pass `?include_archived=true` or `?archived=true`. If a Member attempts to pass archive parameters, the request is rejected with `403 Forbidden`.
+   - Detail: If a Member requests an archived item ID, the service returns `404 Not Found` rather than `403 Forbidden`, preventing Members from probing for the existence of archived equipment.
+3. **Decoupled Availability Concept:** In accordance with Requirement 2 and Requirement 4, item archival is strictly separated from lending availability. The `Item` table contains no mutable `is_available` flag; availability will be computed dynamically from open loan records in Module 5.
+
+**Rejected alternatives:**
+- **Persisting an `is_available` boolean on the `items` table:** Vulnerable to state synchronization drift between loan records and item flags during concurrent transactions.
+- **Returning HTTP 403 when a Member queries an archived item by ID:** Discloses that the item ID exists in the system, leaking operational information.
+
+**Trade-offs:** Returning 404 for archived items to members requires a role-aware check in `get_item_by_id`, but adheres to defense-in-depth principles.
+
+## Decision 21: Open-Loan Archival Barrier and Soft-Archival Historical Integrity
+
+**Context:** Batch 4.2 implements item editing (`PATCH /api/items/<id>`), archiving (`POST /api/items/<id>/archive`), and restoration (`POST /api/items/<id>/restore`). Requirement 2 dictates that catalogue items can be archived and restored without deleting associated loans or custodians. Additionally, an item cannot be manually archived while actively in use.
+
+**Selected:**
+1. **Open-Loan Archival Barrier:** Query the `loans` table before executing manual item archiving. If any loan exists for this item in `'requested'` or `'issued'` status, reject the request with `HTTP 409 Conflict`. Items can only be manually archived when all loans are in terminal states (`'returned'` or `'lost'`).
+2. **Zero Cascading Deletions:** Use soft-archiving (`is_archived = True`, `archived_at = now()`) exclusively. No permanent deletion endpoint is implemented. Database foreign keys from `loans` and `item_custodians` point to `items.id` with `ondelete="RESTRICT"`, preventing accidental cascade drops.
+3. **Partial Updates with Code Retention:** The `PATCH` endpoint accepts partial updates, allowing librarians to update `title` or `category` without triggering uniqueness errors on the existing `code`. If `code` changes, uniqueness is validated across all active and archived items.
+4. **Idempotent Transitions:** Repeated calls to archive an already archived item or restore an already active item return `200 OK` with descriptive state messages rather than erroring.
+
+**Rejected alternatives:**
+- **Silently canceling or terminating open loans upon item archiving:** Destroys active borrower tracking and corrupts audit accountability. Open loans must be properly returned or marked lost before archiving.
+- **Physical deletion (`DELETE /api/items/<id>`):** Violates Requirement 2 and corrupts historical audit trails.
+- **Requiring full representation on updates (`PUT` only):** Forcing clients to provide unchanged fields increases race condition windows and unnecessary client payload size.
+
+**Trade-offs:** Checking open loans adds a fast indexed query (`item_id` index on `loans`) prior to archival, but guarantees business process integrity.
+
 ---
 
 *Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*

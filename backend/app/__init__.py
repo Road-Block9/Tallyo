@@ -117,9 +117,11 @@ def create_app(config_name=None, config_override=None):
     # Register API blueprints
     from app.routes.auth import auth_bp
     from app.routes.health import health_bp
+    from app.routes.items import items_bp
 
     app.register_blueprint(health_bp)
     app.register_blueprint(auth_bp)
+    app.register_blueprint(items_bp)
 
     # 404 handler ensuring /api routes always return JSON errors
     @app.errorhandler(404)

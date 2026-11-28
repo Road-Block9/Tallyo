@@ -1,0 +1,127 @@
+from flask import Blueprint, jsonify, request
+from flask_login import current_user, login_required
+
+from app.services.item_service import ItemService
+from app.utils.rbac import librarian_required
+
+items_bp = Blueprint("items", __name__, url_prefix="/api/items")
+
+
+@items_bp.route("", methods=["POST"])
+@librarian_required
+def create_item():
+    """Create a new catalogue equipment item (Librarian-only)."""
+    data = request.get_json(silent=True)
+    if data is None:
+        return jsonify({"error": "Bad Request", "message": "JSON body required."}), 400
+
+    item_data, error_resp, status_code = ItemService.create_item(data)
+    if error_resp:
+        return jsonify(error_resp), status_code
+
+    return (
+        jsonify(
+            {
+                "message": "Item created successfully.",
+                "item": item_data,
+            }
+        ),
+        201,
+    )
+
+
+@items_bp.route("", methods=["GET"])
+@login_required
+def list_items():
+    """List catalogue equipment items."""
+    include_archived = request.args.get("include_archived", "").lower() in (
+        "true",
+        "1",
+        "yes",
+    )
+    archived_only = request.args.get("archived", "").lower() in ("true", "1", "yes")
+
+    items_list, error_resp, status_code = ItemService.get_items(
+        include_archived=include_archived,
+        archived_only=archived_only,
+        user_role=current_user.role,
+    )
+    if error_resp:
+        return jsonify(error_resp), status_code
+
+    return jsonify({"items": items_list}), 200
+
+
+@items_bp.route("/<int:item_id>", methods=["GET"])
+@login_required
+def get_item_detail(item_id: int):
+    """Retrieve detailed catalogue item information."""
+    item_data, error_resp, status_code = ItemService.get_item_by_id(
+        item_id=item_id,
+        user_role=current_user.role,
+    )
+    if error_resp:
+        return jsonify(error_resp), status_code
+
+    return jsonify({"item": item_data}), 200
+
+
+@items_bp.route("/<int:item_id>", methods=["PATCH"])
+@librarian_required
+def update_item(item_id: int):
+    """Partially update an existing catalogue equipment item (Librarian-only)."""
+    data = request.get_json(silent=True)
+    if data is None:
+        return jsonify({"error": "Bad Request", "message": "JSON body required."}), 400
+
+    item_data, error_resp, status_code = ItemService.update_item(item_id, data)
+    if error_resp:
+        return jsonify(error_resp), status_code
+
+    return (
+        jsonify(
+            {
+                "message": "Item updated successfully.",
+                "item": item_data,
+            }
+        ),
+        200,
+    )
+
+
+@items_bp.route("/<int:item_id>/archive", methods=["POST"])
+@librarian_required
+def archive_item(item_id: int):
+    """Archive a catalogue equipment item (Librarian-only)."""
+    item_data, error_resp, status_code, message = ItemService.archive_item(item_id)
+    if error_resp:
+        return jsonify(error_resp), status_code
+
+    return (
+        jsonify(
+            {
+                "message": message,
+                "item": item_data,
+            }
+        ),
+        status_code,
+    )
+
+
+@items_bp.route("/<int:item_id>/restore", methods=["POST"])
+@librarian_required
+def restore_item(item_id: int):
+    """Restore an archived catalogue equipment item (Librarian-only)."""
+    item_data, error_resp, status_code, message = ItemService.restore_item(item_id)
+    if error_resp:
+        return jsonify(error_resp), status_code
+
+    return (
+        jsonify(
+            {
+                "message": message,
+                "item": item_data,
+            }
+        ),
+        status_code,
+    )

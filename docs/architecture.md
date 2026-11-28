@@ -61,9 +61,17 @@ Tallyo is a **Layered Modular Monolith** — a full-stack web application consis
 ### Business Logic / Service Layer
 
 - **Responsibility:** Domain logic organized around business capabilities.
-- **Planned service domains:**
-  - Authentication and accounts
-  - Catalogue management
+- **Catalogue Management Flow (`ItemService`):**
+  - `POST /api/items`: Restricted to Librarians (`@librarian_required`). Validates string types, non-empty whitespace-trimmed fields, length limits (title <= 255, category <= 100, code <= 50), and unique code constraints. Client-supplied IDs, timestamps, and archive state are strictly disregarded.
+  - `GET /api/items`: Authenticated users (`@login_required`). Returns active items by default. Librarians can retrieve archived items via `?include_archived=true` or `?archived=true`; member requests specifying archive parameters are rejected with HTTP 403 Forbidden. Results use deterministic ordering (`ORDER BY id ASC`).
+  - `GET /api/items/<item_id>`: Authenticated users (`@login_required`). Active items are accessible to both Librarians and Members. Archived items are accessible to Librarians but return HTTP 404 Not Found to Members to prevent status probing.
+  - `PATCH /api/items/<item_id>`: Restricted to Librarians (`@librarian_required`). Allows partial updates to `title`, `category`, and `code`. Enforces string types, non-empty whitespace-trimmed values, length boundaries, and unique code checks (allowing retention of current code). Disallows direct mutation of IDs, archive status, or timestamps.
+  - `POST /api/items/<item_id>/archive`: Restricted to Librarians (`@librarian_required`). Checks for active or requested loans (`status IN ('requested', 'issued')`); if present, rejects with HTTP 409 Conflict. Performs soft-archiving (`is_archived = True`, `archived_at = now()`) while preserving all historical loans, events, and custodian relationships. Idempotent on repeated calls.
+  - `POST /api/items/<item_id>/restore`: Restricted to Librarians (`@librarian_required`). Restores archived item to active status (`is_archived = False`, `archived_at = None`), re-enabling default catalogue visibility. Idempotent on repeated calls.
+  - **Decoupled Lending Availability:** Item archival is strictly decoupled from lending availability. Item models contain no persisted `is_available` column; lending availability will be dynamically evaluated from open loan records in Module 5.
+- **Service domains:**
+  - Authentication and accounts (`AuthService`)
+  - Catalogue management (`ItemService`)
   - Loan management and lifecycle validation
   - Custodian assignments
   - Audit history

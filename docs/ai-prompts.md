@@ -119,6 +119,24 @@ This document records actual AI-assisted development prompts in chronological or
   - `Pytest`: Executed full 57-test suite (47 passed, 10 live PostgreSQL tests skipped cleanly when offline).
 - **Outcome:** Hardened `AuthService.authenticate_user` with constant-time dummy password verification; added `@auth_bp.after_request` anti-caching headers; connected `ProductionConfig.init_app` validation hook; added 2 security regression tests; verified health endpoint; finalized Session 1 review.
 
+### Prompt 17: Module 4 Batch 4.1 — Catalogue Creation and Retrieval
+- **Purpose:** Implement catalogue creation (`POST /api/items`), catalogue listing (`GET /api/items`), and item detail (`GET /api/items/<id>`). Enforce librarian-only creation, globally unique identifying code validation, whitespace normalization, role-gated archive retrieval, and 404 masking for inaccessible archived items.
+- **Skills Invoked:**
+  - `superpowers`: Structured incremental design (model serialization -> domain service -> routes -> comprehensive tests).
+  - `supabase-postgres-best-practices`: Preserved clean unique constraints, deterministic indexed ordering (`ORDER BY id ASC`), and transactional integrity with rollback on uniqueness conflicts.
+  - `Ruff`: Linted and verified all newly created and updated files (All checks passed).
+  - `Pytest`: Ran 73 total tests (63 passed, 10 live PostgreSQL tests skipped cleanly when offline).
+- **Outcome:** Implemented `backend/app/services/item_service.py`, `backend/app/routes/items.py`, added `to_dict()` on `Item` model, registered `items_bp` in application factory, and added 18 tests in `backend/tests/test_items.py`. All tests passing.
+
+### Prompt 18: Module 4 Batch 4.2 — Item Editing, Archiving and Restoration
+- **Purpose:** Implement item partial editing (`PATCH /api/items/<id>`), archiving (`POST /api/items/<id>/archive`), and restoration (`POST /api/items/<id>/restore`). Enforce librarian-only permissions, open-loan archival rejection (`status IN ('requested', 'issued')` -> 409 Conflict), soft-deletion historical record preservation, and idempotent transitions.
+- **Skills Invoked:**
+  - `superpowers`: Structured incremental implementation and comprehensive test coverage.
+  - `supabase-postgres-best-practices`: Applied transactional boundaries, foreign key preservation with `RESTRICT`, and open loan status querying.
+  - `Ruff`: Linted and verified all Python files (All checks passed).
+  - `Pytest`: Ran 90 total tests (80 passed, 10 live PostgreSQL tests skipped cleanly when offline).
+- **Outcome:** Implemented `update_item()`, `archive_item()`, and `restore_item()` in `backend/app/services/item_service.py`, added routes in `backend/app/routes/items.py`, updated `archive()` and `restore()` on `Item` model, and added 17 new tests in `backend/tests/test_items.py`. All tests passing.
+
 ## AI Errors and Corrections
 
 - **Sandbox Network Restriction During Package Installation:** The initial execution of `pip install` in the default sandbox failed with `Errno 11001 getaddrinfo failed` because the sandbox blocks external network calls. Identified as standard sandbox security behavior; resolved by running the dependency installation with network access enabled as per development environment guidelines.

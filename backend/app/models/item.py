@@ -50,11 +50,26 @@ class Item(db.Model):
         """Marks the catalogue item as archived with timestamp."""
         self.is_archived = True
         self.archived_at = datetime.now(UTC)
+        self.updated_at = datetime.now(UTC)
 
     def restore(self):
         """Restores an archived catalogue item."""
         self.is_archived = False
         self.archived_at = None
+        self.updated_at = datetime.now(UTC)
+
+    def to_dict(self):
+        """Serialize catalogue item to dictionary."""
+        return {
+            "id": self.id,
+            "title": self.title,
+            "category": self.category,
+            "code": self.code,
+            "is_archived": self.is_archived,
+            "archived_at": self.archived_at.isoformat() if self.archived_at else None,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
 
     def __repr__(self):
         status = "archived" if self.is_archived else "active"

@@ -5,7 +5,7 @@
 | Session | Focus | Estimated Time | Status |
 |---------|-------|---------------|--------|
 | 1 | Project Foundation | ~2 hours | 🟢 Completed (~3h 40m actual) |
-| 2 | Core Lending System | ~2 hours | ⬜ Next Up |
+| 2 | Core Lending System | ~2 hours | 🟡 In Progress |
 | 3 | Management Features | ~2 hours | ⬜ Not Started |
 | 4 | Operations and Analytics | ~2 hours | ⬜ Not Started |
 | 5 | Frontend Integration | ~2 hours | ⬜ Not Started |
@@ -126,8 +126,28 @@
 
 ### Module 4 — Catalogue Management
 - **Scope:** CRUD operations for items, archiving/restoring, code uniqueness validation.
-- **Status:** ⬜ Next Up
+- **Status:** 🟡 In Progress
 - **Estimated time:** 45–60 minutes
+- **Batch 4.1 Progress:**
+  - Implemented `ItemService` in `backend/app/services/item_service.py` with whitespace normalization, input type validation, length bounds, code uniqueness conflict handling, and safe transaction rollbacks.
+  - Implemented `POST /api/items` (Librarian-only) creating non-archived items with server-generated timestamps and IDs.
+  - Implemented `GET /api/items` for authenticated users with default active item filtering, deterministic ID ordering, and librarian-only archive query parameter support (`?include_archived=true`, `?archived=true`).
+  - Implemented `GET /api/items/<item_id>` returning item details with role-based accessibility gating (members receive 404 for archived items).
+  - Added `to_dict()` serialization on `Item` model.
+  - Registered `items_bp` blueprint in `backend/app/__init__.py`.
+  - Added 18 unit and integration tests in `backend/tests/test_items.py` (73 total tests: 63 passed, 10 live PostgreSQL tests skipped cleanly).
+  - Ruff linter clean.
+  - Duration: ~20 minutes.
+- **Batch 4.2 Progress:**
+  - Implemented partial item editing (`PATCH /api/items/<item_id>`) with validation, length checks, self-retained code support, and uniqueness verification across active and archived records.
+  - Implemented item archiving (`POST /api/items/<item_id>/archive`) restricted to Librarians with an open-loan barrier rejecting items with `requested` or `issued` loans with HTTP 409 Conflict.
+  - Implemented item restoration (`POST /api/items/<item_id>/restore`) restoring active status and re-enabling regular catalogue listing without losing historical relationships.
+  - Guaranteed idempotent/consistent responses for repeated archive and restoration requests.
+  - Added 17 unit and integration tests in `backend/tests/test_items.py` (35 total item tests, 90 total test suite tests: 80 passed, 10 live PostgreSQL tests skipped cleanly).
+  - Ruff linter clean.
+  - Duration: ~20 minutes.
+- **Batch 4.3 (Next Up):**
+  - Catalogue Management Verification, Edge Cases, and Documentation Review (or Module 4 final review).
 
 ### Module 5 — Loan Management
 - **Scope:** Loan lifecycle (request → issue → return/lost), availability enforcement, concurrency protection, auto-archive on lost.
