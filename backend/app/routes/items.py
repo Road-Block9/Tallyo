@@ -143,6 +143,17 @@ def get_item_loans(item_id: int):
     return jsonify({"item_id": item_id, "loans": loans_data}), 200
 
 
+@items_bp.route("/<int:item_id>/custodians", methods=["GET"])
+@librarian_required
+def get_item_custodians(item_id: int):
+    """Retrieve all Librarians assigned as custodians of an equipment item (Librarian-only)."""
+    data, error_resp, status_code = CustodianService.get_item_custodians(item_id)
+    if error_resp:
+        return jsonify(error_resp), status_code
+
+    return jsonify(data), status_code
+
+
 @items_bp.route("/<int:item_id>/custodians", methods=["POST"])
 @librarian_required
 def assign_custodian(item_id: int):

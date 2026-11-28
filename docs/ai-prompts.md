@@ -226,6 +226,15 @@ This document records actual AI-assisted development prompts in chronological or
   - `Pytest`: Created dedicated test suite `backend/tests/test_custodians.py` (20 tests passed).
 - **Outcome:** Implemented `CustodianService` and routes in `backend/app/routes/items.py`; verified all 20 custodian tests; updated documentation (`docs/plan.md`, `docs/architecture.md`, `docs/schema.md`, `docs/decisions.md` [Decision 31], `docs/ai-prompts.md`).
 
+### Prompt 28: Module 7 Batch 7.2 — Dedicated Custodian List and Item Associations
+- **Purpose:** Implement dedicated custodian listing API (`GET /api/custodians`), individual custodian item associations API (`GET /api/custodians/<custodian_id>/items`), item custodian retrieval API (`GET /api/items/<item_id>/custodians`), and catalogue response integration for Librarians with single-query batch relationship loading. Ensure strict privacy redaction for Members and zero N+1 database queries.
+- **Skills Invoked:**
+  - `supabase-postgres-best-practices`: Relationship aggregation (`func.count(case(...))`), many-to-many queries, batch loading to avoid N+1 queries, and index-backed query design.
+  - `superpowers`: Test-driven development, incremental verification, regression auditing.
+  - `Ruff`: Checked all modified Python files (All checks passed).
+  - `Pytest`: Expanded `backend/tests/test_custodians.py` to 31 tests; executed full 217-test regression suite (200 passed, 17 skipped offline).
+- **Outcome:** Implemented custodian endpoints across `custodians_bp` and `items_bp`; integrated batch custodian loading in `ItemService.get_items` and `get_item_by_id`; omitted custodians for Members; recorded Decision 32; updated all documentation files.
+
 ## AI Errors and Corrections
 
 - **Sandbox Network Restriction During Package Installation:** The initial execution of `pip install` in the default sandbox failed with `Errno 11001 getaddrinfo failed` because the sandbox blocks external network calls. Identified as standard sandbox security behavior; resolved by running the dependency installation with network access enabled as per development environment guidelines.

@@ -480,6 +480,23 @@
 
 **Trade-offs:** Managing custodians through an association table requires managing composite relationships, but provides maximum operational flexibility without modifying the core role authorization system.
 
+## Decision 32: Database-Level Custodian Assignment Aggregation, Batch Catalogue Relationship Loading, and Member Privacy Redaction
+
+**Context:** Requirement 5 requires dedicated custodian listing with assignment counts, retrieval of items per custodian, and displaying custodians on catalogue items. We must avoid N+1 queries, avoid persisting redundant count columns, and prevent exposing staff contact information to borrowing members.
+
+**Selected:**
+1. **Dynamic Database Aggregation (`GET /api/custodians`):** Instead of storing redundant item counts on user records or executing separate count queries for each Librarian, `CustodianService.get_custodians` executes a single aggregated query with conditional counting (`COUNT(CASE WHEN items.is_archived = false THEN 1 END)`). This accurately computes active, archived, and total assignment counts in one query ($O(1)$ database trips) while including librarians with zero assignments.
+2. **Batch Catalogue Loading (`GET /api/items`):** In the catalogue listing endpoint, when accessed by a Librarian, assigned custodians are loaded via a single batch join on `item_custodians.c.item_id.in_(item_ids)` and `users`. Custodians are mapped to item dictionaries in Python memory, completely eliminating N+1 query overhead.
+3. **Role-Based Member Privacy Redaction:** Custodianship information is included exclusively in catalogue responses accessed by Librarians (`user_role == 'librarian'`). For Members (`user_role == 'member'`), `custodians` is omitted from both listing and detail responses to prevent harvesting of staff email addresses or operational metadata.
+4. **Availability Calculation on Custodian Items:** When retrieving items assigned to an individual custodian (`GET /api/custodians/<id>/items`), derived availability is evaluated dynamically using a single query for open loan IDs, mirroring the standard catalogue availability contract.
+
+**Rejected alternatives:**
+- **Persisting `active_items_count` on `User` table:** Causes denormalization anomalies, requires triggers or distributed increments, and introduces sync bugs on item archival or restoration.
+- **Executing count queries per librarian (N+1):** Degrades API throughput linearly with the number of staff members.
+- **Exposing custodian contact details to members:** Violates role-based privacy principles by leaking internal staff emails to general members.
+
+**Trade-offs:** Conditional aggregation requires careful SQL group-by syntax, but delivers maximum query performance and data consistency with zero schema overhead.
+
 ---
 
 *Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*

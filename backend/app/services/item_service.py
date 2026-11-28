@@ -1,8 +1,11 @@
+from collections import defaultdict
 from datetime import UTC, datetime
 
 from app import db
+from app.models.custodian import item_custodians
 from app.models.item import Item
 from app.models.loan import Loan
+from app.models.user import User
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import joinedload
 
@@ -154,12 +157,34 @@ class ItemService:
             .filter(Loan.status.in_(["requested", "issued"]))
             .all()
         }
-        items_data = [
-            item.to_dict(
+
+        # Single batch query to load custodians for all items when requested by Librarians (avoids N+1)
+        custodians_by_item = defaultdict(list)
+        if user_role == "librarian" and items:
+            item_ids = [item.id for item in items]
+            custodian_rows = (
+                db.session.query(
+                    item_custodians.c.item_id,
+                    User.id,
+                    User.email,
+                )
+                .join(User, User.id == item_custodians.c.user_id)
+                .filter(item_custodians.c.item_id.in_(item_ids))
+                .order_by(User.id.asc())
+                .all()
+            )
+            for i_id, u_id, u_email in custodian_rows:
+                custodians_by_item[i_id].append({"id": u_id, "email": u_email})
+
+        items_data = []
+        for item in items:
+            d = item.to_dict(
                 is_available=(not item.is_archived and item.id not in open_loan_item_ids)
             )
-            for item in items
-        ]
+            if user_role == "librarian":
+                d["custodians"] = custodians_by_item.get(item.id, [])
+            items_data.append(d)
+
         return items_data, None, 200
 
     @staticmethod
@@ -181,7 +206,17 @@ class ItemService:
             .first()
             is not None
         )
-        return item.to_dict(is_available=(not item.is_archived and not has_open_loan)), None, 200
+        d = item.to_dict(is_available=(not item.is_archived and not has_open_loan))
+        if user_role == "librarian":
+            custodian_rows = (
+                db.session.query(User.id, User.email)
+                .join(item_custodians, item_custodians.c.user_id == User.id)
+                .filter(item_custodians.c.item_id == item.id)
+                .order_by(User.id.asc())
+                .all()
+            )
+            d["custodians"] = [{"id": r[0], "email": r[1]} for r in custodian_rows]
+        return d, None, 200
 
     @staticmethod
     def update_item(item_id: int, data: dict) -> tuple[dict | None, dict | None, int]:

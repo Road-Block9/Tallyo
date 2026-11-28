@@ -255,8 +255,17 @@
   - Created dedicated test suite `backend/tests/test_custodians.py` (20 tests passed).
   - Ruff linter clean.
   - Duration: ~15 minutes.
-- **Batch 7.2 (Next Up):**
-  - Custodian Listing, Item Association Retrieval, and Invariant Verification.
+- **Batch 7.2 Progress:**
+  - Implemented dedicated custodian listing API (`GET /api/custodians`) in `CustodianService` and `backend/app/routes/custodians.py`, returning all Librarians with dynamically aggregated counts (`active_items_count`, `archived_items_count`, `total_items_count`).
+  - Implemented individual custodian item association API (`GET /api/custodians/<custodian_id>/items`), returning all assigned items with derived lending availability.
+  - Implemented item custodian retrieval API (`GET /api/items/<item_id>/custodians`), returning assigned Librarians with timestamps.
+  - Integrated custodians into catalogue responses (`GET /api/items`, `GET /api/items/<id>`) for Librarians with single-query batch loading (zero N+1 queries); omitted for Members to protect staff privacy.
+  - Expanded `backend/tests/test_custodians.py` to 31 tests covering count accuracy, item associations, empty collections, Member gating, and lifecycle reflection.
+  - Full test suite: 217 tests (200 passed, 17 skipped offline).
+  - Ruff linter clean.
+  - Duration: ~20 minutes.
+- **Batch 7.3 (Next Up):**
+  - Custodian Verification, Invariant Enforcement, and Edge Cases.
 
 ### Module 8 — Loan Search, Filters, Sorting, Pagination
 ### Module 9 — Overdue Alerts and Dismissals

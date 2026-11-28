@@ -497,3 +497,299 @@ def test_custodian_assignments_survive_archival_and_restoration(client, custodia
     with custodian_app.app_context():
         assoc = db.session.query(item_custodians).filter_by(item_id=item_id, user_id=lib1_id).first()
         assert assoc is not None
+
+
+# ---------------------------------------------------------------------------
+# Dedicated Custodian Listing API Tests (Batch 7.2)
+# ---------------------------------------------------------------------------
+
+
+def test_unauthenticated_custodian_listing_and_association_rejected(client, custodian_app):
+    """Unauthenticated requests to custodian endpoints receive HTTP 401 Unauthorized."""
+    with custodian_app.app_context():
+        item = create_test_item("CUST-LIST-UNAUTH-01")
+        item_id = item.id
+
+    assert client.get("/api/custodians").status_code == 401
+    assert client.get("/api/custodians/1/items").status_code == 401
+    assert client.get(f"/api/items/{item_id}/custodians").status_code == 401
+
+
+def test_member_cannot_access_custodian_endpoints(client, custodian_app):
+    """Members cannot access dedicated custodian management endpoints (HTTP 403 Forbidden)."""
+    with custodian_app.app_context():
+        item = create_test_item("CUST-LIST-MEM-01")
+        item_id = item.id
+        lib1 = User.query.filter_by(email="lib1@tallyo.dev").first()
+        lib1_id = lib1.id
+
+    login_user(client, "member1@tallyo.dev")
+    assert client.get("/api/custodians").status_code == 403
+    assert client.get(f"/api/custodians/{lib1_id}/items").status_code == 403
+    assert client.get(f"/api/items/{item_id}/custodians").status_code == 403
+
+
+def test_librarian_can_retrieve_custodian_list_with_accurate_counts(client, custodian_app):
+    """Librarians retrieve dedicated custodian list with database-aggregated assignment counts."""
+    with custodian_app.app_context():
+        # Provision a third librarian who has 0 items
+        AuthService.create_librarian("lib3@tallyo.dev", "Password123!")
+
+        lib1_id = User.query.filter_by(email="lib1@tallyo.dev").first().id
+        lib2_id = User.query.filter_by(email="lib2@tallyo.dev").first().id
+        lib3_id = User.query.filter_by(email="lib3@tallyo.dev").first().id
+
+        # Item 1: active (assigned to lib1 and lib2)
+        i1 = create_test_item("CUST-CNT-01", is_archived=False)
+        # Item 2: archived (assigned to lib1)
+        i2 = create_test_item("CUST-CNT-02", is_archived=True)
+        # Item 3: active (assigned to lib1)
+        i3 = create_test_item("CUST-CNT-03", is_archived=False)
+
+        now = datetime.now(UTC)
+        db.session.execute(item_custodians.insert().values(item_id=i1.id, user_id=lib1_id, assigned_at=now))
+        db.session.execute(item_custodians.insert().values(item_id=i1.id, user_id=lib2_id, assigned_at=now))
+        db.session.execute(item_custodians.insert().values(item_id=i2.id, user_id=lib1_id, assigned_at=now))
+        db.session.execute(item_custodians.insert().values(item_id=i3.id, user_id=lib1_id, assigned_at=now))
+        db.session.commit()
+
+    login_user(client, "lib1@tallyo.dev")
+    res = client.get("/api/custodians")
+    assert res.status_code == 200
+    data = res.get_json()
+    assert "custodians" in data
+    custodians = data["custodians"]
+
+    # Verify only librarians appear (members excluded)
+    emails = [c["email"] for c in custodians]
+    assert "lib1@tallyo.dev" in emails
+    assert "lib2@tallyo.dev" in emails
+    assert "lib3@tallyo.dev" in emails
+    assert "member1@tallyo.dev" not in emails
+    assert "member2@tallyo.dev" not in emails
+
+    # Map by user ID
+    c_map = {c["id"]: c for c in custodians}
+
+    # lib1: 2 active (i1, i3), 1 archived (i2) -> total 3
+    assert c_map[lib1_id]["active_items_count"] == 2
+    assert c_map[lib1_id]["archived_items_count"] == 1
+    assert c_map[lib1_id]["total_items_count"] == 3
+
+    # lib2: 1 active (i1), 0 archived -> total 1
+    assert c_map[lib2_id]["active_items_count"] == 1
+    assert c_map[lib2_id]["archived_items_count"] == 0
+    assert c_map[lib2_id]["total_items_count"] == 1
+
+    # lib3: 0 active, 0 archived -> total 0
+    assert c_map[lib3_id]["active_items_count"] == 0
+    assert c_map[lib3_id]["archived_items_count"] == 0
+    assert c_map[lib3_id]["total_items_count"] == 0
+
+
+def test_librarian_can_retrieve_individual_custodian_items(client, custodian_app):
+    """Retrieve all catalogue items assigned to a specific Librarian with derived availability."""
+    with custodian_app.app_context():
+        lib1_id = User.query.filter_by(email="lib1@tallyo.dev").first().id
+        i1 = create_test_item("CUST-ITEMASSOC-01", title="Spectrum Analyzer", is_archived=False)
+        i2 = create_test_item("CUST-ITEMASSOC-02", title="Archived Lens", is_archived=True)
+        now = datetime.now(UTC)
+        db.session.execute(item_custodians.insert().values(item_id=i1.id, user_id=lib1_id, assigned_at=now))
+        db.session.execute(item_custodians.insert().values(item_id=i2.id, user_id=lib1_id, assigned_at=now))
+        db.session.commit()
+        i1_id = i1.id
+        i2_id = i2.id
+
+    login_user(client, "lib2@tallyo.dev")
+    res = client.get(f"/api/custodians/{lib1_id}/items")
+    assert res.status_code == 200
+    data = res.get_json()
+    assert data["custodian_id"] == lib1_id
+    items = data["items"]
+    assert len(items) == 2
+    item_ids = [it["id"] for it in items]
+    assert item_ids == [i1_id, i2_id]
+
+    # Verify attributes and derived availability
+    item_map = {it["id"]: it for it in items}
+    assert item_map[i1_id]["title"] == "Spectrum Analyzer"
+    assert item_map[i1_id]["is_archived"] is False
+    assert item_map[i1_id]["is_available"] is True
+
+    assert item_map[i2_id]["title"] == "Archived Lens"
+    assert item_map[i2_id]["is_archived"] is True
+    assert item_map[i2_id]["is_available"] is False
+
+
+def test_individual_custodian_zero_items_returns_empty_collection(client, custodian_app):
+    """Librarian with zero assigned items returns 200 OK with empty items list."""
+    with custodian_app.app_context():
+        lib2_id = User.query.filter_by(email="lib2@tallyo.dev").first().id
+
+    login_user(client, "lib1@tallyo.dev")
+    res = client.get(f"/api/custodians/{lib2_id}/items")
+    assert res.status_code == 200
+    data = res.get_json()
+    assert data["custodian_id"] == lib2_id
+    assert data["items"] == []
+
+
+def test_get_custodian_items_nonexistent_or_ineligible_returns_404(client, custodian_app):
+    """Requesting items for a nonexistent user or a member returns HTTP 404 Not Found."""
+    with custodian_app.app_context():
+        mem1_id = User.query.filter_by(email="member1@tallyo.dev").first().id
+
+    login_user(client, "lib1@tallyo.dev")
+
+    # Nonexistent user
+    res_none = client.get("/api/custodians/999999/items")
+    assert res_none.status_code == 404
+    assert "not found" in res_none.get_json()["message"].lower()
+
+    # Member user (ineligible)
+    res_mem = client.get(f"/api/custodians/{mem1_id}/items")
+    assert res_mem.status_code == 404
+    assert "not found" in res_mem.get_json()["message"].lower()
+
+
+def test_item_custodian_retrieval_api(client, custodian_app):
+    """GET /api/items/<item_id>/custodians retrieves all custodians of an item."""
+    with custodian_app.app_context():
+        item = create_test_item("CUST-ITEMCUST-01")
+        item_id = item.id
+        lib1_id = User.query.filter_by(email="lib1@tallyo.dev").first().id
+        lib2_id = User.query.filter_by(email="lib2@tallyo.dev").first().id
+
+        now = datetime.now(UTC)
+        db.session.execute(item_custodians.insert().values(item_id=item_id, user_id=lib1_id, assigned_at=now))
+        db.session.execute(item_custodians.insert().values(item_id=item_id, user_id=lib2_id, assigned_at=now))
+        db.session.commit()
+
+    login_user(client, "lib1@tallyo.dev")
+    res = client.get(f"/api/items/{item_id}/custodians")
+    assert res.status_code == 200
+    data = res.get_json()
+    assert data["item_id"] == item_id
+    custs = data["custodians"]
+    assert len(custs) == 2
+    assert [c["id"] for c in custs] == [lib1_id, lib2_id]
+    assert custs[0]["email"] == "lib1@tallyo.dev"
+    assert custs[0]["role"] == "librarian"
+    assert custs[0]["assigned_at"] is not None
+    assert "password_hash" not in custs[0]
+
+
+def test_item_without_custodians_returns_empty_collection(client, custodian_app):
+    """GET /api/items/<item_id>/custodians returns empty list when item has no custodians."""
+    with custodian_app.app_context():
+        item = create_test_item("CUST-NOCUST-01")
+        item_id = item.id
+
+    login_user(client, "lib1@tallyo.dev")
+    res = client.get(f"/api/items/{item_id}/custodians")
+    assert res.status_code == 200
+    data = res.get_json()
+    assert data["item_id"] == item_id
+    assert data["custodians"] == []
+
+
+def test_item_custodians_nonexistent_item_returns_404(client, custodian_app):
+    """GET /api/items/999999/custodians returns HTTP 404 Not Found."""
+    login_user(client, "lib1@tallyo.dev")
+    res = client.get("/api/items/999999/custodians")
+    assert res.status_code == 404
+
+
+def test_catalogue_response_integration_librarian_vs_member(client, custodian_app):
+    """Librarian catalogue responses include custodians; Member responses do not expose them."""
+    with custodian_app.app_context():
+        item = create_test_item("CUST-INTEG-01")
+        item_id = item.id
+        lib1_id = User.query.filter_by(email="lib1@tallyo.dev").first().id
+        now = datetime.now(UTC)
+        db.session.execute(item_custodians.insert().values(item_id=item_id, user_id=lib1_id, assigned_at=now))
+        db.session.commit()
+
+    # 1. Librarian view: GET /api/items
+    login_user(client, "lib2@tallyo.dev")
+    res_lib_list = client.get("/api/items")
+    assert res_lib_list.status_code == 200
+    lib_item = next(it for it in res_lib_list.get_json()["items"] if it["id"] == item_id)
+    assert "custodians" in lib_item
+    assert len(lib_item["custodians"]) == 1
+    assert lib_item["custodians"][0]["id"] == lib1_id
+    assert lib_item["custodians"][0]["email"] == "lib1@tallyo.dev"
+
+    # Librarian detail view: GET /api/items/<id>
+    res_lib_detail = client.get(f"/api/items/{item_id}")
+    assert res_lib_detail.status_code == 200
+    assert "custodians" in res_lib_detail.get_json()["item"]
+    assert res_lib_detail.get_json()["item"]["custodians"][0]["email"] == "lib1@tallyo.dev"
+
+    # 2. Member view: GET /api/items
+    login_user(client, "member1@tallyo.dev")
+    res_mem_list = client.get("/api/items")
+    assert res_mem_list.status_code == 200
+    mem_item = next(it for it in res_mem_list.get_json()["items"] if it["id"] == item_id)
+    assert "custodians" not in mem_item
+
+    # Member detail view: GET /api/items/<id>
+    res_mem_detail = client.get(f"/api/items/{item_id}")
+    assert res_mem_detail.status_code == 200
+    assert "custodians" not in res_mem_detail.get_json()["item"]
+
+
+def test_assignment_and_removal_reflected_in_subsequent_retrievals(client, custodian_app):
+    """Assigning and removing custodians is immediately reflected across all retrieval endpoints."""
+    with custodian_app.app_context():
+        item = create_test_item("CUST-LIFECYCLE-01")
+        item_id = item.id
+        lib2_id = User.query.filter_by(email="lib2@tallyo.dev").first().id
+
+    csrf = login_user(client, "lib1@tallyo.dev")
+
+    # Initial: 0 items for lib2
+    res_init = client.get(f"/api/custodians/{lib2_id}/items")
+    assert len(res_init.get_json()["items"]) == 0
+
+    # Step 1: Assign lib2 as custodian
+    res_assign = client.post(
+        f"/api/items/{item_id}/custodians",
+        json={"user_id": lib2_id},
+        headers={"X-CSRFToken": csrf},
+    )
+    assert res_assign.status_code == 201
+
+    # Verify reflected in custodian items
+    res_after_assign = client.get(f"/api/custodians/{lib2_id}/items")
+    assert len(res_after_assign.get_json()["items"]) == 1
+    assert res_after_assign.get_json()["items"][0]["id"] == item_id
+
+    # Verify reflected in item custodians
+    res_item_cust = client.get(f"/api/items/{item_id}/custodians")
+    assert len(res_item_cust.get_json()["custodians"]) == 1
+    assert res_item_cust.get_json()["custodians"][0]["id"] == lib2_id
+
+    # Verify reflected in custodian list counts
+    res_list = client.get("/api/custodians")
+    c_entry = next(c for c in res_list.get_json()["custodians"] if c["id"] == lib2_id)
+    assert c_entry["total_items_count"] == 1
+
+    # Step 2: Remove custodian
+    res_remove = client.delete(
+        f"/api/items/{item_id}/custodians/{lib2_id}",
+        headers={"X-CSRFToken": csrf},
+    )
+    assert res_remove.status_code == 204
+
+    # Verify removal reflected everywhere
+    res_after_remove = client.get(f"/api/custodians/{lib2_id}/items")
+    assert len(res_after_remove.get_json()["items"]) == 0
+
+    res_item_after_remove = client.get(f"/api/items/{item_id}/custodians")
+    assert len(res_item_after_remove.get_json()["custodians"]) == 0
+
+    res_list_after = client.get("/api/custodians")
+    c_entry_after = next(c for c in res_list_after.get_json()["custodians"] if c["id"] == lib2_id)
+    assert c_entry_after["total_items_count"] == 0
+
