@@ -436,7 +436,7 @@
 
 ### Module 12 — Dashboard Analytics
 - **Scope:** Real-time operational dashboard KPIs (`items_out`, `overdue_items`, `returns_this_week`, `total_items`), loan status distributions, custodian workload summaries, and 8-week return trends.
-- **Status:** 🟡 In Progress
+- **Status:** 🟢 Completed
 - **Estimated time:** 45–60 minutes
 - **Batch 12.1 Progress:**
   - Implemented `DashboardService.get_kpis` in `backend/app/services/dashboard_service.py` computing all 4 KPIs via 2 optimized SQL queries.
@@ -468,6 +468,16 @@
   - Authored dedicated test suite `backend/tests/test_dashboard_return_trends.py` with 7 comprehensive tests (empty database zeros, auth/RBAC, 8-week bucket placement, exclusion outside 8-week window, current week parity with KPI, cross-year/month boundaries, and archived item returns).
   - Targeted verification: All 7 tests passed in 3.00s; Ruff clean.
   - Duration: ~15 minutes.
+- **Batch 12.4 Progress:**
+  - Authored dedicated verification test suite `backend/tests/test_dashboard_verification.py` verifying the full 12-step Session 4 cross-module integration lifecycle.
+  - Verified end-to-end integration: CSV import with partial success -> inventory persistence -> total-items KPI update -> custodian assignment -> custodian breakdown update -> direct loan issuance -> CSV export inclusion & dashboard metrics update -> bulk return with partial success -> equipment availability restoration -> removal from currently issued CSV exports -> dashboard KPI/trend/breakdown updates -> loan audit timeline & historical record preservation.
+  - Verified security posture: Librarian role restriction (`@librarian_required`, 401 unauthenticated, 403 Member) and read-only non-mutating nature across all 3 dashboard endpoints.
+  - Executed targeted Session 4 regression suite (31 tests across CSV verification, export, bulk return, KPIs, breakdowns, trends, and lifecycle integration) passing in 12.64s; Ruff clean.
+  - Duration: ~10 minutes.
+
+**Module 12 Total Duration:** ~55 minutes vs. estimated 45–60 minutes.
+
+**Session 4 Total Duration:** ~165 minutes (~2.75 hours) vs. estimated 2.5–3 hours. Backend Session 4 (Modules 10, 11, 12) is complete and verified.
 
 ## Session 5: Frontend Integration
 

@@ -389,6 +389,21 @@ Provides chronological operational equipment return velocity over eight rolling 
 4. **Data Scope:**
    - Returns on both active and archived items are included in historical trends.
 
+### Session 4 Integration Architecture & Scalability Verification (Batch 12.4)
+
+Session 4 integrates CSV operations (Module 10), bulk returns (Module 11), and dashboard analytics (Module 12) into a cohesive operational workflow:
+1. **Dynamic Inventory & Operational State Sync:**
+   - CSV item imports dynamically increment total catalogue inventory (`total_items` in `GET /api/dashboard/kpis`) upon partial or full completion.
+   - Equipment loans issued from imported inventory immediately register in currently issued CSV exports (`GET /api/loans/export`), increment `items_out` KPI, appear under `issued` in loan status breakdowns, and increment `items_out` under assigned custodians.
+   - Bulk returns (`POST /api/loans/bulk-return`) transition loans to `returned`, immediately restoring item availability (`is_available: true`), removing items from CSV exports, decrementing `items_out`, incrementing `returns_this_week`, and incrementing current-week return trend buckets.
+2. **Database Query Efficiency & Anti-Inflation Guarantees:**
+   - Zero stored counters, materialized views, or periodic background rollup jobs; all metrics derive dynamically from PostgreSQL indexed queries.
+   - Subquery pre-aggregation (`SELECT item_id FROM loans WHERE status = 'issued'`) eliminates Cartesian join inflation from multiple historical loans on custodian-assigned equipment.
+   - Return trend calculations construct 8 conditional `coalesce(sum(case(...)), 0)` expressions across rolling date boundaries in a single query ($O(1)$ database roundtrip).
+3. **Role-Based Access Control & Read-Only Invariants:**
+   - All dashboard endpoints (`/kpis`, `/breakdowns`, `/return-trends`) and CSV exports require Librarian role (`@librarian_required`); unauthenticated requests return 401, Member requests return 403 Forbidden.
+   - Dashboard endpoints are strictly read-only and execute without modifying database records, altering session state, or generating audit events.
+
 ## Deliberately Excluded
 
 The following are explicitly out of scope unless authorized:
