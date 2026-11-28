@@ -74,6 +74,14 @@ This document records actual AI-assisted development prompts in chronological or
   - `Ruff`: Checked and formatted modified Python files; resolved import sorting, alias modernizations, and shadowing quirks.
 - **Outcome:** Models implemented in `backend/app/models/` (`user.py`, `item.py`, `custodian.py`), registered in application factory, verified with Ruff linter, and tested with 5 new model unit tests in Pytest (11 total passing).
 
+### Prompt 12: Module 2 Batch 2.3 — Loan, Audit and Alert Dismissal Models
+- **Purpose:** Implement `Loan`, `LoanEvent`, and `AlertDismissal` models with PostgreSQL partial unique indexing, computed overdue logic, timeline indexing, and foreign key protection.
+- **Skills Invoked:**
+  - `supabase-postgres-best-practices`: Consulted `query-partial-indexes.md` for partial unique index syntax on `loans (item_id) WHERE status IN ('requested', 'issued')`; applied foreign key indexing across all relational columns (`loans.borrower_id`, `loans.item_id`, `loan_events.actor_id`, `alert_dismissals.dismissed_by_id`).
+  - `superpowers`: Maintained strict incremental focus and complete model relationship verification.
+  - `Ruff`: Checked and formatted Python files with 0 linting errors.
+- **Outcome:** All six application domain models implemented, integrated, and exported. Added 7 unit tests in `backend/tests/test_loan_models.py` verifying model schema, computed overdue logic, partial index configuration, and relationship navigation (18 total passing). All 5 documentation files updated.
+
 ## AI Errors and Corrections
 
 - **Sandbox Network Restriction During Package Installation:** The initial execution of `pip install` in the default sandbox failed with `Errno 11001 getaddrinfo failed` because the sandbox blocks external network calls. Identified as standard sandbox security behavior; resolved by running the dependency installation with network access enabled as per development environment guidelines.

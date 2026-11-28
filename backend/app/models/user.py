@@ -37,6 +37,15 @@ class User(UserMixin, db.Model):
         lazy="dynamic",
     )
 
+    # Lending relationships
+    loans = db.relationship("Loan", back_populates="borrower", lazy="dynamic")
+    loan_events = db.relationship("LoanEvent", back_populates="actor", lazy="dynamic")
+    alert_dismissals = db.relationship(
+        "AlertDismissal",
+        back_populates="dismissed_by",
+        lazy="dynamic",
+    )
+
     def __init__(self, **kwargs):
         kwargs.setdefault("role", "member")
         super().__init__(**kwargs)

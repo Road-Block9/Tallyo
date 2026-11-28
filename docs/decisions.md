@@ -136,6 +136,21 @@
 
 **Trade-offs:** Stores both a boolean flag and a timestamp (minor storage overhead), but optimizes read query speed for the dominant query pattern (active catalogue browsing) while preserving full auditability of when archival occurred.
 
+## Decision 12: Partial Unique Index for Single-Active-Loan and Trigger-Based Audit Immutability
+
+**Context:** Requirement 4 prohibits multiple open loans (`requested` or `issued`) on the same catalogue item simultaneously, even under concurrent requests. Requirement 9 requires loan audit history to be immutable at the database level.
+
+**Selected:**
+1. **Partial Unique Index:** A PostgreSQL partial unique index on `loans(item_id) WHERE status IN ('requested', 'issued')`.
+2. **Trigger-Based Audit Immutability:** A PostgreSQL `BEFORE UPDATE OR DELETE` trigger on `loan_events` raising an exception.
+
+**Rejected alternatives:**
+- **Application-only locking:** Vulnerable to race conditions or bugs where a code path bypasses locking.
+- **Database permission revocation (REVOKE UPDATE, DELETE on loan_events):** Requires creating and managing multiple PostgreSQL database users/roles (e.g. read-write app user vs admin user), which complicates local development and migration execution.
+- **Application-level soft delete flags for audit:** Fails Requirement 9's strict rule that audit records must not be modifiable or deletable by any user, including librarians.
+
+**Trade-offs:** The partial unique index and trigger are PostgreSQL-specific features (confirming Decision 7 to use real PostgreSQL for testing), but provide rock-solid, declarative consistency that cannot be bypassed by concurrent API calls or application-level bugs.
+
 ---
 
 *Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*

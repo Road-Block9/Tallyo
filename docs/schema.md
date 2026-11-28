@@ -74,36 +74,76 @@ Association table implementing the many-to-many relationship between catalogue i
 
 ---
 
+### loans
+
+Stores equipment loan lifecycle records.
+
+| Column | Type | Nullable | Constraints & Indexes | Description |
+|---|---|---|---|---|
+| `id` | `BIGINT` | No | Primary Key, Autoincrement | Unique loan identifier |
+| `item_id` | `BIGINT` | No | FK → `items.id` ON DELETE RESTRICT, Index | Loaned catalogue item |
+| `borrower_id` | `BIGINT` | No | FK → `users.id` ON DELETE RESTRICT, Index | User borrowing the item |
+| `status` | `VARCHAR(20)` | No | Check: `status IN ('requested', 'issued', 'returned', 'lost')`, Index | Current loan status |
+| `requested_at` | `TIMESTAMPTZ` | No | Default: `now()` (UTC) | Server-generated request timestamp |
+| `issued_at` | `TIMESTAMPTZ` | Yes | | Timestamp when librarian issues the loan |
+| `due_date` | `TIMESTAMPTZ` | Yes | Index | Due date assigned by librarian at issuance |
+| `returned_at` | `TIMESTAMPTZ` | Yes | | Timestamp when loan return is processed |
+| `lost_at` | `TIMESTAMPTZ` | Yes | | Timestamp when item is marked as lost |
+| `created_at` | `TIMESTAMPTZ` | No | Default: `now()` (UTC) | Record creation timestamp |
+| `updated_at` | `TIMESTAMPTZ` | No | Default: `now()`, on-update `now()` | Last record update timestamp |
+
+**Integrity & Rules:**
+- **Database-enforced:**
+  - Check constraint: `ck_loans_status` restricting status to `requested`, `issued`, `returned`, `lost`.
+  - **Partial Unique Index:** `uq_loans_one_open_per_item` on `(item_id) WHERE status IN ('requested', 'issued')`. Guarantees that at most one open loan can exist per catalogue item at any time, even under concurrent requests.
+  - Foreign keys protect historical loan integrity with `ON DELETE RESTRICT`.
+  - B-tree indexes on `borrower_id` and `item_id` for fast user loan views and item loan history lookups.
+- **Computed (not persisted):**
+  - `is_overdue`: `status == 'issued' AND due_date < now()`. An overdue flag is never stored in the database to prevent synchronization anomalies.
+- **Application-enforced (future):** Enforcing valid state transitions (`requested → issued → returned | lost`), validating future due date at issuance, and automatically archiving the associated catalogue item when transitioning to `lost`.
+
+---
+
 ### loan_events
 
-Immutable audit trail for loan lifecycle events.
+Immutable audit trail recording every state transition and administrative action on a loan.
 
-| Column | Type | Constraints | Notes |
-|--------|------|-------------|-------|
-| *To be defined in Batch 1.2* | | | |
+| Column | Type | Nullable | Constraints & Indexes | Description |
+|---|---|---|---|---|
+| `id` | `BIGINT` | No | Primary Key, Autoincrement | Unique event identifier |
+| `loan_id` | `BIGINT` | No | FK → `loans.id` ON DELETE RESTRICT, Index | Associated loan record |
+| `actor_id` | `BIGINT` | No | FK → `users.id` ON DELETE RESTRICT, Index | User/librarian responsible for event |
+| `event_type` | `VARCHAR(20)` | No | Check: `event_type IN ('requested', 'issued', 'returned', 'lost')` | Type of lifecycle event |
+| `notes` | `TEXT` | Yes | | Optional notes provided by librarian |
+| `created_at` | `TIMESTAMPTZ` | No | Default: `now()` (UTC) | Immutable event timestamp |
 
-**Planned columns:** id, loan reference, actor reference, event type, timestamp, notes.
+**Integrity & Rules:**
+- **Database-enforced:**
+  - Check constraint: `ck_loan_events_event_type`.
+  - Composite Index: `ix_loan_events_timeline` on `(loan_id, created_at)` for fast chronological timeline retrieval.
+  - Foreign keys protect event history with `ON DELETE RESTRICT`.
+- **Audit Immutability (scheduled for Batch 2.4 migration):**
+  - Evaluated trigger-based vs. database-permission-based enforcement.
+  - **Selected Mechanism:** PostgreSQL `BEFORE UPDATE OR DELETE` trigger on `loan_events` raising an exception (`RAISE EXCEPTION 'loan_events table is immutable; updates and deletes are prohibited'`). This reliably prevents modification or deletion from all application roles and connections without relying on separate database user provisioning.
 
-**Key rules:**
-- Records are immutable — no updates or deletes through the application.
-- Database-level protection (trigger or permission-based, to be evaluated).
-- Event types: `requested`, `issued`, `returned`, `lost`.
-- Every state transition produces an audit event atomically.
+---
 
 ### alert_dismissals
 
-Tracks dismissed overdue alerts per loan.
+Tracks global dismissal of overdue alerts for individual loans.
 
-| Column | Type | Constraints | Notes |
-|--------|------|-------------|-------|
-| *To be defined in Batch 1.2* | | | |
+| Column | Type | Nullable | Constraints & Indexes | Description |
+|---|---|---|---|---|
+| `id` | `BIGINT` | No | Primary Key, Autoincrement | Unique dismissal identifier |
+| `loan_id` | `BIGINT` | No | FK → `loans.id` ON DELETE CASCADE, Unique, Index | Associated loan |
+| `dismissed_by_id` | `BIGINT` | No | FK → `users.id` ON DELETE RESTRICT, Index | Librarian who dismissed the alert |
+| `dismissed_at` | `TIMESTAMPTZ` | No | Default: `now()` (UTC) | Dismissal timestamp |
 
-**Planned columns:** id, loan reference, dismissed-by librarian reference, dismissal timestamp.
+**Integrity & Rules:**
+- **Database-enforced:** Unique constraint on `loan_id` ensuring a loan can be dismissed at most once globally.
+- **Application-enforced (future):** Verifying that only librarians can dismiss alerts, and that dismissals only apply to currently overdue loans. Subsequent loans for the same catalogue item start undismissed and generate fresh alerts if they become overdue.
 
-**Key rules:**
-- Dismissal is permanent and global for the specific loan.
-- A new loan on the same item generates a new alert if it becomes overdue.
-- One dismissal record per loan (unique constraint on loan reference).
+---
 
 ## Relationships
 

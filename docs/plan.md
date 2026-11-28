@@ -51,7 +51,7 @@
 
 ### Module 2 — Database Schema and Models
 - **Scope:** PostgreSQL database design, SQLAlchemy models, relationships, foreign keys, check constraints, partial unique index for single-open-loan, database-level audit immutability, Alembic migrations.
-- **Status:** 🟡 In Progress (Batches 2.1 and 2.2 complete; Batch 2.3 loan/audit models up next)
+- **Status:** 🟡 In Progress (Batches 2.1, 2.2, 2.3 complete; Batch 2.4 migrations & live verification up next)
 - **Estimated time:** 45–60 minutes
 - **Batch 2.1 Progress:**
   - Configured Flask-SQLAlchemy and Flask-Migrate integration.
@@ -62,7 +62,12 @@
   - Implemented `User` model with `BigInteger` PK, unique email, role check constraint, and Flask-Login compatibility.
   - Implemented `Item` model with dual archive tracking (`is_archived` + `archived_at`), globally unique code, and free-text category.
   - Implemented `item_custodians` association table with composite PK and foreign key indexing.
-  - Consulted Supabase PostgreSQL best practices; verified with Ruff and 11 Pytest tests.
+  - Duration: ~15 minutes.
+- **Batch 2.3 Progress:**
+  - Implemented `Loan` model with `status` check constraint, computed `is_overdue` property, and PostgreSQL partial unique index (`uq_loans_one_open_per_item`).
+  - Implemented `LoanEvent` model with `(loan_id, created_at)` timeline index and documented trigger-based immutability design.
+  - Implemented `AlertDismissal` model with unique constraint on `loan_id`.
+  - Registered all six models in SQLAlchemy metadata and verified full relationship graph.
   - Duration: ~15 minutes.
 
 ### Module 3 — Authentication and Role Permissions

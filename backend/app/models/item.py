@@ -35,6 +35,9 @@ class Item(db.Model):
         lazy="dynamic",
     )
 
+    # Loan history relationship (preserves historical loan records upon archival)
+    loans = db.relationship("Loan", back_populates="item", lazy="dynamic")
+
     def __init__(self, **kwargs):
         kwargs.setdefault("is_archived", False)
         super().__init__(**kwargs)
