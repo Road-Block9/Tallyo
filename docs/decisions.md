@@ -513,6 +513,30 @@
 
 **Trade-offs:** Decoupling custodians from lending logic requires maintaining clear conceptual boundaries in documentation, but ensures high operational flexibility and robust lending continuity.
 
+## Decision 34: Server-Side Loan Search Parameterization, Derived Overdue Querying, and Borrower Filter Gating
+
+**Context:** Requirement 6 requires searching loans by item title and borrower email, and filtering by status, item, and borrower. We must establish how partial search is safely executed in PostgreSQL, how the derived `overdue` status interacts with persisted statuses, how anti-enumeration is enforced on borrower filtering, and how query construction is decoupled for subsequent sorting and pagination.
+
+**Selected:**
+1. **Unified Loan Listing Endpoint (`GET /api/loans`):** Rather than introducing a separate `/search` endpoint, existing loan listing is extended with optional query parameters (`search`, `status`, `item_id`, `borrower_id`).
+2. **Safe ILIKE Wildcard Escaping:** Free-text searches on `Item.title` OR `User.email` use parameterized `ILIKE` with manual escaping of SQL wildcard metacharacters (`%`, `_`, and `\`) via backslash escapes (`escape="\\"`). Inputs are capped at 100 characters (`MAX_SEARCH_LENGTH = 100`) to prevent heavy wildcard evaluation, and whitespace-only queries are ignored.
+3. **Derived Overdue vs Persisted Status:**
+   - The `status` filter supports persisted statuses (`requested`, `issued`, `returned`, `lost`) and the virtual status `overdue`.
+   - `status=issued` queries `Loan.status == 'issued'`, returning all currently checked-out equipment, including those past their due date.
+   - `status=overdue` filters by `Loan.status == 'issued' AND Loan.due_date < reference_time`, returning only delinquent loans while preserving their canonical stored status `"issued"` and exposing `is_overdue = True` in serialized output.
+4. **Role Scoping & Member Anti-Enumeration on Borrower Filter:**
+   - Librarians can pass any `borrower_id` to inspect that patron's loan history.
+   - For Members, ownership filtering (`Loan.borrower_id == current_user.id`) is always enforced in SQL. If a Member supplies `?borrower_id=<other_id>`, the query adds the filter resulting in zero rows (`{"loans": []}` with HTTP 200 OK), completely preventing user enumeration or confirmation of other account IDs.
+5. **Decoupled Base Query Construction (`build_loans_query`):** `LoanService.build_loans_query` constructs and validates the filtered SQLAlchemy query with joined eager loading (`joinedload(Loan.item)`, `joinedload(Loan.borrower)`). This cleanly separates query construction from result execution, preparing the query builder for direct reuse by Batch 8.2 (sorting and windowed pagination) without code duplication.
+
+**Rejected alternatives:**
+- **Separate `/api/loans/search` endpoint:** Breaks REST conventions and duplicates macro-authorization logic.
+- **Unescaped wildcard search:** Allows users to pass `%` or `_` to trigger expensive full-table sequence matching.
+- **Returning 403 Forbidden when a Member filters by another `borrower_id`:** Confirms to an attacker that the targeted user ID exists in the system.
+- **Persisting `overdue` as a stored status column:** Violates Decision 5 and introduces synchronization lag.
+
+**Trade-offs:** Server-side parameterized search requires careful string sanitization and join joins, but protects the database and ensures consistent data presentation across all user roles.
+
 ---
 
 *Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*

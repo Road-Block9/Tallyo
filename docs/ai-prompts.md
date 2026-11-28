@@ -245,6 +245,15 @@ This document records actual AI-assisted development prompts in chronological or
   - `Pytest`: Expanded `backend/tests/test_custodians.py` to 35 tests; executed full 221-test backend regression suite (204 passed, 17 skipped live PostgreSQL tests offline).
 - **Outcome:** Verified dynamic count transitions, loan lifecycle preservation, composite PK duplicate rejection, and Librarian authority invariants; recorded Decision 33; updated all five documentation files; marked Module 7 completed.
 
+### Prompt 30: Module 8 Batch 8.1 — Server-side Loan Search and Filtering
+- **Purpose:** Extend `GET /api/loans` with server-side discovery capabilities: case-insensitive multi-field search (`search` on `Item.title` OR `User.email`), status filtering (`status` for stored values plus virtual `overdue`), item filtering (`item_id`), and borrower filtering (`borrower_id`). Enforce SQL wildcard escaping, max search term length (100), eager relationship loading to eliminate N+1 queries, member privacy boundaries (anti-enumeration), and create a decoupled reusable base query builder `LoanService.build_loans_query`.
+- **Skills Invoked:**
+  - `supabase-postgres-best-practices`: Parameterized SQL filtering, index-backed relational scans (`borrower_id`, `item_id`, `status`), ILIKE pattern escaping, and joined eager loading (`joinedload`).
+  - `superpowers`: Test-driven development, incremental query decoupling, and pre-completion verification.
+  - `Ruff`: Checked all modified and newly created backend files (All checks passed).
+  - `Pytest`: Authored dedicated test suite `backend/tests/test_loan_search.py` (23 tests passed); executed full 244-test backend regression suite (227 passed, 17 skipped live PostgreSQL tests offline).
+- **Outcome:** Implemented `build_loans_query` and updated `get_loans` in `LoanService`; extended `list_loans` route in `loans_bp`; verified all 23 loan search and filter tests; recorded Decision 34; updated all 5 documentation files.
+
 ## AI Errors and Corrections
 
 - **Sandbox Network Restriction During Package Installation:** The initial execution of `pip install` in the default sandbox failed with `Errno 11001 getaddrinfo failed` because the sandbox blocks external network calls. Identified as standard sandbox security behavior; resolved by running the dependency installation with network access enabled as per development environment guidelines.
@@ -259,6 +268,8 @@ This document records actual AI-assisted development prompts in chronological or
 - **Missing timedelta Import in Test Module:** When authoring Batch 5.3 return and lost tests in `backend/tests/test_loans.py`, `timedelta` was used for computing relative offsets but was omitted from the top-level `from datetime import UTC, datetime` import. Caught immediately by Ruff linter (`F821 Undefined name 'timedelta'`) and corrected by adding `timedelta` to the import.
 - **Duplicate Route Handler Definition in Item Routes:** When appending `GET /api/items/<item_id>/loans` in `backend/app/routes/items.py`, the replacement pattern matched both `archive_item` and `restore_item` trailing blocks, creating a duplicate route function. Identified immediately during Ruff linting (`F811 Redefinition of unused 'get_item_loans'`) and corrected by removing the duplicate handler.
 - **Missing Authentication Session in Historical Item Loan Test:** In `backend/tests/test_timeline_and_history.py`, `test_restored_lost_item_preserves_historical_loan_in_item_history` created a direct loan under Member 2 and then queried the item's loan history without logging in as Librarian first. The client retained Member 2's session, resulting in an empty list instead of the full historical record. Corrected by explicitly calling `login_user(client, "librarian@tallyo.dev")` prior to the history assertion.
+- **Regex Email Validation Disallowing Percent Character in Test Fixture:** In `backend/tests/test_loan_search.py`, the initial test fixture attempted to seed an email containing `%` (`special_user%test@tallyo.dev`) to test SQL wildcard escaping in borrower searches. However, `validate_email()` strictly enforces RFC-compliant alphanumeric/dot/plus/hyphen characters and rejected `%`, causing user registration to fail silently. Corrected by validating `%` wildcard escaping on `Item.title` (`100% Special_Kit [Rare]`) and validating `_` wildcard escaping on `User.email` (`special_user@tallyo.dev`).
+- **Fixture String Discrepancy in Combined Search Test:** In `backend/tests/test_loan_search.py`, `test_combined_search_and_status` initially queried `?search=Camera` expecting to match the Canon camera fixture. However, the fixture title was seeded as `"Canon EOS R5"` without the substring `"Camera"`. Corrected by searching for the exact fixture substring `"Canon"`.
 
 ---
 

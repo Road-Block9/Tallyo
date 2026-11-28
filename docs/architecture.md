@@ -199,6 +199,21 @@ To safeguard transactional integrity across concurrent catalogue and loan operat
 5. **Non-Blocking Read Operations:**
    - Read operations (`GET /api/items`, `GET /api/items/<id>`, `GET /api/loans`, `GET /api/loans/<id>`, `GET /api/loans/<id>/timeline`, `GET /api/items/<id>/loans`) execute standard non-locking `SELECT` statements (`db.session.get()`, `joinedload()`), maintaining high throughput and avoiding unnecessary lock contention.
 
+## Loan Discovery, Search and Filtering Architecture (Module 8)
+
+The loan listing endpoint (`GET /api/loans`) provides server-side discovery with multi-parameter filtering and case-insensitive search:
+1. **Query Builder Layer (`LoanService.build_loans_query`):**
+   - Decoupled query construction from execution, establishing a reusable base query pattern designed to support sorting and pagination in subsequent batches.
+   - Eagerly loads relational models via `joinedload(Loan.item)` and `joinedload(Loan.borrower)` to guarantee zero N+1 database queries during serialization.
+2. **Multi-Parameter Filtering Criteria:**
+   - `search` (string, max 100 chars): Case-insensitive partial matching across `Item.title` OR `User.email` using PostgreSQL `ILIKE`. Search terms have SQL wildcard characters (`%`, `_`, `\`) safely escaped to prevent wildcard injection and unintended table-wide matching. Empty strings or whitespace-only inputs are normalized to bypass filtering.
+   - `status` (string, case-insensitive): Supports persisted loan statuses (`requested`, `issued`, `returned`, `lost`) and the derived filter `overdue`. Filtering by `issued` includes all currently issued loans (both on-time and overdue). Filtering by `overdue` translates to SQL `status == 'issued' AND due_date < reference_time`, returning only delinquent active loans while preserving their canonical stored status (`"issued"`) and setting serialized `is_overdue = True`. Invalid status values return HTTP 400 Bad Request.
+   - `item_id` (integer): Filters loans associated with a specific catalogue item. Accessible for active and archived equipment. Non-integer, zero, or negative values return HTTP 400 Bad Request; nonexistent IDs return an empty list (`{"loans": []}`) with HTTP 200 OK.
+   - `borrower_id` (integer): Filters loans by borrower. Librarians can filter by any valid borrower ID. Members remain strictly constrained to their own loans; passing another borrower's ID yields an empty list without leaking whether that borrower exists (anti-enumeration defense).
+3. **Macro-Authorization & Ownership Enforcement:**
+   - Scoping is enforced directly in SQL: if `current_user.role != "librarian"`, `query.filter(Loan.borrower_id == current_user.id)` is unconditionally appended to the query.
+   - Deterministic ordering: By default, records are ordered by `Loan.created_at.desc(), Loan.id.desc()`.
+
 ## Deliberately Excluded
 
 The following are explicitly out of scope unless authorized:

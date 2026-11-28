@@ -146,10 +146,53 @@ def create_direct_loan():
 @loans_bp.route("", methods=["GET"])
 @login_required
 def list_loans():
-    """Retrieve loans list according to user role and ownership."""
+    """Retrieve loans list according to user role and ownership with optional search and filters."""
+    search = request.args.get("search")
+    status = request.args.get("status")
+    item_id_raw = request.args.get("item_id")
+    borrower_id_raw = request.args.get("borrower_id")
+
+    item_id = None
+    if item_id_raw is not None and item_id_raw.strip() != "":
+        try:
+            item_id = int(item_id_raw.strip())
+            if item_id <= 0:
+                raise ValueError()
+        except (ValueError, TypeError):
+            return (
+                jsonify(
+                    {
+                        "error": "Bad Request",
+                        "message": "Invalid item_id filter. Must be a positive integer.",
+                    }
+                ),
+                400,
+            )
+
+    borrower_id = None
+    if borrower_id_raw is not None and borrower_id_raw.strip() != "":
+        try:
+            borrower_id = int(borrower_id_raw.strip())
+            if borrower_id <= 0:
+                raise ValueError()
+        except (ValueError, TypeError):
+            return (
+                jsonify(
+                    {
+                        "error": "Bad Request",
+                        "message": "Invalid borrower_id filter. Must be a positive integer.",
+                    }
+                ),
+                400,
+            )
+
     loans_list, error_resp, status_code = LoanService.get_loans(
         user_id=current_user.id,
         user_role=current_user.role,
+        search=search,
+        status=status,
+        item_id=item_id,
+        borrower_id=borrower_id,
     )
     if error_resp:
         return jsonify(error_resp), status_code

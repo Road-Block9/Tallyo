@@ -276,7 +276,24 @@
   - Duration: ~15 minutes.
   - **Module 7 Completed.**
 
-### Module 8 — Loan Search, Filters, Sorting, Pagination (Next Up)
+### Module 8 — Loan Search, Filters, Sorting, Pagination
+- **Scope:** Server-side search, filtering, multi-field sorting, and pagination for loans.
+- **Status:** 🟡 In Progress
+- **Estimated time:** 45–60 minutes
+- **Batch 8.1 Progress:**
+  - Implemented reusable query builder `LoanService.build_loans_query` with macro-authorization, parameter validation, eager loading (`joinedload`), and composite search/filters.
+  - Extended `GET /api/loans` with query parameters: `search` (item title or borrower email ILIKE with `%`, `_`, `\` escaping, max length 100), `status` (stored values + derived `overdue`), `item_id`, and `borrower_id`.
+  - Enforced role boundaries: Members are strictly scoped to their own loans in SQL; passing another borrower's ID returns an empty list without leaking user existence.
+  - Created dedicated test suite `backend/tests/test_loan_search.py` with 23 comprehensive tests covering search, filters, derived status, edge cases, escaping, and anti-enumeration.
+  - Full test suite: 244 tests (227 passed, 17 skipped live PostgreSQL tests offline).
+  - Ruff linter clean.
+  - Duration: ~20 minutes.
+- **Batch 8.2 Progress (Next Up):**
+  - Implement sorting (`sort_by`: `created_at`, `requested_at`, `due_date`, `item_title`, `borrower_email`; `sort_order`: `asc`, `desc`).
+  - Implement pagination (`page`, `per_page` with default 20, max 100) returning structured pagination envelope (`total`, `page`, `per_page`, `pages`, `has_next`, `has_prev`).
+- **Batch 8.3 Progress (Planned):**
+  - Edge cases, combined search/filter/sort/pagination verification, and full regression testing.
+
 ### Module 9 — Overdue Alerts and Dismissals
 
 ## Session 4: Operations and Analytics

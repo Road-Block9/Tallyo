@@ -5,10 +5,18 @@ from app.models.event import LoanEvent
 from app.models.item import Item
 from app.models.loan import Loan
 from app.models.user import User
+from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import joinedload
 
 MAX_NOTES_LENGTH = 1000
+MAX_SEARCH_LENGTH = 100
+VALID_STATUS_FILTERS = {"requested", "issued", "returned", "lost", "overdue"}
+
+
+def escape_like_string(val: str) -> str:
+    """Escape SQL LIKE/ILIKE wildcard characters (% and _) using backslash."""
+    return val.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 def validate_due_date(
@@ -736,24 +744,119 @@ class LoanService:
             )
 
     @staticmethod
+    def build_loans_query(
+        user_id: int,
+        user_role: str,
+        search: str | None = None,
+        status: str | None = None,
+        item_id: int | None = None,
+        borrower_id: int | None = None,
+        reference_time: datetime | None = None,
+    ):
+        """Construct authorized base query with validated search and filter criteria.
+
+        - Enforces ownership in SQL: Librarians can access all loans; Members are restricted to own loans.
+        - Case-insensitive search on Item.title OR User.email with safe wildcard escaping.
+        - Status filter: 'requested', 'issued', 'returned', 'lost', or derived 'overdue'.
+        - Item filter: specific item_id (accessible on both active and archived equipment).
+        - Borrower filter: specific borrower_id (Members cannot view other borrowers' loans).
+        - Eager loads related Item and User models to prevent N+1 queries.
+        """
+        # Validate status if supplied
+        normalized_status = None
+        if status is not None and status.strip() != "":
+            normalized_status = status.strip().lower()
+            if normalized_status not in VALID_STATUS_FILTERS:
+                return (
+                    None,
+                    {
+                        "error": "Bad Request",
+                        "message": f"Invalid status filter '{status}'. Allowed values: requested, issued, returned, lost, overdue.",
+                    },
+                    400,
+                )
+
+        # Validate search term length
+        cleaned_search = None
+        if search is not None:
+            cleaned_search = search.strip()
+            if len(cleaned_search) > MAX_SEARCH_LENGTH:
+                return (
+                    None,
+                    {
+                        "error": "Bad Request",
+                        "message": f"Search term exceeds maximum length of {MAX_SEARCH_LENGTH} characters.",
+                    },
+                    400,
+                )
+
+        # Base query joined with Item and Borrower User
+        query = (
+            db.session.query(Loan)
+            .join(Item, Loan.item_id == Item.id)
+            .join(User, Loan.borrower_id == User.id)
+            .options(
+                joinedload(Loan.item),
+                joinedload(Loan.borrower),
+            )
+        )
+
+        # 1. Macro-authorization & ownership filter
+        if user_role != "librarian":
+            query = query.filter(Loan.borrower_id == user_id)
+
+        # 2. Status filter
+        if normalized_status == "overdue":
+            ref = reference_time or datetime.now(UTC)
+            query = query.filter(Loan.status == "issued", Loan.due_date < ref)
+        elif normalized_status is not None:
+            query = query.filter(Loan.status == normalized_status)
+
+        # 3. Item filter
+        if item_id is not None:
+            query = query.filter(Loan.item_id == item_id)
+
+        # 4. Borrower filter
+        if borrower_id is not None:
+            query = query.filter(Loan.borrower_id == borrower_id)
+
+        # 5. Search condition (Item.title OR User.email)
+        if cleaned_search:
+            pattern = f"%{escape_like_string(cleaned_search)}%"
+            search_cond = or_(
+                Item.title.ilike(pattern, escape="\\"),
+                User.email.ilike(pattern, escape="\\"),
+            )
+            query = query.filter(search_cond)
+
+        return query, None, 200
+
+    @staticmethod
     def get_loans(
         user_id: int,
         user_role: str,
+        search: str | None = None,
+        status: str | None = None,
+        item_id: int | None = None,
+        borrower_id: int | None = None,
+        reference_time: datetime | None = None,
     ) -> tuple[list[dict] | None, dict | None, int]:
-        """Retrieve loans list based on user role and ownership.
+        """Retrieve loans list based on user role and ownership with optional search and filters.
 
-        - Librarians can view all loans.
-        - Members can view only their own loans (ownership applied directly in SQL).
-        - Uses eager loading (joinedload) to eliminate N+1 queries.
-        - Deterministic ordering by created_at DESC, id DESC.
+        - Reuses build_loans_query for validation and query construction.
+        - Applies deterministic ordering by Loan.created_at DESC, Loan.id DESC.
         """
-        query = db.session.query(Loan).options(
-            joinedload(Loan.item),
-            joinedload(Loan.borrower),
+        query, error_resp, status_code = LoanService.build_loans_query(
+            user_id=user_id,
+            user_role=user_role,
+            search=search,
+            status=status,
+            item_id=item_id,
+            borrower_id=borrower_id,
+            reference_time=reference_time,
         )
-
-        if user_role != "librarian":
-            query = query.filter(Loan.borrower_id == user_id)
+        if error_resp:
+            return None, error_resp, status_code
 
         loans = query.order_by(Loan.created_at.desc(), Loan.id.desc()).all()
         return [loan.to_dict() for loan in loans], None, 200
