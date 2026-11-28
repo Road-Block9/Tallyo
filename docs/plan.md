@@ -32,6 +32,12 @@
 - **Estimated time:** 20–30 minutes
 - **Actual time:** ~20 minutes
 
+### Frontend Foundation (Batch 1.3 interim)
+- **Scope:** React 18 + Vite 6 setup, Tailwind CSS, React Router, native fetch API client, Vite dev proxy (`/api → :5000`), health-check verification screen, production build validation.
+- **Status:** 🟢 Completed
+- **Estimated time:** 20–30 minutes
+- **Actual time:** ~20 minutes
+
 ### Batch 1.3 — Authentication and Role Permissions
 - **Scope:** Flask-Login setup, registration, login/logout, CLI librarian provisioning, role-based decorators, CSRF.
 - **Status:** ⬜ Not Started

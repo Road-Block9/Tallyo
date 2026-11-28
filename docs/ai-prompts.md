@@ -51,6 +51,11 @@ This document records actual AI-assisted development prompts in chronological or
 - **Purpose:** Connect local repository to GitHub (`https://github.com/Road-Block9/Tallyo.git`) and push `main` branch.
 - **Outcome:** Remote `origin` configured and branch `main` pushed with two reviewable commits (`fe8fe1b` and `ec376cc`).
 
+### Prompt 8: Module 1 Batch 1.3 — React Frontend Foundation
+- **Purpose:** Initialize the React frontend with Vite, Tailwind CSS, React Router, API client, Vite proxy configuration, and a minimal verification landing screen connected to `/api/health`.
+- **Scope restrictions:** No business functionality, no auth, no database models, no final UI, no unnecessary dependencies.
+- **Outcome:** Frontend initialized with React 18, Vite 6, Tailwind CSS 3, React Router 6. Native Fetch API client created with credentials inclusion. Vite development proxy configured (`/api` -> `http://127.0.0.1:5000`). Production build verified (`dist/` generated and git-ignored). Dev proxy communication with Flask backend verified.
+
 ## AI Errors and Corrections
 
 - **Sandbox Network Restriction During Package Installation:** The initial execution of `pip install` in the default sandbox failed with `Errno 11001 getaddrinfo failed` because the sandbox blocks external network calls. Identified as standard sandbox security behavior; resolved by running the dependency installation with network access enabled as per development environment guidelines.

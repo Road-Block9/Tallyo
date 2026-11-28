@@ -33,7 +33,15 @@ Tallyo is a **Layered Modular Monolith** — a full-stack web application consis
 
 ### Presentation Layer (Frontend)
 
-- **Technology:** React, Vite, JavaScript, Tailwind CSS, Recharts.
+- **Technology:** React 18, Vite 6, JavaScript, Tailwind CSS 3, React Router 6.
+- **Structure:**
+  - `src/main.jsx`: Application bootstrap and React Router provider.
+  - `src/App.jsx`: Root component and initial verification view.
+  - `src/api/client.js`: Lightweight API client using native `fetch()`, configured with relative URLs, JSON headers, and `credentials: 'include'` for session cookie propagation.
+  - `src/index.css`: Tailwind utility integration (`@tailwind base; components; utilities;`).
+- **Development Proxy:**
+  - Vite dev server runs on `http://127.0.0.1:5173`.
+  - Proxies `/api` requests to Flask backend at `http://127.0.0.1:5000`.
 - **Responsibility:** User interface, navigation, displaying data, collecting input.
 - **Communication:** REST API calls using the Fetch API with JSON payloads. CSV files for bulk operations.
 - **Constraint:** The frontend is not the authority for business rules, permissions, or availability. All enforcement happens server-side.

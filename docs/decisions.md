@@ -96,6 +96,18 @@
 
 **Trade-offs:** Connection strings use the `postgresql+psycopg://` URI scheme instead of `postgresql+psycopg2://`. Fully supported by SQLAlchemy 2.0+.
 
+## Decision 9: Native Fetch API Client with Vite Development Proxy
+
+**Context:** The React SPA needs to communicate with the Flask REST backend during development and in production.
+
+**Selected:** A lightweight utility client around the browser's native `fetch()` API combined with Vite's development proxy (`/api` forwarded to `http://127.0.0.1:5000`).
+
+**Rejected alternatives:**
+- **Axios:** Adds an external dependency and bundle weight. Modern `fetch()` supports all required features (custom headers, JSON serialization, async/await, credentials handling).
+- **Hardcoded absolute backend URLs:** Breaks across development, staging, and production environments. Requires CORS in development.
+
+**Trade-offs:** Relative paths (`/api/...`) work consistently in development via Vite proxy and in production via Flask static serving without cross-origin configuration. Custom error class handles network vs HTTP error differentiation cleanly.
+
 ---
 
 *Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*
