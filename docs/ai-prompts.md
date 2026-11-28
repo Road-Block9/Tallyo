@@ -292,6 +292,25 @@ This document records actual AI-assisted development prompts in chronological or
 - **Standard Library Import Order (Ruff I001):** In `backend/app/services/loan_service.py`, `import math` was initially placed below `from datetime import UTC, datetime`. Caught immediately by Ruff linter rule `I001` and corrected by placing `import math` first to maintain standard library alphabetical sorting.
 - **Unused Unpacked Variables in Verification Tests (Ruff RUF059):** In `backend/tests/test_loan_discovery_verification.py`, return tuples `res5, err5, code5 = LoanService.get_loans(...)` unpacked `err5` without an explicit assertion. Caught immediately by Ruff linter rule `RUF059` and corrected by adding explicit `assert err5 is None` assertions to validate error-free service execution.
 
+## Prompt 33 — Module 9: Batch 9.1 - Overdue Alert Retrieval and Notification Count
+
+- **Prompt Title:** Module 9: Batch 9.1 - Overdue Alert Retrieval and Notification Count
+- **Context & Objective:** Implement real-time overdue loan discovery and badge count endpoints for administrative users: `GET /api/alerts/overdue` and `GET /api/alerts/overdue/count`.
+- **Key Technical Decisions & Implementations:**
+  - Gated both endpoints with `@librarian_required` (401 for unauthenticated, 403 for members).
+  - Constructed `AlertService.build_active_alerts_query` dynamically filtering `Loan.status == "issued"`, `Loan.due_date < ref_time`, and excluding dismissed loans via SQLAlchemy `~Loan.alert_dismissal.has()`.
+  - Serialized complete alert dictionaries including `loan_id`, `item_id`, `item_title`, `item_code`, `borrower_id`, `borrower_email`, `due_date`, `issued_at`, `days_overdue`, `overdue_duration_seconds`, and humanized `overdue_duration`.
+  - Accommodated `< 24h` overdue loans with `days_overdue = 0` and active duration.
+  - Implemented scalar database count query `SELECT count(DISTINCT loans.id) FROM loans WHERE ...` returning `{"count": N}` with zero model instance hydration.
+  - Registered `alerts_bp` in `backend/app/routes/alerts.py` and mounted in `backend/app/__init__.py`.
+  - Created test suite `backend/tests/test_alerts.py` with 12 focused tests.
+- **Relevant Skills & Tools:**
+  - `Supabase Agent Skills`: PostgreSQL anti-join optimization (`NOT EXISTS`), index utilization on foreign key `alert_dismissals.loan_id`, scalar distinct counting, and eager relationship loading.
+  - `Superpowers`: Incremental test-driven development, deterministic tie-breaking, and verification.
+  - `Ruff`: Linted all backend files (All checks passed).
+  - `Pytest`: Executed focused alert tests (12 passed) and full backend regression suite (261 passed, 17 skipped offline PostgreSQL tests).
+- **Outcome:** Overdue alert retrieval and notification count badge endpoints fully verified; Decision 37 recorded; all documentation updated.
+
 ---
 
 *This document will be updated after each development prompt with the actual prompts used, their outcomes, and any AI-generated errors that were identified and corrected.*

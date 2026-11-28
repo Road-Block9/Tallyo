@@ -594,6 +594,38 @@
 
 **Trade-offs:** Retaining B-tree indexes and offset pagination keeps schema complexity low and satisfies all current performance requirements, while establishing clear mitigation pathways for future scale.
 
+## Decision 37: Dynamic Overdue Alert Generation, Anti-Join Dismissal Filtering, and Badge Count Query Strategy
+
+**Context:** Requirement 7 and Batch 9.1 mandate active overdue alert retrieval and notification count badges for Librarians. We must establish how active alerts are identified, how dismissed alerts are excluded, how duration metrics are computed, how badge counts are aggregated efficiently, and how role boundaries and re-alerting invariants are maintained.
+
+**Selected:**
+1. **Dynamic Overdue Identification:**
+   - A loan generates an active alert if and only if `status == 'issued'` and `due_date < reference_time` (aware UTC).
+   - Loans in `requested`, `returned`, or `lost` status are excluded at the SQL level.
+   - Overdue status is strictly computed dynamically at query time; no persistent `is_overdue` column or asynchronous scheduler is introduced.
+2. **SQL Anti-Join Dismissal Filtering:**
+   - Dismissals are stored globally in `alert_dismissals` linked via foreign key `loan_id`.
+   - Active queries exclude dismissed loans using SQLAlchemy `~Loan.alert_dismissal.has()`, compiling to `NOT EXISTS (SELECT 1 FROM alert_dismissals WHERE loans.id = alert_dismissals.loan_id)`.
+   - Utilizing the unique index `ix_alert_dismissals_loan_id`, PostgreSQL executes an optimal index anti-join in sub-millisecond time.
+   - Dismissals are strictly per-loan (`loan_id`), not per-item or per-borrower; subsequent loans on the same equipment alert normally if overdue.
+3. **Reference Time Synchronization and Duration Serialization:**
+   - Query filters and duration computations share a single synchronized `reference_time: datetime` (aware UTC), eliminating race conditions between filtering and serialization.
+   - Durations are calculated relative to `due_date`: `days_overdue = delta.days`, `overdue_duration_seconds = int(delta.total_seconds())`, and humanized `overdue_duration`.
+   - Loans overdue by less than 24 hours appear with `days_overdue = 0` and active duration (e.g., `"12 hours overdue"`), ensuring immediate visibility upon deadline expiration.
+4. **Ordering Strategy:**
+   - Sorted by `Loan.due_date.asc()` (longest overdue first) with `Loan.id.asc()` as deterministic secondary tie-breaker.
+5. **Scalar Distinct Database Badge Count:**
+   - `GET /api/alerts/overdue/count` executes `db.session.scalar(select(func.count(distinct(Loan.id))).select_from(Loan)...)` returning `{"count": N}` directly from SQL without hydrating model instances into Python memory.
+6. **Strict Role-Based Authorization:**
+   - Both endpoints are gated with `@librarian_required`. Unauthenticated requests return HTTP 401; Members return HTTP 403 Forbidden to protect borrower lending privacy.
+
+**Rejected alternatives:**
+- **Asynchronous background worker (Celery/Cron) updating persistent alert records:** Introduces synchronization lag, background service complexity, and stale state anomalies.
+- **Python-level filtering of dismissals:** Loading all overdue loans and filtering in memory wastes database bandwidth and memory as records grow.
+- **Per-item dismissal persistence:** Suppressing alerts at the item level would incorrectly suppress future overdue loans on the same equipment.
+
+**Trade-offs:** Dynamic querying evaluates deadlines at request time, requiring index utilization on `status` and `due_date`, but eliminates asynchronous cache invalidation risks and guarantees 100% consistency.
+
 ---
 
 *Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*

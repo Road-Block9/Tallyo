@@ -311,7 +311,28 @@
   - Duration: ~15 minutes.
   - **Module 8 Completed.**
 
-### Module 9 — Overdue Alerts and Dismissals (Next Up)
+### Module 9 — Overdue Alerts and Dismissals
+
+- **Scope:** Real-time overdue alert retrieval, notification count badges, and global alert dismissal.
+- **Status:** 🟡 In Progress (Batch 9.1 complete)
+- **Estimated time:** 30–45 minutes
+- **Batch 9.1 Progress:**
+  - Implemented `AlertService.build_active_alerts_query` providing shared active overdue filtering (`status == 'issued'`, `due_date < reference_time`, `NOT EXISTS` in `alert_dismissals`).
+  - Implemented `AlertService.get_overdue_alerts` with eager loading (`joinedload`), `due_date ASC, id ASC` ordering, and dynamic overdue duration formatting.
+  - Implemented `AlertService.get_overdue_alerts_count` with scalar distinct count execution directly in SQL.
+  - Registered Blueprint `alerts_bp` under `/api/alerts` with routes `GET /api/alerts/overdue` and `GET /api/alerts/overdue/count`.
+  - Restricted endpoints to Librarians (`@librarian_required`), returning 401 for unauthenticated and 403 for Members.
+  - Handled immediate visibility for `< 24h` overdue loans (`days_overdue = 0`).
+  - Verified per-loan dismissal semantics and automatic alert removal upon return or lost transitions.
+  - Created dedicated test suite `backend/tests/test_alerts.py` (12 tests passed).
+  - Ruff linter clean.
+  - Duration: ~15 minutes.
+- **Batch 9.2 Scope:**
+  - Alert Dismissal Creation API (`POST /api/alerts/dismiss/<loan_id>`).
+  - Validation: only currently overdue, undismissed loans can be dismissed.
+  - Persistence in `alert_dismissals` with `dismissed_by_id` and `dismissed_at`.
+- **Batch 9.3 Scope:**
+  - Functional verification and regression auditing.
 
 ## Session 4: Operations and Analytics
 

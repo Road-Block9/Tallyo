@@ -231,6 +231,32 @@ The loan listing endpoint (`GET /api/loans`) provides server-side discovery with
    - **SQL Injection Defense:** All search inputs, status filters, and IDs are strictly validated or parameterized. Client wildcards are escaped with backslashes (`\%`, `\_`), and search string injection attempts (e.g. `' OR 1=1 --`) are bound as literal string literals without dynamic query string interpolation.
    - **Constant-Query Scalability ($O(1)$ Database Trips):** Because related `Item` and `Borrower` entities are loaded via `joinedload`, serializing paginated loans executes exactly 2 queries (1 count query + 1 slice query) regardless of page size, eliminating N+1 queries.
 
+## Overdue Alerts and Notification Badge Architecture (Module 9 - Batch 9.1)
+
+The alert retrieval API provides real-time notification endpoints for administrative loan delinquency management:
+1. **Endpoints and Role-Based Protection:**
+   - `GET /api/alerts/overdue`: Returns active overdue loans and count.
+   - `GET /api/alerts/overdue/count`: Returns the current badge count (`{"count": N}`).
+   - Strictly restricted to Librarians using `@librarian_required`. Unauthenticated requests return HTTP 401; Members return HTTP 403 Forbidden to protect borrower lending privacy.
+2. **Dynamic Overdue Identification:**
+   - Active alerts are identified when `Loan.status == "issued"` AND `Loan.due_date < reference_time` (aware UTC).
+   - Non-active loans (`requested`, `returned`, `lost`) are excluded directly in SQL. Returning or marking a loan as lost transitions its status away from `issued`, automatically removing its alert.
+3. **Global Dismissal Anti-Join Filtering:**
+   - Overdue loans that have been dismissed are recorded in `alert_dismissals`.
+   - The query excludes dismissed loans using SQLAlchemy `~Loan.alert_dismissal.has()`, compiling to `NOT EXISTS (SELECT 1 FROM alert_dismissals WHERE loans.id = alert_dismissals.loan_id)`.
+   - The anti-join leverages the unique index `ix_alert_dismissals_loan_id`, guaranteeing sub-millisecond execution.
+   - Dismissals are per-loan (`loan_id`), not per-item or per-borrower; subsequent loans on the same equipment alert normally if overdue.
+4. **Ordering & Tie-Breaking:**
+   - Results are ordered by `Loan.due_date.asc()` (longest overdue first) with `Loan.id.asc()` as deterministic tie-breaker.
+5. **Dynamic Duration Serialization & Immediate Deadline Visibility:**
+   - Queries and duration calculations share a synchronized `reference_time: datetime` (aware UTC).
+   - Response attributes: `loan_id`, `item_id`, `item_title`, `item_code`, `borrower_id`, `borrower_email`, `due_date`, `issued_at`, `days_overdue`, `overdue_duration_seconds`, and `overdue_duration`.
+   - Loans overdue by less than 24 hours appear with `days_overdue = 0` and active duration (e.g., `"12 hours overdue"` or `"less than 1 hour overdue"`), ensuring immediate visibility without waiting for a full 24-hour cycle.
+6. **Scalar Distinct Database Badge Count:**
+   - The count endpoint executes `SELECT count(DISTINCT loans.id) FROM loans WHERE ...` via `db.session.scalar()` with zero model hydration in memory, providing an ultra-lightweight badge polling target.
+7. **Zero Heavy Infrastructure:**
+   - Evaluated dynamically in real-time. No background workers, Celery, cron jobs, WebSockets, or stored overdue status flags are utilized.
+
 ## Deliberately Excluded
 
 The following are explicitly out of scope unless authorized:
