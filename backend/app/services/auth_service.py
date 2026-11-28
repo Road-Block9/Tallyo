@@ -9,6 +9,9 @@ from app.utils.security import (
 )
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
+# Constant-time dummy hash used to equalize execution timing when verifying non-existent accounts
+_DUMMY_PASSWORD_HASH = hash_password("dummy-password-for-timing-sidechannel-prevention")
+
 
 class AuthService:
     """Authentication and user account management service."""
@@ -101,6 +104,44 @@ class AuthService:
         return user_data, None, 201
 
     @staticmethod
+    def create_librarian(email: str, password: str) -> tuple[User | None, str | None]:
+        """Provision a new Librarian account securely.
+
+        Validates email format and password strength, verifies uniqueness,
+        and assigns the 'librarian' role explicitly on the server.
+        """
+        is_valid_email, email_err = validate_email(email)
+        if not is_valid_email:
+            return None, email_err
+
+        is_valid_pwd, pwd_err = validate_password(password)
+        if not is_valid_pwd:
+            return None, pwd_err
+
+        normalized_email = normalize_email(email)
+
+        existing_user = User.query.filter_by(email=normalized_email).first()
+        if existing_user:
+            return None, f"An account with email '{normalized_email}' already exists."
+
+        user = User(
+            email=normalized_email,
+            password_hash=hash_password(password),
+            role="librarian",
+        )
+
+        try:
+            db.session.add(user)
+            db.session.commit()
+            return user, None
+        except IntegrityError:
+            db.session.rollback()
+            return None, f"An account with email '{normalized_email}' already exists."
+        except SQLAlchemyError as exc:
+            db.session.rollback()
+            return None, f"Database transaction failed: {exc}"
+
+    @staticmethod
     def authenticate_user(email: str, password: str) -> tuple[User | None, str | None]:
         """Authenticate user credentials.
 
@@ -112,7 +153,12 @@ class AuthService:
         normalized_email = normalize_email(email)
         user = User.query.filter_by(email=normalized_email).first()
 
-        if not user or not verify_password(password, user.password_hash):
+        if not user:
+            # Execute constant-time dummy verification to mitigate timing side-channel enumeration
+            verify_password(password, _DUMMY_PASSWORD_HASH)
+            return None, "Invalid email or password."
+
+        if not verify_password(password, user.password_hash):
             return None, "Invalid email or password."
 
         return user, None

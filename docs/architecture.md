@@ -109,7 +109,8 @@ Tallyo is a **Layered Modular Monolith** — a full-stack web application consis
 - **Authentication Architecture:**
   - Standard session-based authentication managed by Flask-Login with secure HTTP-only cookies.
   - **Password Security:** Scrypt / PBKDF2 with SHA-256 via Werkzeug (`werkzeug.security.generate_password_hash` / `check_password_hash`). Passwords must be at least 8 characters. Password hashes are never exposed in JSON responses or API serialized models.
-  - **Account Enumeration Defense:** Login endpoints return generic `401 Unauthorized: Invalid email or password.` for non-existent users, incorrect passwords, or unauthenticated requests.
+  - **Account Enumeration & Timing Side-Channel Defense:** Login endpoints return generic `401 Unauthorized: Invalid email or password.` for non-existent users, incorrect passwords, or unauthenticated requests. In addition, when an email is not found, a constant-time dummy password verification (`_DUMMY_PASSWORD_HASH`) is executed to ensure equal execution latency and eliminate timing-based user enumeration.
+  - **Authentication Anti-Caching:** Blueprint-level `@auth_bp.after_request` guarantees `Cache-Control: no-store, no-cache, must-revalidate, max-age=0` and `Pragma: no-cache` across all auth responses.
   - **Session Fixation Defense:** Active sessions are explicitly cleared (`session.clear()`) and CSRF tokens rotated upon login and logout.
   - **Public Registration Isolation:** Public registration (`POST /api/auth/register`) strictly allows creation of `member` role accounts. Any attempt to supply an unauthorized role is rejected with `403 Forbidden`. Librarian accounts can only be provisioned via the administrative CLI (`flask create-librarian`).
 
@@ -120,9 +121,33 @@ Tallyo is a **Layered Modular Monolith** — a full-stack web application consis
   - State-changing API operations (`POST`, `PUT`, `PATCH`, `DELETE`) require the token via the `X-CSRFToken` request header.
   - Missing or invalid CSRF tokens trigger an application-level `CSRFError` handler returning a structured `400 Bad Request` JSON error.
 
-- **Authorization & Role Separation:**
-  - Server-side role enforcement on every protected endpoint via Flask-Login and role-specific decorators.
-  - Members are strictly barred from librarian-only endpoints (catalogue management, issuing loans, viewing system-wide overdue alerts).
+- **Authorization & Role Separation (RBAC):**
+  - Server-side role enforcement on every protected endpoint via lightweight, composable Python decorators (`app/utils/rbac.py`):
+    - `@role_required(*allowed_roles)`: Verifies authentication (returns structured 401 JSON) and ensures `current_user.role in allowed_roles` (returns structured 403 JSON). Denies access by default.
+    - `@librarian_required`: Explicit alias restricting endpoints to librarians.
+    - `@member_required`: Explicit alias restricting endpoints to members.
+  - Roles are strictly fetched from the server-side database record via Flask-Login's `user_loader`. Client-supplied request bodies, query parameters, or headers attempting to specify roles are completely ignored.
+  - **Permission Matrix:**
+    | Operation / Domain | Librarian | Member | Enforcement Level |
+    |---|:---:|:---:|---|
+    | Browse available items | Allowed | Allowed | Public / Authenticated |
+    | Create, edit, archive, restore items | Allowed | Denied (403) | `@librarian_required` |
+    | Assign / remove item custodians | Allowed | Denied (403) | `@librarian_required` |
+    | Request loans | Denied (403) | Allowed | `@member_required` |
+    | View own loans & permitted history | Allowed | Allowed | Resource Ownership |
+    | View & manage all member loans | Allowed | Denied (403) | `@librarian_required` |
+    | Issue loans directly / process returns | Allowed | Denied (403) | `@librarian_required` |
+    | Mark loans as lost (triggers item archive) | Allowed | Denied (403) | `@librarian_required` |
+    | CSV imports, exports & bulk returns | Allowed | Denied (403) | `@librarian_required` |
+    | View & dismiss overdue alerts | Allowed | Denied (403) | `@librarian_required` |
+    | Administrative dashboard metrics | Allowed | Denied (403) | `@librarian_required` |
+
+- **Resource Ownership Enforcement Strategy:**
+  - Role-based authorization operates as the first gate (macro-authorization).
+  - Domain service methods implement secondary resource-level ownership validation (micro-authorization):
+    - When a Member requests loan details or personal history, the service validates that `loan.borrower_id == current_user.id`.
+    - Access attempts to resources owned by another member are rejected with HTTP 403 Forbidden (or HTTP 404 to prevent resource existence enumeration).
+    - Librarians bypass resource ownership checks for management operations, as their role entails system-wide oversight.
 
 - **Session Cookies:**
   - Configured per environment (`SESSION_COOKIE_HTTPONLY=True`, `SESSION_COOKIE_SAMESITE="Lax"`, `SESSION_COOKIE_SECURE=True` in production).

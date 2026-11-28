@@ -100,11 +100,32 @@ This document records actual AI-assisted development prompts in chronological or
   - `Pytest`: Executed full backend test suite (46 tests: 36 passed, 10 live PostgreSQL tests skipped cleanly).
 - **Outcome:** Implemented `backend/app/utils/security.py`, `backend/app/services/auth_service.py`, `backend/app/routes/auth.py`, and `backend/tests/test_auth.py`. Configured Flask-Login user loader, JSON unauthorized handler (401), and CSRF error handler (400) in `app/__init__.py`. All 12 authentication tests passing.
 
+### Prompt 15: Module 3 Batch 3.3 — Role-Based Access Control and Librarian Provisioning
+- **Purpose:** Implement role-based access control decorators (`@role_required`, `@librarian_required`, `@member_required`), document permission matrix and resource ownership strategy, create administrative CLI command `flask create-librarian`, and verify authorization and privilege escalation barriers with comprehensive tests.
+- **Skills Invoked:**
+  - `superpowers`: Structured incremental implementation (RBAC decorators -> service provisioning -> Flask CLI integration -> test coverage).
+  - `security-audit`: Applied guidance in guidance mode for role gating, deny-by-default authorization, credential masking in CLI, rejection of privilege escalation, and isolation of test endpoints.
+  - `Ruff`: Linted and verified all Python files. Corrected modern `Callable` typing import from `collections.abc`.
+  - `Pytest`: Ran 55 total tests (45 passed, 10 live PostgreSQL tests skipped cleanly when offline).
+- **Outcome:** Implemented `backend/app/utils/rbac.py`, updated `backend/app/services/auth_service.py` with `create_librarian()`, registered `flask create-librarian` in `backend/app/__init__.py`, and added 9 new tests in `backend/tests/test_rbac.py`. All tests passing.
+
+### Prompt 16: Module 3 Batch 3.4 — Authentication Verification and Security Review
+- **Purpose:** Perform comprehensive security review and verification of authentication, session management, CSRF protection, and role-based access control. Run Semgrep and Ruff static analysis, verify application startup and health check, and complete Session 1 foundation review.
+- **Skills Invoked:**
+  - `security-audit`: Applied focused security review guidelines; identified timing side-channel on login and anti-caching requirements.
+  - `superpowers`: Directed targeted verification, regression testing, and verification before completion.
+  - `Semgrep`: Scanned all 25 backend Python and configuration files with 290 security rules (0 findings).
+  - `Ruff`: Linted and verified all backend files (All checks passed).
+  - `Pytest`: Executed full 57-test suite (47 passed, 10 live PostgreSQL tests skipped cleanly when offline).
+- **Outcome:** Hardened `AuthService.authenticate_user` with constant-time dummy password verification; added `@auth_bp.after_request` anti-caching headers; connected `ProductionConfig.init_app` validation hook; added 2 security regression tests; verified health endpoint; finalized Session 1 review.
+
 ## AI Errors and Corrections
 
 - **Sandbox Network Restriction During Package Installation:** The initial execution of `pip install` in the default sandbox failed with `Errno 11001 getaddrinfo failed` because the sandbox blocks external network calls. Identified as standard sandbox security behavior; resolved by running the dependency installation with network access enabled as per development environment guidelines.
 - **SQLite In-Memory Autoincrement with BigInteger:** In SQLite (used for fast in-memory test isolation), primary key columns declared as `db.BigInteger` do not automatically autoincrement like `db.Integer PRIMARY KEY`, causing `NOT NULL constraint failed: users.id` when inserting model instances without explicit IDs. Corrected by adding `.with_variant(db.Integer, "sqlite")` to all model primary key declarations, preserving true PostgreSQL `BIGINT` in migrations while ensuring SQLite compatibility in tests.
 - **Flask-WTF CSRF Token Request Cache Invalidation on Session Clear:** When `session.clear()` was executed during `POST /api/auth/login` to prevent session fixation, subsequent calls to `generate_csrf()` returned the cached token from Flask's request context `g.csrf_token` without repopulating `session['csrf_token']`. This caused subsequent authenticated requests to fail with `The CSRF session token is missing`. Corrected by calling `g.pop('csrf_token', None)` immediately after `session.clear()` in login and logout handlers to force a complete re-generation and session synchronization of the CSRF token.
+- **Typing Import Modernization (Ruff UP035):** In `backend/app/utils/rbac.py`, `Callable` was initially imported from `typing`. Python 3.9+ and Ruff rule `UP035` recommend importing `Callable` directly from `collections.abc`. Corrected immediately.
+- **Login User Enumeration via Timing Side-Channel:** Code review during Batch 3.4 identified that `authenticate_user()` returned immediately upon failing to find an email without computing a cryptographic hash, creating a ~50ms timing disparity compared to an incorrect password on a real account. Resolved by executing `verify_password(password, _DUMMY_PASSWORD_HASH)` on nonexistent user queries to equalize CPU execution time.
 
 ---
 

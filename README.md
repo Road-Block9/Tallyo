@@ -152,6 +152,25 @@ flask db upgrade --sql
 
 ---
 
+## Administrative Provisioning
+
+Librarian accounts possess administrative capabilities (catalogue management, issuing loans, viewing overdue alerts) and cannot be registered publicly. To provision a Librarian account securely via the server CLI:
+
+```bash
+cd backend
+.\.venv\Scripts\Activate.ps1   # Windows PowerShell
+flask create-librarian
+```
+
+The command prompts interactively for:
+1. **Librarian email:** Validates format and checks uniqueness.
+2. **Librarian password:** Hidden input, minimum 8 characters.
+3. **Confirm librarian password:** Requires exact match.
+
+Passwords are encrypted with Werkzeug (`scrypt` / `pbkdf2:sha256`) before saving to PostgreSQL. Plaintext passwords cannot be passed as command-line arguments to prevent credential exposure in shell history or process trees.
+
+---
+
 ## Running the Application
 
 From the project root, navigate to `frontend/` and install dependencies:
@@ -160,6 +179,25 @@ From the project root, navigate to `frontend/` and install dependencies:
 cd ../frontend
 npm install
 ```
+
+---
+
+## Administrative Provisioning
+
+Librarian accounts possess administrative capabilities (catalogue management, issuing loans, viewing overdue alerts) and cannot be registered publicly. To provision a Librarian account securely via the server CLI:
+
+```bash
+cd backend
+.\.venv\Scripts\Activate.ps1   # Windows PowerShell
+flask create-librarian
+```
+
+The command prompts interactively for:
+1. **Librarian email:** Validates format and checks uniqueness.
+2. **Librarian password:** Hidden input, minimum 8 characters.
+3. **Confirm librarian password:** Requires exact match.
+
+Passwords are encrypted with Werkzeug (`scrypt` / `pbkdf2:sha256`) before saving to PostgreSQL. Plaintext passwords cannot be passed as command-line arguments to prevent credential exposure in shell history or process trees.
 
 ---
 
@@ -235,8 +273,17 @@ curl http://127.0.0.1:5000/api/health
   - Batch 1.2: Flask application factory, environment configs, WSGI entry point, and health route.
   - Batch 1.3: React Vite frontend, Tailwind CSS, API client, dev proxy, and live health verification screen.
   - Batch 1.4: Production static serving with SPA fallback, comprehensive setup docs, and integration tests.
-- ⬜ **Module 2 (Database Schema & Models):** Next up (PostgreSQL models, constraints, migrations).
-- ⬜ **Modules 3–18:** See [docs/plan.md](docs/plan.md) for the complete development roadmap.
+- 🟢 **Module 2 (Database Schema & Models):** Completed
+  - Batch 2.1: PostgreSQL configuration, separate dev/test databases, and connectivity verification (`flask check-db`).
+  - Batch 2.2: User, Item, and Custodian models with BigInteger PKs and foreign key indexes.
+  - Batch 2.3: Loan, LoanEvent, and AlertDismissal models with partial unique index and timeline indexing.
+  - Batch 2.4: Alembic migrations, database-level audit immutability triggers, and constraint verification tests.
+- 🟢 **Module 3 (Authentication and Role Permissions):** Completed
+  - Batch 3.1: Password hashing utilities, Flask-Login user loader, and CSRF protection configuration.
+  - Batch 3.2: Member registration, session login/logout, CSRF rotation, timing-safe error responses, and session fixation defense.
+  - Batch 3.3: Reusable RBAC decorators (`@role_required`, `@librarian_required`, `@member_required`), permission matrix, and CLI librarian provisioning (`flask create-librarian`).
+- ⬜ **Module 4 (Catalogue Management):** Next up (CRUD operations for items, archiving/restoring, code uniqueness).
+- ⬜ **Modules 5–18:** See [docs/plan.md](docs/plan.md) for the complete development roadmap.
 
 ---
 

@@ -194,6 +194,70 @@
 
 **Trade-offs:** Administrative onboarding requires CLI access to the server, which is the standard security model for single-organization operational tools.
 
+## Decision 16: Lightweight Server-Side Decorators for Role-Based Access Control
+
+**Context:** Batch 3.3 mandates role-based access control across two distinct roles (`librarian` and `member`). The solution must be reusable, server-enforced, independent of client requests, and return structured JSON 401/403 responses without introducing heavy RBAC frameworks.
+
+**Selected:**
+1. Custom route decorator `@role_required(*allowed_roles)` in `app/utils/rbac.py`.
+2. Convenience aliases `@librarian_required` and `@member_required` supporting both `@decorator` and `@decorator()` syntax.
+3. Strict reliance on `current_user.is_authenticated` and `current_user.role` from the database. Client-supplied headers, query parameters, or request body attributes claiming a role are ignored.
+4. Deny-by-default: unauthenticated calls return 401; authenticated users lacking the required role return 403.
+
+**Rejected alternatives:**
+- **Third-party RBAC libraries (e.g., Flask-Principal, Flask-User):** Introduces unnecessary complexity, permission tables, and dependency bloat for a two-role application.
+- **Frontend-only route gating:** Easily bypassed using standard HTTP clients (e.g. `curl`, Postman). Security must always be enforced on the backend.
+- **Ad-hoc `if current_user.role != 'librarian'` checks inside view functions:** Causes logic duplication and increases the risk of omitting access checks on new endpoints.
+
+**Trade-offs:** Requires writing Python decorator wrappers, but results in clean, declarative route definitions with centralized error handling.
+
+## Decision 17: Interactive CLI-Only Librarian Account Provisioning
+
+**Context:** Requirement 1 and Batch 3.3 specify that librarian accounts must be created securely without public registration endpoints or default hardcoded credentials.
+
+**Selected:**
+1. Administrative Flask CLI command: `flask create-librarian`.
+2. Requires interactive terminal input with hidden password entry and password confirmation (`click.prompt(..., hide_input=True)`).
+3. Plaintext passwords are not accepted as CLI arguments or flags (`--password`) to prevent credential leakage into shell history (`.bash_history`), process listings (`ps aux`), or logs.
+4. Leverages existing security utilities for email validation, password length checks (>= 8 chars), and password hashing via Werkzeug (`scrypt`).
+5. Explicitly assigns `role="librarian"` and handles database transactions safely with rollback on `IntegrityError` or `SQLAlchemyError`.
+
+**Rejected alternatives:**
+- **Default seed account (e.g., admin@tallyo.dev / admin123):** Poses a severe vulnerability if deployed without changing defaults.
+- **CLI flag with plaintext password (`--password <pwd>`):** Exposes credentials in process tables and command history.
+- **Public secret signup URL (`/api/auth/register-librarian?secret=...`):** Vulnerable to brute force and secret exposure in code repositories or environment logs.
+
+**Trade-offs:** Initial system setup requires command-line access to the server, which is the expected standard for administrative provisioning in self-hosted enterprise systems.
+
+## Decision 18: Constant-Time Dummy Password Verification for Timing Side-Channel Defense
+
+**Context:** Batch 3.4 security review identified that `AuthService.authenticate_user()` returned immediately when a queried user did not exist, skipping expensive cryptographic password verification (`scrypt` / `pbkdf2`). This created a measurable latency difference (~1ms vs ~60ms) allowing attackers to enumerate valid email addresses.
+
+**Selected:**
+1. Generate a dummy salted password hash at module load (`_DUMMY_PASSWORD_HASH`).
+2. If `user is None`, execute `verify_password(password, _DUMMY_PASSWORD_HASH)` before returning the generic error.
+3. Equalizes execution timing profiles between nonexistent accounts and incorrect passwords without introducing complex background tasks.
+
+**Rejected alternatives:**
+- **Random sleep delays (`time.sleep`):** Unreliable, increases overall server latency, and fails to match CPU-bound cryptographic execution profiles.
+- **Ignoring timing attacks:** Violates security review standards for authentication services.
+
+**Trade-offs:** Adds ~50ms of CPU hashing time to failed login attempts on nonexistent accounts, but successfully closes the timing side-channel.
+
+## Decision 19: Blueprint-Level Security Headers and Production Startup Validation
+
+**Context:** Authentication responses (including error messages, CSRF tokens, and user profile data) must never be cached by intermediate proxies, browser disks, or shared caches. Additionally, production environments must fail fast if secrets are missing.
+
+**Selected:**
+1. Implement an `@auth_bp.after_request` hook applying `Cache-Control: no-store, no-cache, must-revalidate, max-age=0` and `Pragma: no-cache` uniformly across all authentication responses.
+2. Hook `config_cls.init_app(app)` in `create_app()` so `ProductionConfig.init_app` enforces the presence of `SECRET_KEY` and `DATABASE_URL` upon application startup.
+
+**Rejected alternatives:**
+- **Manually setting headers on every route function:** Error-prone, brittle, and easily forgotten on error handlers or future routes.
+- **Permitting fallback default secrets in production:** Severe vulnerability where accidental deployments run with default insecure keys.
+
+**Trade-offs:** Minimal overhead in request processing while guaranteeing consistent security headers and fail-fast production startup validation.
+
 ---
 
 *Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*

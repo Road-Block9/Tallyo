@@ -277,3 +277,54 @@ def test_login_rejects_invalid_credentials_generically(client):
     )
     assert res2.status_code == 401
     assert res2.get_json()["message"] == "Invalid email or password."
+
+
+# ---------------------------------------------------------------------------
+# Batch 3.4 Security & Regression Tests
+# ---------------------------------------------------------------------------
+
+
+def test_auth_endpoints_enforce_no_cache_headers(client):
+    """Verify that all auth responses include no-store and no-cache headers."""
+    # 1. CSRF
+    res_csrf = client.get("/api/auth/csrf")
+    assert "no-store" in res_csrf.headers.get("Cache-Control", "")
+    assert res_csrf.headers.get("Pragma") == "no-cache"
+
+    csrf_token = res_csrf.get_json()["csrf_token"]
+
+    # 2. Register
+    res_reg = client.post(
+        "/api/auth/register",
+        json={"email": "nocache@tallyo.dev", "password": "Password123!"},
+        headers={"X-CSRFToken": csrf_token},
+    )
+    assert "no-store" in res_reg.headers.get("Cache-Control", "")
+    assert res_reg.headers.get("Pragma") == "no-cache"
+
+    # 3. Login
+    csrf_token2 = client.get("/api/auth/csrf").get_json()["csrf_token"]
+    res_login = client.post(
+        "/api/auth/login",
+        json={"email": "nocache@tallyo.dev", "password": "Password123!"},
+        headers={"X-CSRFToken": csrf_token2},
+    )
+    assert "no-store" in res_login.headers.get("Cache-Control", "")
+    assert res_login.headers.get("Pragma") == "no-cache"
+
+    # 4. Current user /me
+    res_me = client.get("/api/auth/me")
+    assert "no-store" in res_me.headers.get("Cache-Control", "")
+    assert res_me.headers.get("Pragma") == "no-cache"
+
+
+def test_production_config_fails_without_secret_key(monkeypatch):
+    """Verify that production mode strictly enforces SECRET_KEY and DATABASE_URL presence."""
+    from app.config import ProductionConfig
+
+    monkeypatch.delenv("SECRET_KEY", raising=False)
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+
+    with pytest.raises(AssertionError, match="SECRET_KEY environment variable must be set"):
+        ProductionConfig.init_app(None)
+

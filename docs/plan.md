@@ -4,8 +4,8 @@
 
 | Session | Focus | Estimated Time | Status |
 |---------|-------|---------------|--------|
-| 1 | Project Foundation | ~2 hours | 🟡 In Progress |
-| 2 | Core Lending System | ~2 hours | ⬜ Not Started |
+| 1 | Project Foundation | ~2 hours | 🟢 Completed (~3h 40m actual) |
+| 2 | Core Lending System | ~2 hours | ⬜ Next Up |
 | 3 | Management Features | ~2 hours | ⬜ Not Started |
 | 4 | Operations and Analytics | ~2 hours | ⬜ Not Started |
 | 5 | Frontend Integration | ~2 hours | ⬜ Not Started |
@@ -82,7 +82,7 @@
 
 ### Module 3 — Authentication and Role Permissions
 - **Scope:** Flask-Login setup, member registration, login/logout, CLI librarian provisioning, role-based decorators, CSRF token handling.
-- **Status:** 🟡 In Progress
+- **Status:** 🟢 Completed
 - **Estimated time:** 45–60 minutes
 - **Batch 3.1 Progress:**
   - Configured Flask-Login and Flask-WTF CSRF protection in application factory.
@@ -99,13 +99,35 @@
   - Added 12 unit and integration tests in `backend/tests/test_auth.py` covering registration, login, logout, session persistence, credential enumeration defense, and CSRF enforcement.
   - Verification: 36 tests passed, 10 live PostgreSQL tests skipped cleanly, 0 failures. Ruff clean.
   - Duration: ~25 minutes.
-- **Batch 3.3 (Next Up):**
-  - CLI Librarian Provisioning (`flask create-librarian`) and role-based access decorators (`@librarian_required`, `@member_required`).
+- **Batch 3.3 Progress:**
+  - Implemented lightweight, reusable role-based authorization decorators in `backend/app/utils/rbac.py` (`@role_required`, `@librarian_required`, `@member_required`).
+  - Configured server-side role retrieval from `current_user.role`, returning structured JSON 401 for unauthenticated calls and structured JSON 403 for unauthorized calls.
+  - Documented complete Permission Matrix and Resource Ownership Enforcement strategy.
+  - Implemented `flask create-librarian` administrative CLI command with hidden password entry, password confirmation, validation, and safe transaction handling.
+  - Added 9 unit, integration, and CLI tests in `backend/tests/test_rbac.py` (55 total tests: 45 passed, 10 live PostgreSQL tests skipped cleanly).
+  - Ruff linter clean.
+  - Duration: ~20 minutes.
+- **Batch 3.4 Progress:**
+  - Conducted focused security review of authentication, authorization, session management, and CSRF protection.
+  - Ran Semgrep security scan across entire backend (290 rules on 25 targets: 0 findings).
+  - Fixed timing side-channel on user enumeration in `AuthService.authenticate_user` using constant-time dummy hash verification.
+  - Added blueprint-level `@auth_bp.after_request` enforcing `Cache-Control: no-store, no-cache, must-revalidate, max-age=0` and `Pragma: no-cache` across all auth endpoints.
+  - Enforced `ProductionConfig.init_app` validation hook for `SECRET_KEY` and `DATABASE_URL` in application factory.
+  - Added 2 new security regression tests in `backend/tests/test_auth.py` (57 total tests: 47 passed, 10 live PostgreSQL tests skipped cleanly).
+  - Verified Flask WSGI start and health-check endpoint.
+  - Duration: ~15 minutes.
+
+**Module 3 Total Duration:** ~75 minutes (~1 hour 15 minutes) vs. estimated 45–60 minutes.
+**Session 1 Total Duration:** ~220 minutes (~3 hours 40 minutes) vs. estimated ~2 hours. Reflects rigorous schema constraint verification, trigger-based immutability, 57 automated tests, and multi-layered security hardening.
+
+---
 
 ## Session 2: Core Lending System
 
 ### Module 4 — Catalogue Management
 - **Scope:** CRUD operations for items, archiving/restoring, code uniqueness validation.
+- **Status:** ⬜ Next Up
+- **Estimated time:** 45–60 minutes
 
 ### Module 5 — Loan Management
 - **Scope:** Loan lifecycle (request → issue → return/lost), availability enforcement, concurrency protection, auto-archive on lost.

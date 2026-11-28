@@ -28,7 +28,10 @@ def create_app(config_name=None, config_override=None):
     dist_dir = project_root / "frontend" / "dist"
 
     app = Flask(__name__)
-    app.config.from_object(config_by_name.get(config_name, config_by_name["default"]))
+    config_cls = config_by_name.get(config_name, config_by_name["default"])
+    app.config.from_object(config_cls)
+    if hasattr(config_cls, "init_app"):
+        config_cls.init_app(app)
     if config_override:
         app.config.update(config_override)
 
@@ -85,6 +88,31 @@ def create_app(config_name=None, config_override=None):
         else:
             click.echo(f"ERROR: {message}", err=True)
             raise SystemExit(1)
+
+    @app.cli.command("create-librarian")
+    @click.option("--email", default=None, help="Librarian email address.")
+    def create_librarian_command(email):
+        """Flask CLI command to securely provision a new Librarian account."""
+        from app.services.auth_service import AuthService
+
+        if not email:
+            email = click.prompt("Librarian email")
+
+        password = click.prompt("Librarian password", hide_input=True)
+        confirm_password = click.prompt("Confirm librarian password", hide_input=True)
+
+        if password != confirm_password:
+            click.echo("Error: Passwords do not match.", err=True)
+            raise SystemExit(1)
+
+        user, error_msg = AuthService.create_librarian(email=email, password=password)
+        if error_msg:
+            click.echo(f"Error: {error_msg}", err=True)
+            raise SystemExit(1)
+
+        click.echo(
+            f"Success: Librarian account '{user.email}' created successfully (ID: {user.id})."
+        )
 
     # Register API blueprints
     from app.routes.auth import auth_bp

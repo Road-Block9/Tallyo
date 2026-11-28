@@ -7,6 +7,14 @@ from app.services.auth_service import AuthService
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
 
+@auth_bp.after_request
+def add_security_headers(response):
+    """Enforce no-cache and anti-storage headers on all authentication responses."""
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    return response
+
+
 @auth_bp.route("/csrf", methods=["GET"])
 def get_csrf_token():
     """Returns a valid CSRF token.
