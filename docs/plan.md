@@ -26,6 +26,12 @@
 - **Status:** ⬜ Not Started
 - **Estimated time:** 45–60 minutes
 
+### Backend Foundation (Batch 1.2 interim)
+- **Scope:** Flask app factory, config classes, dependencies, WSGI entry point, health-check endpoint (`GET /api/health`), pytest suite.
+- **Status:** 🟢 Completed
+- **Estimated time:** 20–30 minutes
+- **Actual time:** ~20 minutes
+
 ### Batch 1.3 — Authentication and Role Permissions
 - **Scope:** Flask-Login setup, registration, login/logout, CLI librarian provisioning, role-based decorators, CSRF.
 - **Status:** ⬜ Not Started

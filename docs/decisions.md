@@ -84,6 +84,18 @@
 
 **Trade-offs:** Tests are slower and require a running PostgreSQL instance. But they verify actual production behavior, particularly for concurrency and constraint enforcement.
 
+## Decision 8: Psycopg 3 Driver over Psycopg 2
+
+**Context:** The application needs a PostgreSQL database driver for SQLAlchemy on Python 3.13 and Windows.
+
+**Selected:** `psycopg` (v3) via `psycopg[binary]`.
+
+**Rejected alternatives:**
+- **`psycopg2` / `psycopg2-binary`:** Psycopg 2 is legacy; wheels can have compatibility gaps on newer Python versions (Python 3.13). Psycopg 3 is the modern default recommended by SQLAlchemy 2.0+.
+- **`asyncpg`:** Unnecessary complexity since Flask is running synchronously and SQLAlchemy ORM standard session management works seamlessly with synchronous drivers.
+
+**Trade-offs:** Connection strings use the `postgresql+psycopg://` URI scheme instead of `postgresql+psycopg2://`. Fully supported by SQLAlchemy 2.0+.
+
 ---
 
 *Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*

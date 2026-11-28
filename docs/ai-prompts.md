@@ -42,9 +42,14 @@ This document records actual AI-assisted development prompts in chronological or
 - **Scope restrictions:** No application code, no dependencies, no database models.
 - **Outcome:** Clean project structure created, Git repository initialized on branch `main`, .gitignore validated (including exclusion rules and `.env.example` negation rule), core documentation stubs established, and workspace inspected.
 
+### Prompt 6: Module 1 Batch 1.2 — Flask Backend Foundation
+- **Purpose:** Establish the minimal functional Flask backend foundation (application factory, config classes, dependency manifest, WSGI entry point, health-check endpoint `GET /api/health`, and pytest verification).
+- **Scope restrictions:** No database models, no migrations, no auth, no frontend changes.
+- **Outcome:** Virtual environment configured with pinned dependencies (`Flask`, `Flask-SQLAlchemy`, `Flask-Migrate`, `Flask-Login`, `Flask-WTF`, `psycopg[binary]`, `python-dotenv`, `pytest`). Application factory `create_app` implemented with environment-driven configs. Health check route implemented and tested with pytest.
+
 ## AI Errors and Corrections
 
-*No AI errors identified yet. Genuine errors will be recorded as they occur during development.*
+- **Sandbox Network Restriction During Package Installation:** The initial execution of `pip install` in the default sandbox failed with `Errno 11001 getaddrinfo failed` because the sandbox blocks external network calls. Identified as standard sandbox security behavior; resolved by running the dependency installation with network access enabled as per development environment guidelines.
 
 ---
 

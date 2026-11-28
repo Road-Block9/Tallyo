@@ -41,6 +41,12 @@ Tallyo is a **Layered Modular Monolith** — a full-stack web application consis
 ### API / Controller Layer
 
 - **Technology:** Flask blueprints, Flask-Login, Flask-WTF (CSRF).
+- **Structure:**
+  - `create_app(config_name)` application factory in `app/__init__.py`.
+  - Extension initialization (`SQLAlchemy`, `Migrate`, `LoginManager`, `CSRFProtect`).
+  - Environment-based configuration classes (`DevelopmentConfig`, `TestingConfig`, `ProductionConfig`) in `app/config.py`.
+  - Application entry point in `wsgi.py`.
+  - Initial blueprint: `health_bp` mounted at `/api` providing `GET /api/health`.
 - **Responsibility:** HTTP request/response handling, authentication, authorization, request validation, consistent error responses.
 - **Constraint:** Route handlers delegate to services. Complex business logic does not live in route handlers.
 
