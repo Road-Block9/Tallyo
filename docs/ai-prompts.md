@@ -235,6 +235,16 @@ This document records actual AI-assisted development prompts in chronological or
   - `Pytest`: Expanded `backend/tests/test_custodians.py` to 31 tests; executed full 217-test regression suite (200 passed, 17 skipped offline).
 - **Outcome:** Implemented custodian endpoints across `custodians_bp` and `items_bp`; integrated batch custodian loading in `ItemService.get_items` and `get_item_by_id`; omitted custodians for Members; recorded Decision 32; updated all documentation files.
 
+### Prompt 29: Module 7 Batch 7.3 — Custodian Permissions and Functional Verification
+- **Purpose:** Complete Module 7 by verifying custodian functionality, invariant enforcement, dynamic assignment count updates under archival/restoration, loan lifecycle decoupling, and non-custodian Librarian operational authority. Execute full backend regression testing and finalize Module 7 documentation.
+- **Skills Invoked:**
+  - `supabase-postgres-best-practices`: Many-to-many relationship invariants, composite primary key uniqueness verification, aggregation consistency, and referential integrity.
+  - `security-audit`: Non-custodian permission retention, resource access boundaries, and privacy protection.
+  - `superpowers`: Systematic test expansion, regression auditing, pre-completion verification.
+  - `Ruff`: Checked all backend files (All checks passed).
+  - `Pytest`: Expanded `backend/tests/test_custodians.py` to 35 tests; executed full 221-test backend regression suite (204 passed, 17 skipped live PostgreSQL tests offline).
+- **Outcome:** Verified dynamic count transitions, loan lifecycle preservation, composite PK duplicate rejection, and Librarian authority invariants; recorded Decision 33; updated all five documentation files; marked Module 7 completed.
+
 ## AI Errors and Corrections
 
 - **Sandbox Network Restriction During Package Installation:** The initial execution of `pip install` in the default sandbox failed with `Errno 11001 getaddrinfo failed` because the sandbox blocks external network calls. Identified as standard sandbox security behavior; resolved by running the dependency installation with network access enabled as per development environment guidelines.

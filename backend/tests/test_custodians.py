@@ -793,3 +793,157 @@ def test_assignment_and_removal_reflected_in_subsequent_retrievals(client, custo
     c_entry_after = next(c for c in res_list_after.get_json()["custodians"] if c["id"] == lib2_id)
     assert c_entry_after["total_items_count"] == 0
 
+
+# ---------------------------------------------------------------------------
+# Batch 7.3 Verification and Edge Case Tests
+# ---------------------------------------------------------------------------
+
+
+def test_assignment_counts_dynamically_update_on_item_archival_and_restoration(client, custodian_app):
+    """Archiving and restoring an item dynamically updates active/archived counts while preserving total."""
+    with custodian_app.app_context():
+        item = create_test_item("CUST-ARCHCNT-01")
+        item_id = item.id
+        lib1_id = User.query.filter_by(email="lib1@tallyo.dev").first().id
+        now = datetime.now(UTC)
+        db.session.execute(item_custodians.insert().values(item_id=item_id, user_id=lib1_id, assigned_at=now))
+        db.session.commit()
+
+    csrf = login_user(client, "lib1@tallyo.dev")
+
+    # 1. Initially active: active=1, archived=0, total=1
+    res1 = client.get("/api/custodians")
+    c1 = next(c for c in res1.get_json()["custodians"] if c["id"] == lib1_id)
+    assert c1["active_items_count"] == 1
+    assert c1["archived_items_count"] == 0
+    assert c1["total_items_count"] == 1
+
+    # 2. Archive item: active=0, archived=1, total=1
+    res_arch = client.post(f"/api/items/{item_id}/archive", headers={"X-CSRFToken": csrf})
+    assert res_arch.status_code == 200
+
+    res2 = client.get("/api/custodians")
+    c2 = next(c for c in res2.get_json()["custodians"] if c["id"] == lib1_id)
+    assert c2["active_items_count"] == 0
+    assert c2["archived_items_count"] == 1
+    assert c2["total_items_count"] == 1
+
+    # 3. Restore item: active=1, archived=0, total=1
+    res_rest = client.post(f"/api/items/{item_id}/restore", headers={"X-CSRFToken": csrf})
+    assert res_rest.status_code == 200
+
+    res3 = client.get("/api/custodians")
+    c3 = next(c for c in res3.get_json()["custodians"] if c["id"] == lib1_id)
+    assert c3["active_items_count"] == 1
+    assert c3["archived_items_count"] == 0
+    assert c3["total_items_count"] == 1
+
+
+def test_custodian_removal_preserves_active_loans_and_audit_history(client, custodian_app):
+    """Removing a custodian deletes only the bridge row; active loans and audit events are untouched."""
+    with custodian_app.app_context():
+        item = create_test_item("CUST-LOANPRES-01")
+        item_id = item.id
+        lib1_id = User.query.filter_by(email="lib1@tallyo.dev").first().id
+        mem1_id = User.query.filter_by(email="member1@tallyo.dev").first().id
+
+        # Assign custodian
+        now = datetime.now(UTC)
+        db.session.execute(item_custodians.insert().values(item_id=item_id, user_id=lib1_id, assigned_at=now))
+        db.session.commit()
+
+    # Member requests loan
+    mem_csrf = login_user(client, "member1@tallyo.dev")
+    res_req = client.post("/api/loans", json={"item_id": item_id}, headers={"X-CSRFToken": mem_csrf})
+    assert res_req.status_code == 201
+    loan_id = res_req.get_json()["loan"]["id"]
+
+    # Librarian issues loan
+    lib_csrf = login_user(client, "lib1@tallyo.dev")
+    res_iss = client.post(
+        f"/api/loans/{loan_id}/issue",
+        json={"due_date": "2030-12-31T00:00:00Z", "notes": "Issued by custodian"},
+        headers={"X-CSRFToken": lib_csrf},
+    )
+    assert res_iss.status_code == 200
+
+    # Remove custodian assignment
+    res_rem = client.delete(f"/api/items/{item_id}/custodians/{lib1_id}", headers={"X-CSRFToken": lib_csrf})
+    assert res_rem.status_code == 204
+
+    # Verify loan, status, and audit timeline remain completely intact
+    with custodian_app.app_context():
+        from app.models.event import LoanEvent
+        from app.models.loan import Loan
+
+        loan = db.session.get(Loan, loan_id)
+        assert loan is not None
+        assert loan.status == "issued"
+        assert loan.borrower_id == mem1_id
+
+        events = LoanEvent.query.filter_by(loan_id=loan_id).all()
+        assert len(events) == 2
+        assert [e.event_type for e in events] == ["requested", "issued"]
+
+    # Loan timeline endpoint still accessible and accurate
+    res_tl = client.get(f"/api/loans/{loan_id}/timeline")
+    assert res_tl.status_code == 200
+    assert len(res_tl.get_json()["timeline"]) == 2
+
+
+def test_non_custodian_librarian_can_still_manage_loans_on_item(client, custodian_app):
+    """Informational stewardship invariant: Librarians can manage loans on items where they are not custodian."""
+    with custodian_app.app_context():
+        item = create_test_item("CUST-PERM-01")
+        item_id = item.id
+        lib1_id = User.query.filter_by(email="lib1@tallyo.dev").first().id
+
+        # Item assigned ONLY to lib1
+        now = datetime.now(UTC)
+        db.session.execute(item_custodians.insert().values(item_id=item_id, user_id=lib1_id, assigned_at=now))
+        db.session.commit()
+
+    # Member requests loan
+    mem_csrf = login_user(client, "member1@tallyo.dev")
+    res_req = client.post("/api/loans", json={"item_id": item_id}, headers={"X-CSRFToken": mem_csrf})
+    loan_id = res_req.get_json()["loan"]["id"]
+
+    # lib2 (NOT custodian) issues the loan
+    lib2_csrf = login_user(client, "lib2@tallyo.dev")
+    res_iss = client.post(
+        f"/api/loans/{loan_id}/issue",
+        json={"due_date": "2030-12-31T00:00:00Z", "notes": "Issued by non-custodian"},
+        headers={"X-CSRFToken": lib2_csrf},
+    )
+    assert res_iss.status_code == 200
+
+    # lib2 (NOT custodian) returns the loan
+    res_ret = client.post(
+        f"/api/loans/{loan_id}/return",
+        json={"notes": "Returned by non-custodian"},
+        headers={"X-CSRFToken": lib2_csrf},
+    )
+    assert res_ret.status_code == 200
+
+
+def test_database_composite_pk_prevents_duplicate_assignment(custodian_app):
+    """Database-level composite primary key on item_custodians rejects duplicate insertions."""
+    from sqlalchemy.exc import IntegrityError
+
+    with custodian_app.app_context():
+        item = create_test_item("CUST-DBDUP-01")
+        lib1_id = User.query.filter_by(email="lib1@tallyo.dev").first().id
+        now = datetime.now(UTC)
+
+        # 1. First insert succeeds
+        db.session.execute(item_custodians.insert().values(item_id=item.id, user_id=lib1_id, assigned_at=now))
+        db.session.commit()
+
+        # 2. Second direct SQL insert fails with IntegrityError
+        with pytest.raises(IntegrityError):
+            db.session.execute(item_custodians.insert().values(item_id=item.id, user_id=lib1_id, assigned_at=now))
+            db.session.commit()
+
+        db.session.rollback()
+
+

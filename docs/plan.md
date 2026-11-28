@@ -243,9 +243,10 @@
 ## Session 3: Management Features
 
 ### Module 7 — Custodian Assignments
-- **Scope:** Custodian assignment and removal APIs, custodian-based item filtering, operational permission invariants.
-- **Status:** 🟡 In Progress
+- **Scope:** Custodian assignment and removal APIs, dedicated custodian listing, item association retrieval, catalogue response integration, operational permission invariants.
+- **Status:** 🟢 Completed
 - **Estimated time:** 30–45 minutes
+- **Actual time:** ~50 minutes (3 batches: 7.1 ~15m, 7.2 ~20m, 7.3 ~15m)
 - **Batch 7.1 Progress:**
   - Implemented `CustodianService` (`assign_custodian`, `remove_custodian`) in `backend/app/services/custodian_service.py`.
   - Implemented routes in `backend/app/routes/items.py`: `POST /api/items/<item_id>/custodians` (201 Created) and `DELETE /api/items/<item_id>/custodians/<custodian_id>` (204 No Content).
@@ -264,10 +265,18 @@
   - Full test suite: 217 tests (200 passed, 17 skipped offline).
   - Ruff linter clean.
   - Duration: ~20 minutes.
-- **Batch 7.3 (Next Up):**
-  - Custodian Verification, Invariant Enforcement, and Edge Cases.
+- **Batch 7.3 Progress:**
+  - Verified many-to-many relationship invariants, composite uniqueness enforcement at the database level, and referential integrity.
+  - Verified dynamic assignment count classification updates: archiving an assigned item accurately shifts counts from active to archived while preserving total count; restoring reverses the classification.
+  - Verified loan lifecycle decoupling: removing a custodian leaves active loans, loan statuses, and immutable audit history completely untouched.
+  - Verified informational stewardship invariant: non-custodian Librarians retain full capability to issue and return loans on items managed by other custodians.
+  - Expanded `backend/tests/test_custodians.py` to 35 tests.
+  - Full test suite: 221 tests (204 passed, 17 skipped offline).
+  - Ruff linter clean.
+  - Duration: ~15 minutes.
+  - **Module 7 Completed.**
 
-### Module 8 — Loan Search, Filters, Sorting, Pagination
+### Module 8 — Loan Search, Filters, Sorting, Pagination (Next Up)
 ### Module 9 — Overdue Alerts and Dismissals
 
 ## Session 4: Operations and Analytics

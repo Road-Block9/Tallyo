@@ -497,6 +497,22 @@
 
 **Trade-offs:** Conditional aggregation requires careful SQL group-by syntax, but delivers maximum query performance and data consistency with zero schema overhead.
 
+## Decision 33: Informational Stewardship Invariant, Loan Decoupling, and Dynamic Classification Stability
+
+**Context:** Batch 7.3 completes Module 7 by verifying custodian functionality, invariant enforcement, and interaction with catalogue and loan lifecycles. We must establish whether custodian removal impacts equipment loans and verify the stability of dynamic assignment metrics.
+
+**Selected:**
+1. **Loan Decoupling & Historical Non-Interference:** Custodian assignment and removal operate strictly on the many-to-many bridge table `item_custodians`. Removing a custodian leaves active loans, loan statuses, borrowers, and immutable `loan_events` audit records completely unaffected.
+2. **Global Librarian Operational Authority:** In accordance with the informational stewardship model, custodian assignment conveys caretaking responsibility rather than exclusive access control. A Librarian who is not assigned as custodian to an item retains full authority to issue, return, or mark lost loans on that equipment.
+3. **Dynamic Classification Stability:** Custodian assignment counts (`active_items_count`, `archived_items_count`) dynamically adapt to catalogue transitions (`POST /archive` and `POST /restore`) in real time through SQL conditional counting without batch jobs, background tasks, or persisted count columns.
+4. **Storage-Level Composite Uniqueness:** Verified that the composite primary key `(item_id, user_id)` on `item_custodians` independently rejects duplicate assignment attempts at the database level (`IntegrityError`), providing complete protection against race conditions.
+
+**Rejected alternatives:**
+- **Restricting loan operations exclusively to assigned custodians:** Would paralyze operations in multi-staff facilities when a designated custodian is unavailable.
+- **Cascading loan cancellation upon custodian removal:** Extremely destructive and invalidates patron loan obligations.
+
+**Trade-offs:** Decoupling custodians from lending logic requires maintaining clear conceptual boundaries in documentation, but ensures high operational flexibility and robust lending continuity.
+
 ---
 
 *Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*
