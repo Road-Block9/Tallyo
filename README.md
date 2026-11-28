@@ -137,9 +137,22 @@ CREATE DATABASE tallyo_dev;
 CREATE DATABASE tallyo_test;
 ```
 
-*(Database tables and migrations will be established in Module 2.)*
+Run Alembic migrations to establish the schema, constraints, partial unique index, and audit immutability trigger:
 
-### 4. Frontend Setup
+```bash
+cd backend
+flask db upgrade
+```
+
+To verify the migration offline or inspect the emitted PostgreSQL DDL:
+
+```bash
+flask db upgrade --sql
+```
+
+---
+
+## Running the Application
 
 From the project root, navigate to `frontend/` and install dependencies:
 

@@ -78,6 +78,10 @@ Tallyo is a **Layered Modular Monolith** — a full-stack web application consis
   - Extensions initialized in `app/__init__.py` using the application factory pattern (`db.init_app(app)`, `migrate.init_app(app, db)`).
   - Separate database targets: `DevelopmentConfig` defaults to `tallyo_dev` via `DATABASE_URL`; `TestingConfig` targets `tallyo_test` via `TEST_DATABASE_URL`.
   - Database connectivity verification utility (`app/db_check.py`) and Flask CLI command (`flask check-db`) executing `SELECT 1` without creating schema artifacts prematurely.
+- **Migration & Integrity Strategy:**
+  - Database changes are versioned using Flask-Migrate and Alembic (`backend/migrations/`).
+  - PostgreSQL-specific constructs (partial unique index `uq_loans_one_open_per_item` on open loans, trigger-based audit immutability on `loan_events`) are codified directly in migration revisions.
+  - Symmetrical `upgrade()` and `downgrade()` routines ensure zero-drift schema reproducibility.
 - **Responsibility:** Models, relationships, queries, transactions, database constraints.
 - **Constraint:** No generic repository abstraction. SQLAlchemy used directly through services.
 

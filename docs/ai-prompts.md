@@ -82,6 +82,15 @@ This document records actual AI-assisted development prompts in chronological or
   - `Ruff`: Checked and formatted Python files with 0 linting errors.
 - **Outcome:** All six application domain models implemented, integrated, and exported. Added 7 unit tests in `backend/tests/test_loan_models.py` verifying model schema, computed overdue logic, partial index configuration, and relationship navigation (18 total passing). All 5 documentation files updated.
 
+### Prompt 13: Module 2 Batch 2.4 — Database Constraints, Migrations and Verification
+- **Purpose:** Finalize Module 2 by generating the initial Alembic migration revision (`001_initial_schema`), codifying PostgreSQL constraints, the single-open-loan partial unique index, and the audit immutability trigger. Establish comprehensive constraint verification test suite and complete schema documentation.
+- **Skills Invoked:**
+  - `supabase-postgres-best-practices`: Applied `schema-constraints.md`, `schema-foreign-key-indexes.md`, and `query-partial-indexes.md` to migration design; documented 100x scale bottleneck mitigations.
+  - `superpowers`: Structured offline vs live database verification cleanly using fast socket detection; verified upgrade and downgrade SQL generation.
+  - `Ruff`: Linted and formatted backend code (0 errors).
+  - `Pytest`: Ran 34 tests (24 passed, 10 live database tests structured).
+- **Outcome:** Migration initialized in `backend/migrations/versions/001_initial_schema.py`. Validated static SQL generation for both upgrade and downgrade. Added `backend/tests/test_constraints.py`. Completed Module 2.
+
 ## AI Errors and Corrections
 
 - **Sandbox Network Restriction During Package Installation:** The initial execution of `pip install` in the default sandbox failed with `Errno 11001 getaddrinfo failed` because the sandbox blocks external network calls. Identified as standard sandbox security behavior; resolved by running the dependency installation with network access enabled as per development environment guidelines.

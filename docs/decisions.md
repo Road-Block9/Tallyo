@@ -151,6 +151,18 @@
 
 **Trade-offs:** The partial unique index and trigger are PostgreSQL-specific features (confirming Decision 7 to use real PostgreSQL for testing), but provide rock-solid, declarative consistency that cannot be bypassed by concurrent API calls or application-level bugs.
 
+## Decision 13: Alembic Migration-Managed Triggers for Audit Immutability
+
+**Context:** Requirement 9 requires immutable audit history, and Batch 2.4 mandates a reproducible schema migration strategy. How should database triggers and custom functions be managed?
+
+**Selected:** Embed trigger creation (`CREATE TRIGGER trg_loan_events_immutable`) and function definition (`CREATE OR REPLACE FUNCTION prevent_loan_events_modification`) directly within Alembic migration revision scripts using `op.execute()`. Include explicit symmetrical drop statements in `downgrade()`.
+
+**Rejected alternatives:**
+- **External unmanaged SQL scripts:** Running manual SQL scripts outside of Alembic leads to schema drift between development, testing, and production environments.
+- **SQLAlchemy event listeners (`before_update`, `before_delete`):** Executed in Python client memory, not in the database engine. Can be bypassed by direct SQL queries, raw bulk operations, or psql sessions.
+
+**Trade-offs:** Custom trigger DDL must be manually maintained inside migration scripts since Alembic's autogenerate detects tables and columns but not database triggers. This is documented and cleanly separated in revision `001_initial_schema.py`.
+
 ---
 
 *Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*

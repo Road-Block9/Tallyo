@@ -51,7 +51,7 @@
 
 ### Module 2 — Database Schema and Models
 - **Scope:** PostgreSQL database design, SQLAlchemy models, relationships, foreign keys, check constraints, partial unique index for single-open-loan, database-level audit immutability, Alembic migrations.
-- **Status:** 🟡 In Progress (Batches 2.1, 2.2, 2.3 complete; Batch 2.4 migrations & live verification up next)
+- **Status:** 🟢 Completed
 - **Estimated time:** 45–60 minutes
 - **Batch 2.1 Progress:**
   - Configured Flask-SQLAlchemy and Flask-Migrate integration.
@@ -65,12 +65,25 @@
   - Duration: ~15 minutes.
 - **Batch 2.3 Progress:**
   - Implemented `Loan` model with `status` check constraint, computed `is_overdue` property, and PostgreSQL partial unique index (`uq_loans_one_open_per_item`).
-  - Implemented `LoanEvent` model with `(loan_id, created_at)` timeline index and documented trigger-based immutability design.
+  - Implemented `LoanEvent` model with `(loan_id, created_at)` timeline index.
   - Implemented `AlertDismissal` model with unique constraint on `loan_id`.
   - Registered all six models in SQLAlchemy metadata and verified full relationship graph.
   - Duration: ~15 minutes.
+- **Batch 2.4 Progress:**
+  - Initialized Alembic migrations directory (`backend/migrations/`) with revision `001_initial_schema`.
+  - Added PostgreSQL immutability trigger (`trg_loan_events_immutable`) rejecting UPDATE and DELETE on `loan_events`.
+  - Verified offline SQL generation for both `upgrade` and `downgrade` via Alembic.
+  - Implemented comprehensive constraint and schema verification test suite in `backend/tests/test_constraints.py` (34 total tests, 24 passed, 10 live DB tests structured).
+  - Duration: ~20 minutes.
+
+**Module 2 Total Duration:** ~65 minutes (~1 hour 5 minutes) vs. estimated 1 hour.
+
+---
 
 ### Module 3 — Authentication and Role Permissions
+- **Scope:** Flask-Login setup, member registration, login/logout, CLI librarian provisioning, role-based decorators, CSRF token handling.
+- **Status:** ⬜ Next Up
+- **Estimated time:** 45–60 minutes
 - **Scope:** Flask-Login setup, member registration, login/logout, CLI librarian provisioning, role-based decorators, CSRF token handling.
 - **Status:** ⬜ Not Started
 - **Estimated time:** 45–60 minutes

@@ -154,13 +154,19 @@ Tracks global dismissal of overdue alerts for individual loans.
 - Each loan can have many audit events.
 - Each loan can have at most one alert dismissal.
 
-## Design Principles
+## Design Principles & Performance at Scale
 
-- Timestamps in UTC.
-- Referential integrity via foreign keys.
-- Concurrency protection via `SELECT FOR UPDATE` and partial unique index.
-- Audit immutability enforced at the database level.
-- No redundant availability or overdue flags.
+### Denormalization Decisions
+1. **Computed Overdue vs. Persisted Flag:** The overdue condition is strictly computed (`status == 'issued' AND due_date < now()`) rather than stored as a boolean column. Persisting `is_overdue` would require asynchronous cron jobs or event listeners to update rows as time passes, introducing synchronization lag and edge-case anomalies.
+2. **Computed Item Availability vs. Stored Flag:** Item availability is dynamically determined by the existence of an open loan record (`WHERE item_id = :id AND status IN ('requested', 'issued')`). No availability boolean is persisted on `items`, preventing split-brain states where an item flag indicates "available" while an active loan is checked out.
+3. **Dual Archive Tracking (`is_archived` + `archived_at`):** Stores both an indexed boolean for fast catalogue browsing queries and an exact `TIMESTAMPTZ` indicating when archival occurred.
+
+### Analysis of Potential Bottlenecks at 100x Scale
+At 100x data volume (~100,000+ historical loans, ~500,000 audit events, ~5,000 catalogue items):
+- **`loans` Table Volume:** The historical loan count will dominate table size. However, the partial unique index `uq_loans_one_open_per_item` (`WHERE status IN ('requested', 'issued')`) indexes only open loans, keeping the active index footprint tiny (a few hundred entries) regardless of table size. Queries for active loans bypass historical scans completely.
+- **`loan_events` Audit Log Volume:** Audit records will scale linearly (3–5 events per loan lifecycle). Because audit events are never joined en masse and are queried per-loan for timeline display, the composite index `(loan_id, created_at)` guarantees single-seek range scans (`Index Scan using ix_loan_events_timeline`).
+- **Loan Search & Filtering:** The multi-criteria loan search (Requirement 6) will query over large datasets. Compound indexes or expression indexes on `(status, due_date)` and covering indexes on `borrower_id` will be monitored during Module 8.
+- **Weekly Analytics Aggregation:** Requirement 8's 8-week return aggregation will filter on `returned_at`. An explicit index on `returned_at` will be evaluated during Module 12 to maintain sub-10ms dashboard queries at scale.
 
 ---
 
