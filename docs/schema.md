@@ -106,11 +106,14 @@ Stores equipment loan lifecycle records.
   - `is_overdue`: `status == 'issued' AND due_date < now()`. An overdue flag is never stored in the database to prevent synchronization anomalies.
   - `is_available` (Catalogue Items): `(NOT item.is_archived) AND (item.id NOT IN open_loans)`. Evaluated dynamically during catalogue retrieval using an indexed lookup of open loans (`status IN ('requested', 'issued')`), eliminating N+1 queries without redundant persisted flags.
 - **Application-enforced (Batch 5.1–5.4):** Enforcing valid state transitions (`requested → issued → returned | lost`), terminal state immutability, strict hierarchical row locking (`Item` then `Loan`) before transitions, validating future due dates at issuance with end-of-day UTC disambiguation (`23:59:59 UTC`), mapping partial unique index `IntegrityError` to HTTP 409 Conflict, and automatically archiving the associated catalogue item when transitioning to `lost`.
-- **Query Strategy & Index Utilization (Batch 8.1):**
+- **Query Strategy & Index Utilization (Batch 8.1–8.2):**
   - Search queries execute parameterized case-insensitive matching (`Item.title ILIKE :term OR User.email ILIKE :term`) with wildcard characters (`%`, `_`, `\`) escaped using backslash escapes.
   - Relational indexes on `Loan.borrower_id` and `Loan.item_id` accelerate single-borrower and single-item filter queries (`Index Scan using ix_loans_borrower_id`, `ix_loans_item_id`).
   - Derived overdue queries filter via composite criteria `Loan.status = 'issued' AND Loan.due_date < :now`, utilizing index scans on `(status, due_date)`.
   - Joined eager loading (`joinedload(Loan.item)`, `joinedload(Loan.borrower)`) fetches parent entities in a single SQL query with join clauses, eliminating N+1 trips during serialized response generation.
+  - Sorting leverages existing indexes on `Loan.requested_at` and `Loan.due_date` with `NULLS LAST` expressions (`Loan.due_date.asc().nulls_last()`, `Loan.due_date.desc().nulls_last()`) and `Loan.id DESC` secondary tie-breaker.
+  - Total count queries execute `SELECT count(DISTINCT loans.id) FROM loans ...` stripped of `ORDER BY` clauses and eager joins, preventing row multiplication and eliminating serialization overhead.
+  - **Offset-Based Pagination Scalability & Limitations:** Windowed pagination uses PostgreSQL `LIMIT` and `OFFSET` (`offset((page - 1) * page_size).limit(page_size)`). While optimal for the target organization scale (sub-5ms on typical page requests), at extreme data volumes (100x scale, 100,000+ historical rows), deep offsets require PostgreSQL to sequentially scan and discard $N$ rows before returning $M$ rows. Furthermore, concurrent record insertions or deletions between page requests can cause items to shift across page boundaries. Cursor-based (keyset) pagination will be considered if dataset growth warrants it.
 
 ---
 

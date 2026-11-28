@@ -1,3 +1,4 @@
+import math
 from datetime import UTC, datetime
 
 from app import db
@@ -5,13 +6,22 @@ from app.models.event import LoanEvent
 from app.models.item import Item
 from app.models.loan import Loan
 from app.models.user import User
-from sqlalchemy import or_
+from sqlalchemy import distinct, func, or_
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import joinedload
 
 MAX_NOTES_LENGTH = 1000
 MAX_SEARCH_LENGTH = 100
 VALID_STATUS_FILTERS = {"requested", "issued", "returned", "lost", "overdue"}
+
+DEFAULT_PAGE = 1
+DEFAULT_PAGE_SIZE = 20
+MIN_PAGE_SIZE = 1
+MAX_PAGE_SIZE = 100
+DEFAULT_SORT_BY = "requested_at"
+DEFAULT_SORT_ORDER = "desc"
+VALID_SORT_FIELDS = {"due_date", "requested_at", "status"}
+VALID_SORT_ORDERS = {"asc", "desc"}
 
 
 def escape_like_string(val: str) -> str:
@@ -839,13 +849,76 @@ class LoanService:
         status: str | None = None,
         item_id: int | None = None,
         borrower_id: int | None = None,
+        sort_by: str | None = None,
+        sort_order: str | None = None,
+        page: int = DEFAULT_PAGE,
+        page_size: int = DEFAULT_PAGE_SIZE,
         reference_time: datetime | None = None,
-    ) -> tuple[list[dict] | None, dict | None, int]:
-        """Retrieve loans list based on user role and ownership with optional search and filters.
+    ) -> tuple[dict | None, dict | None, int]:
+        """Retrieve paginated and sorted loans list based on user role and ownership.
 
-        - Reuses build_loans_query for validation and query construction.
-        - Applies deterministic ordering by Loan.created_at DESC, Loan.id DESC.
+        - Reuses build_loans_query for macro-authorization, search, and filtering.
+        - Validates sort_by (due_date, requested_at, status) and sort_order (asc, desc).
+        - Validates page (>= 1) and page_size (1-100).
+        - Computes total matching records via database count query avoiding join duplication.
+        - Applies primary sort and deterministic secondary sort (Loan.id DESC).
+        - Places NULL due dates last in both ascending and descending order.
+        - Applies database LIMIT and OFFSET pagination without loading all records into memory.
+        - Returns structured payload with loans collection and pagination metadata.
         """
+        # Validate sorting parameters
+        normalized_sort_by = DEFAULT_SORT_BY
+        if sort_by is not None and sort_by.strip() != "":
+            normalized_sort_by = sort_by.strip().lower()
+            if normalized_sort_by not in VALID_SORT_FIELDS:
+                return (
+                    None,
+                    {
+                        "error": "Bad Request",
+                        "message": f"Invalid sort_by field '{sort_by}'. Allowed fields: due_date, requested_at, status.",
+                    },
+                    400,
+                )
+
+        normalized_sort_order = DEFAULT_SORT_ORDER
+        if sort_order is not None and sort_order.strip() != "":
+            normalized_sort_order = sort_order.strip().lower()
+            if normalized_sort_order not in VALID_SORT_ORDERS:
+                return (
+                    None,
+                    {
+                        "error": "Bad Request",
+                        "message": f"Invalid sort_order '{sort_order}'. Allowed values: asc, desc.",
+                    },
+                    400,
+                )
+
+        # Validate pagination parameters
+        if not isinstance(page, int) or page < 1:
+            return (
+                None,
+                {
+                    "error": "Bad Request",
+                    "message": "Invalid page parameter. Must be an integer greater than or equal to 1.",
+                },
+                400,
+            )
+
+        if (
+            not isinstance(page_size, int)
+            or page_size < MIN_PAGE_SIZE
+            or page_size > MAX_PAGE_SIZE
+        ):
+            return (
+                None,
+                {
+                    "error": "Bad Request",
+                    "message": f"Invalid page_size parameter. Must be an integer between {MIN_PAGE_SIZE} and {MAX_PAGE_SIZE}.",
+                },
+                400,
+            )
+
+        ref = reference_time or datetime.now(UTC)
         query, error_resp, status_code = LoanService.build_loans_query(
             user_id=user_id,
             user_role=user_role,
@@ -853,13 +926,62 @@ class LoanService:
             status=status,
             item_id=item_id,
             borrower_id=borrower_id,
-            reference_time=reference_time,
+            reference_time=ref,
         )
         if error_resp:
             return None, error_resp, status_code
 
-        loans = query.order_by(Loan.created_at.desc(), Loan.id.desc()).all()
-        return [loan.to_dict() for loan in loans], None, 200
+        # Total matching records count query (avoids duplicate counting from joins, avoids ordering/eager loading)
+        total = (
+            db.session.scalar(
+                query.order_by(None).statement.with_only_columns(func.count(distinct(Loan.id)))
+            )
+            or 0
+        )
+
+        # Build sorting clauses
+        if normalized_sort_by == "due_date":
+            sort_col = (
+                Loan.due_date.asc().nulls_last()
+                if normalized_sort_order == "asc"
+                else Loan.due_date.desc().nulls_last()
+            )
+        elif normalized_sort_by == "requested_at":
+            sort_col = (
+                Loan.requested_at.asc()
+                if normalized_sort_order == "asc"
+                else Loan.requested_at.desc()
+            )
+        elif normalized_sort_by == "status":
+            sort_col = (
+                Loan.status.asc()
+                if normalized_sort_order == "asc"
+                else Loan.status.desc()
+            )
+
+        sorted_query = query.order_by(sort_col, Loan.id.desc())
+
+        # Offset-based pagination
+        offset = (page - 1) * page_size
+        loans = sorted_query.offset(offset).limit(page_size).all()
+
+        total_pages = math.ceil(total / page_size) if total > 0 else 0
+        has_next = page < total_pages
+        has_previous = page > 1 and total_pages > 0
+
+        result = {
+            "loans": [loan.to_dict() for loan in loans],
+            "pagination": {
+                "page": page,
+                "page_size": page_size,
+                "total": total,
+                "total_pages": total_pages,
+                "has_next": has_next,
+                "has_previous": has_previous,
+            },
+        }
+
+        return result, None, 200
 
     @staticmethod
     def get_loan_by_id(

@@ -254,6 +254,15 @@ This document records actual AI-assisted development prompts in chronological or
   - `Pytest`: Authored dedicated test suite `backend/tests/test_loan_search.py` (23 tests passed); executed full 244-test backend regression suite (227 passed, 17 skipped live PostgreSQL tests offline).
 - **Outcome:** Implemented `build_loans_query` and updated `get_loans` in `LoanService`; extended `list_loans` route in `loans_bp`; verified all 23 loan search and filter tests; recorded Decision 34; updated all 5 documentation files.
 
+### Prompt 31: Module 8 Batch 8.2 — Server-side Sorting and Pagination
+- **Purpose:** Extend `GET /api/loans` with server-side sorting (`sort_by`, `sort_order`) and offset-based pagination (`page`, `page_size`). Enforce sorting allowlist (`due_date`, `requested_at`, `status`), default sort (`requested_at` descending), secondary tie-breaker (`Loan.id DESC`), null-safe due date placement (`NULLS LAST` in both asc and desc), alphabetical status ordering, page size bounds (`[1, 100]`, default 20), database-level distinct counting (`func.count(distinct(Loan.id))`), and pagination response metadata envelope (`page`, `page_size`, `total`, `total_pages`, `has_next`, `has_previous`).
+- **Skills Invoked:**
+  - `supabase-postgres-best-practices`: Offset-based pagination with LIMIT/OFFSET, direct in-database sorting, deterministic tie-breaking, `NULLS LAST` handling, and join-safe distinct count query optimization.
+  - `superpowers`: Test-driven development, pagination traversal boundary verification, and regression auditing.
+  - `Ruff`: Checked and verified all modified Python files (All checks passed).
+  - `Pytest`: Created dedicated test suite `backend/tests/test_loan_pagination.py` (17 tests passed); executed full 261-test backend regression suite (244 passed, 17 skipped live PostgreSQL tests offline).
+- **Outcome:** Implemented sorting and pagination in `LoanService.get_loans` and `loans_bp.list_loans`; returned structured pagination envelope; verified all 17 pagination and sorting tests; recorded Decision 35; updated all 5 documentation files.
+
 ## AI Errors and Corrections
 
 - **Sandbox Network Restriction During Package Installation:** The initial execution of `pip install` in the default sandbox failed with `Errno 11001 getaddrinfo failed` because the sandbox blocks external network calls. Identified as standard sandbox security behavior; resolved by running the dependency installation with network access enabled as per development environment guidelines.
@@ -270,6 +279,7 @@ This document records actual AI-assisted development prompts in chronological or
 - **Missing Authentication Session in Historical Item Loan Test:** In `backend/tests/test_timeline_and_history.py`, `test_restored_lost_item_preserves_historical_loan_in_item_history` created a direct loan under Member 2 and then queried the item's loan history without logging in as Librarian first. The client retained Member 2's session, resulting in an empty list instead of the full historical record. Corrected by explicitly calling `login_user(client, "librarian@tallyo.dev")` prior to the history assertion.
 - **Regex Email Validation Disallowing Percent Character in Test Fixture:** In `backend/tests/test_loan_search.py`, the initial test fixture attempted to seed an email containing `%` (`special_user%test@tallyo.dev`) to test SQL wildcard escaping in borrower searches. However, `validate_email()` strictly enforces RFC-compliant alphanumeric/dot/plus/hyphen characters and rejected `%`, causing user registration to fail silently. Corrected by validating `%` wildcard escaping on `Item.title` (`100% Special_Kit [Rare]`) and validating `_` wildcard escaping on `User.email` (`special_user@tallyo.dev`).
 - **Fixture String Discrepancy in Combined Search Test:** In `backend/tests/test_loan_search.py`, `test_combined_search_and_status` initially queried `?search=Camera` expecting to match the Canon camera fixture. However, the fixture title was seeded as `"Canon EOS R5"` without the substring `"Camera"`. Corrected by searching for the exact fixture substring `"Canon"`.
+- **Standard Library Import Order (Ruff I001):** In `backend/app/services/loan_service.py`, `import math` was initially placed below `from datetime import UTC, datetime`. Caught immediately by Ruff linter rule `I001` and corrected by placing `import math` first to maintain standard library alphabetical sorting.
 
 ---
 

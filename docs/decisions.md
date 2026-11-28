@@ -537,6 +537,40 @@
 
 **Trade-offs:** Server-side parameterized search requires careful string sanitization and join joins, but protects the database and ensures consistent data presentation across all user roles.
 
+## Decision 35: Offset-Based Pagination Envelope, Allowlisted Multi-Field Sorting with Null-Safe Due Dates, and Join-Safe Total Counting
+
+**Context:** Requirement 6 requires sorting loans by due date, request date, and status, as well as pagination with total counts and page metadata. We must establish the sorting allowlist, tie-breaking strategy, placement of null due dates, pagination strategy, total count query design, and response schema compatibility.
+
+**Selected:**
+1. **Allowlisted Direct SQL Sorting:**
+   - Supported fields are strictly allowlisted: `due_date`, `requested_at`, and `status`. Arbitrary client strings are rejected with HTTP 400 Bad Request to eliminate SQL injection vectors.
+   - Supported directions are `asc` and `desc` (default: `desc`).
+   - Default sort: `requested_at` descending (`Loan.requested_at.desc()`).
+   - Secondary tie-breaker: `Loan.id.desc()` is unconditionally appended as the secondary ordering clause across all queries to ensure deterministic row ordering across identical values.
+   - Null-Safe Due Date Placement: When sorting by `due_date`, `NULLS LAST` is explicitly applied in both ascending (`Loan.due_date.asc().nulls_last()`) and descending (`Loan.due_date.desc().nulls_last()`) orders, ensuring unissued loans (due date NULL) always appear at the end of the list rather than preempting active loans.
+   - Alphabetical Status Ordering: Stored status values are sorted alphabetically (`'issued'`, `'lost'`, `'requested'`, `'returned'`).
+2. **Offset-Based Windowed Pagination (`LIMIT` / `OFFSET`):**
+   - Standard pagination using SQLAlchemy `.offset((page - 1) * page_size).limit(page_size)`.
+   - Defaults: `page = 1`, `page_size = 20`. Page size is capped at 100 (`MAX_PAGE_SIZE = 100`) and bounded at 1 (`MIN_PAGE_SIZE = 1`).
+   - Validates that `page` and `page_size` are positive integers, returning HTTP 400 Bad Request on zero, negative, malformed, or out-of-bounds values.
+   - Only the requested slice of loans is fetched from PostgreSQL; entire datasets are never loaded into application memory.
+3. **Join-Safe Database Total Counting:**
+   - Total matching records are computed via `db.session.scalar(query.order_by(None).statement.with_only_columns(func.count(distinct(Loan.id))))`.
+   - Stripping `ORDER BY` and utilizing `distinct(Loan.id)` ensures optimal execution and prevents duplicate counting caused by relational joins to `items` and `users`.
+   - The total count query respects all macro-authorization and active search/filter criteria, guaranteeing that members never see total counts reflecting unauthorized records.
+4. **Structured Response Metadata Envelope:**
+   - Enriches the response with a top-level `pagination` object (`page`, `page_size`, `total`, `total_pages`, `has_next`, `has_previous`).
+   - Preserves top-level `"loans": [...]` key, maintaining full backwards compatibility with existing consumers and integration tests.
+   - Empty result sets return `total = 0`, `total_pages = 0`, `has_next = False`, `has_previous = False`.
+
+**Rejected alternatives:**
+- **Cursor-based (keyset) pagination:** Excessive complexity for the current organizational volume; prevents arbitrary page jumps (e.g. jumping directly to page 5).
+- **Client-side pagination / in-memory slice:** Loads all records into Python heap, degrading memory and bandwidth as historical records accumulate.
+- **SQLAlchemy standard `query.count()`:** Can trigger subquery wrapping with unnecessary join loading.
+- **Placing NULL due dates first in descending sort (PostgreSQL default):** Causes unissued requested loans to clutter the top of overdue/due-date inspection lists.
+
+**Trade-offs:** Offset-based pagination experiences latency degradation at extreme offsets ($N > 100,000$), but provides straightforward random-access navigation and simple client integration at Tallyo's target operating scale.
+
 ---
 
 *Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*

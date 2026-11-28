@@ -199,11 +199,11 @@ To safeguard transactional integrity across concurrent catalogue and loan operat
 5. **Non-Blocking Read Operations:**
    - Read operations (`GET /api/items`, `GET /api/items/<id>`, `GET /api/loans`, `GET /api/loans/<id>`, `GET /api/loans/<id>/timeline`, `GET /api/items/<id>/loans`) execute standard non-locking `SELECT` statements (`db.session.get()`, `joinedload()`), maintaining high throughput and avoiding unnecessary lock contention.
 
-## Loan Discovery, Search and Filtering Architecture (Module 8)
+## Loan Discovery, Search, Filtering, Sorting and Pagination Architecture (Module 8)
 
-The loan listing endpoint (`GET /api/loans`) provides server-side discovery with multi-parameter filtering and case-insensitive search:
+The loan listing endpoint (`GET /api/loans`) provides server-side discovery with multi-parameter filtering, case-insensitive search, allowlisted multi-field sorting, and windowed offset-based pagination:
 1. **Query Builder Layer (`LoanService.build_loans_query`):**
-   - Decoupled query construction from execution, establishing a reusable base query pattern designed to support sorting and pagination in subsequent batches.
+   - Decoupled query construction from execution, establishing a reusable base query pattern.
    - Eagerly loads relational models via `joinedload(Loan.item)` and `joinedload(Loan.borrower)` to guarantee zero N+1 database queries during serialization.
 2. **Multi-Parameter Filtering Criteria:**
    - `search` (string, max 100 chars): Case-insensitive partial matching across `Item.title` OR `User.email` using PostgreSQL `ILIKE`. Search terms have SQL wildcard characters (`%`, `_`, `\`) safely escaped to prevent wildcard injection and unintended table-wide matching. Empty strings or whitespace-only inputs are normalized to bypass filtering.
@@ -212,7 +212,20 @@ The loan listing endpoint (`GET /api/loans`) provides server-side discovery with
    - `borrower_id` (integer): Filters loans by borrower. Librarians can filter by any valid borrower ID. Members remain strictly constrained to their own loans; passing another borrower's ID yields an empty list without leaking whether that borrower exists (anti-enumeration defense).
 3. **Macro-Authorization & Ownership Enforcement:**
    - Scoping is enforced directly in SQL: if `current_user.role != "librarian"`, `query.filter(Loan.borrower_id == current_user.id)` is unconditionally appended to the query.
-   - Deterministic ordering: By default, records are ordered by `Loan.created_at.desc(), Loan.id.desc()`.
+4. **Server-side Sorting (`sort_by`, `sort_order`):**
+   - Supported sorting fields (explicit allowlist): `due_date`, `requested_at`, `status`. Arbitrary column interpolation is strictly prohibited.
+   - Supported directions: `asc`, `desc`.
+   - Default sorting: `requested_at` descending (`desc`).
+   - Deterministic tie-breaker: `Loan.id` descending is applied as the secondary ordering clause across all queries.
+   - Null-safe due date placement: `due_date` sorting explicitly specifies `NULLS LAST` in both ascending and descending order (`Loan.due_date.asc().nulls_last()` and `Loan.due_date.desc().nulls_last()`), ensuring loans without assigned due dates (e.g. requested state) never preempt dated active loans.
+   - Status ordering: alphabetical ordering on stored status strings (`'issued'`, `'lost'`, `'requested'`, `'returned'`).
+   - Invalid sort fields or directions return HTTP 400 Bad Request.
+5. **Server-side Pagination and Total Counting (`page`, `page_size`):**
+   - Implemented using PostgreSQL `LIMIT` and `OFFSET` through SQLAlchemy: `offset((page - 1) * page_size).limit(page_size)`.
+   - Defaults: `page = 1`, `page_size = 20`. Page sizes are bounded between `MIN_PAGE_SIZE = 1` and `MAX_PAGE_SIZE = 100`.
+   - Non-positive or malformed numeric parameters return HTTP 400 Bad Request.
+   - Total matching records are calculated directly in PostgreSQL before LIMIT/OFFSET using `db.session.scalar(query.order_by(None).statement.with_only_columns(func.count(distinct(Loan.id))))`. This avoids counting duplicated rows from joins, suppresses eager loading overhead, and guarantees that total counts never expose unauthorized records.
+   - Returns a structured envelope containing the `loans` collection and complete `pagination` metadata: `page`, `page_size`, `total`, `total_pages`, `has_next`, and `has_previous`. Pages requested beyond the available result set return an empty collection with accurate total metadata.
 
 ## Deliberately Excluded
 

@@ -288,9 +288,18 @@
   - Full test suite: 244 tests (227 passed, 17 skipped live PostgreSQL tests offline).
   - Ruff linter clean.
   - Duration: ~20 minutes.
-- **Batch 8.2 Progress (Next Up):**
-  - Implement sorting (`sort_by`: `created_at`, `requested_at`, `due_date`, `item_title`, `borrower_email`; `sort_order`: `asc`, `desc`).
-  - Implement pagination (`page`, `per_page` with default 20, max 100) returning structured pagination envelope (`total`, `page`, `per_page`, `pages`, `has_next`, `has_prev`).
+- **Batch 8.2 Progress:**
+  - Implemented server-side sorting with explicit allowlist (`due_date`, `requested_at`, `status`) and directions (`asc`, `desc`).
+  - Implemented `NULLS LAST` due date placement (`Loan.due_date.asc().nulls_last()`, `Loan.due_date.desc().nulls_last()`) and deterministic tie-breaking (`Loan.id DESC`).
+  - Implemented server-side pagination with PostgreSQL `LIMIT` and `OFFSET` (`offset((page - 1) * page_size).limit(page_size)`), with default `page = 1`, `page_size = 20`, and bounds `[1, 100]`.
+  - Implemented database-level distinct total count query (`func.count(distinct(Loan.id))`) without join duplication or eager loading overhead.
+  - Implemented structured pagination response metadata: `page`, `page_size`, `total`, `total_pages`, `has_next`, `has_previous`.
+  - Created dedicated test suite `backend/tests/test_loan_pagination.py` with 17 comprehensive tests covering sorting, null placement, pagination boundaries, authorization scoping, and direct service validation.
+  - Full test suite: 261 tests (244 passed, 17 skipped live PostgreSQL tests offline).
+  - Ruff linter clean.
+  - Duration: ~20 minutes.
+- **Batch 8.3 Progress (Next Up):**
+  - Edge cases, combined search/filter/sort/pagination verification, index review, and full regression testing.
 - **Batch 8.3 Progress (Planned):**
   - Edge cases, combined search/filter/sort/pagination verification, and full regression testing.
 

@@ -1,7 +1,13 @@
 from flask import Blueprint, jsonify, request
 from flask_login import current_user, login_required
 
-from app.services.loan_service import LoanService
+from app.services.loan_service import (
+    DEFAULT_PAGE,
+    DEFAULT_PAGE_SIZE,
+    MAX_PAGE_SIZE,
+    MIN_PAGE_SIZE,
+    LoanService,
+)
 from app.utils.rbac import librarian_required, member_required
 
 loans_bp = Blueprint("loans", __name__, url_prefix="/api/loans")
@@ -146,11 +152,15 @@ def create_direct_loan():
 @loans_bp.route("", methods=["GET"])
 @login_required
 def list_loans():
-    """Retrieve loans list according to user role and ownership with optional search and filters."""
+    """Retrieve loans list according to user role and ownership with optional search, filters, sorting and pagination."""
     search = request.args.get("search")
     status = request.args.get("status")
     item_id_raw = request.args.get("item_id")
     borrower_id_raw = request.args.get("borrower_id")
+    sort_by = request.args.get("sort_by")
+    sort_order = request.args.get("sort_order")
+    page_raw = request.args.get("page")
+    page_size_raw = request.args.get("page_size")
 
     item_id = None
     if item_id_raw is not None and item_id_raw.strip() != "":
@@ -186,18 +196,56 @@ def list_loans():
                 400,
             )
 
-    loans_list, error_resp, status_code = LoanService.get_loans(
+    page = DEFAULT_PAGE
+    if page_raw is not None and page_raw.strip() != "":
+        try:
+            page = int(page_raw.strip())
+            if page < 1:
+                raise ValueError()
+        except (ValueError, TypeError):
+            return (
+                jsonify(
+                    {
+                        "error": "Bad Request",
+                        "message": "Invalid page parameter. Must be an integer greater than or equal to 1.",
+                    }
+                ),
+                400,
+            )
+
+    page_size = DEFAULT_PAGE_SIZE
+    if page_size_raw is not None and page_size_raw.strip() != "":
+        try:
+            page_size = int(page_size_raw.strip())
+            if page_size < MIN_PAGE_SIZE or page_size > MAX_PAGE_SIZE:
+                raise ValueError()
+        except (ValueError, TypeError):
+            return (
+                jsonify(
+                    {
+                        "error": "Bad Request",
+                        "message": f"Invalid page_size parameter. Must be an integer between {MIN_PAGE_SIZE} and {MAX_PAGE_SIZE}.",
+                    }
+                ),
+                400,
+            )
+
+    result_data, error_resp, status_code = LoanService.get_loans(
         user_id=current_user.id,
         user_role=current_user.role,
         search=search,
         status=status,
         item_id=item_id,
         borrower_id=borrower_id,
+        sort_by=sort_by,
+        sort_order=sort_order,
+        page=page,
+        page_size=page_size,
     )
     if error_resp:
         return jsonify(error_resp), status_code
 
-    return jsonify({"loans": loans_list}), 200
+    return jsonify(result_data), 200
 
 
 @loans_bp.route("/<int:loan_id>", methods=["GET"])
