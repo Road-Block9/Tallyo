@@ -68,7 +68,10 @@ Tallyo is a **Layered Modular Monolith** — a full-stack web application consis
   - `PATCH /api/items/<item_id>`: Restricted to Librarians (`@librarian_required`). Allows partial updates to `title`, `category`, and `code`. Enforces string types, non-empty whitespace-trimmed values, length boundaries, and unique code checks (allowing retention of current code). Disallows direct mutation of IDs, archive status, or timestamps.
   - `POST /api/items/<item_id>/archive`: Restricted to Librarians (`@librarian_required`). Checks for active or requested loans (`status IN ('requested', 'issued')`); if present, rejects with HTTP 409 Conflict. Performs soft-archiving (`is_archived = True`, `archived_at = now()`) while preserving all historical loans, events, and custodian relationships. Idempotent on repeated calls.
   - `POST /api/items/<item_id>/restore`: Restricted to Librarians (`@librarian_required`). Restores archived item to active status (`is_archived = False`, `archived_at = None`), re-enabling default catalogue visibility. Idempotent on repeated calls.
-  - **Decoupled Lending Availability:** Item archival is strictly decoupled from lending availability. Item models contain no persisted `is_available` column; lending availability will be dynamically evaluated from open loan records in Module 5.
+  - **Decoupled Lending Availability:** Item archival is strictly decoupled from lending availability. Item models contain no persisted `is_available` column; lending availability is dynamically evaluated from open loan records.
+- **Audit History & Loan Timeline Flow (`LoanService`, `ItemService`):**
+  - `GET /api/loans/<loan_id>/timeline`: Authenticated endpoint (`@login_required`). Returns chronological event history (`ORDER BY created_at ASC, id ASC`). Librarians receive full audit history with actor email, actor role, and recorded librarian notes. Members receive event history only for their own loans (`borrower_id == current_user.id`), with staff contact information and internal notes redacted (`notes = None`, actor email omitted). Unowned loans return HTTP 404 Not Found to Members to eliminate resource existence enumeration.
+  - `GET /api/items/<item_id>/loans`: Authenticated endpoint (`@login_required`). Returns item lending history ordered reverse-chronologically (`ORDER BY requested_at DESC, id DESC`). Librarians receive complete historical records across active and archived items. Members receive only their own borrowing history on active items (or archived items they previously borrowed). If an item is archived and a Member never borrowed it, HTTP 404 Not Found is returned to prevent catalogue enumeration.
 - **Service domains:**
   - Authentication and accounts (`AuthService`)
   - Catalogue management (`ItemService`)
@@ -147,6 +150,8 @@ Tallyo is a **Layered Modular Monolith** — a full-stack web application consis
     | Issue loans directly / process returns | Allowed | Denied (403) | `@librarian_required` |
     | Mark loans as lost (triggers item archive) | Allowed | Denied (403) | `@librarian_required` |
     | CSV imports, exports & bulk returns | Allowed | Denied (403) | `@librarian_required` |
+    | View loan details & timeline | Allowed | Own loans only (404 for others, notes/email redacted) | `@login_required` + ownership check |
+    | View item loan history | Full history (active & archived) | Own loans on active/borrowed items (404 otherwise) | `@login_required` + ownership check |
     | View & dismiss overdue alerts | Allowed | Denied (403) | `@librarian_required` |
     | Administrative dashboard metrics | Allowed | Denied (403) | `@librarian_required` |
 
@@ -175,14 +180,16 @@ To safeguard transactional integrity across concurrent catalogue and loan operat
    - For direct loan creation (`POST /api/loans/direct`), both `requested` and `issued` events are created in the same transaction with identical timestamps but deterministic autoincrement ID ordering (`event1.id < event2.id`), with optional librarian notes associated exclusively with the `issued` event.
    - Loan return (`POST /api/loans/<id>/return`) and lost item reporting (`POST /api/loans/<id>/lost`) record corresponding `returned` and `lost` events atomically.
    - If event recording fails, the transaction is rolled back completely, leaving no orphan loan or item state mutations.
-   - **Actor Identity & Immutability:** Actor ID is derived exclusively from the authenticated session (`current_user.id`) and cannot be spoofed. Immutability is enforced at the database layer via PostgreSQL trigger `trg_loan_events_immutable` prohibiting UPDATE and DELETE.
+   - **Actor Identity & Immutability:** Actor ID is derived exclusively from the authenticated session (`current_user.id`) and cannot be spoofed. Immutability is enforced at the database layer via PostgreSQL trigger `trg_loan_events_immutable` prohibiting UPDATE across all columns (notes, actor_id, timestamps, event_type, loan_id) and DELETE.
+   - **Referential Integrity Restraints:** Foreign key relationships on `loan_events.loan_id`, `loan_events.actor_id`, `loans.item_id`, and `loans.borrower_id` specify `ON DELETE RESTRICT`, preventing accidental cascade deletion of historical records.
+   - **Operational Boundaries:** Database triggers intercept standard application operations and queries, but do not prevent table-level `TRUNCATE` (which requires table-level triggers or role permission restrictions) or administrative superuser overrides (`ALTER TABLE ... DISABLE TRIGGER ALL`). Hardware WORM storage is out of scope.
 4. **Terminal State Integrity & Auto-Archival:**
    - Permitted transitions: `requested -> issued -> returned` or `requested -> issued -> lost`.
    - `returned` and `lost` are immutable terminal states; transitions directly from `requested` to `returned` or `lost` are rejected (400).
    - Marking a loan lost automatically archives the item (`item.archive()`) atomically. Restoring the item via the catalogue API preserves the historical lost loan and enables new requests.
    - Dynamic overdue calculation: `is_overdue` is dynamically calculated (`status == 'issued' AND due_date < now()`) during serialization without persisting redundant columns or enum values. Overdue loans remain eligible for return.
 5. **Non-Blocking Read Operations:**
-   - Read operations (`GET /api/items`, `GET /api/items/<id>`, `GET /api/loans`, `GET /api/loans/<id>`) execute standard non-locking `SELECT` statements (`db.session.get()`, `joinedload()`), maintaining high throughput and avoiding unnecessary lock contention.
+   - Read operations (`GET /api/items`, `GET /api/items/<id>`, `GET /api/loans`, `GET /api/loans/<id>`, `GET /api/loans/<id>/timeline`, `GET /api/items/<id>/loans`) execute standard non-locking `SELECT` statements (`db.session.get()`, `joinedload()`), maintaining high throughput and avoiding unnecessary lock contention.
 
 ## Deliberately Excluded
 

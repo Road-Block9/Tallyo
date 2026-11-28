@@ -125,3 +125,19 @@ def restore_item(item_id: int):
         ),
         status_code,
     )
+
+
+@items_bp.route("/<int:item_id>/loans", methods=["GET"])
+@login_required
+def get_item_loans(item_id: int):
+    """Retrieve lending history of an equipment item."""
+    loans_data, error_resp, status_code = ItemService.get_item_loans(
+        item_id=item_id,
+        user_id=current_user.id,
+        user_role=current_user.role,
+    )
+    if error_resp:
+        return jsonify(error_resp), status_code
+
+    return jsonify({"item_id": item_id, "loans": loans_data}), 200
+

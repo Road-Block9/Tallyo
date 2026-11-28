@@ -4,6 +4,7 @@ from app import db
 from app.models.item import Item
 from app.models.loan import Loan
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from sqlalchemy.orm import joinedload
 
 MAX_TITLE_LENGTH = 255
 MAX_CATEGORY_LENGTH = 100
@@ -411,3 +412,44 @@ class ItemService:
                 500,
                 None,
             )
+
+    @staticmethod
+    def get_item_loans(
+        item_id: int,
+        user_id: int,
+        user_role: str,
+    ) -> tuple[list[dict] | None, dict | None, int]:
+        """Retrieve lending history of an equipment item with role-based filtering.
+
+        - Librarians can view complete item loan history (active & completed, active & archived items).
+        - Members can view only their own loans on the item.
+        - Members can access their historical loans on archived items, but archived items with
+          zero member loans return 404 (Not Found) to avoid leaking catalogue existence.
+        - Nonexistent items return 404.
+        - Reverse chronological ordering: requested_at DESC, id DESC.
+        - Eager loads borrower and item to eliminate N+1 queries.
+        - Reuses Loan.to_dict() serialization.
+        """
+        item = db.session.get(Item, item_id)
+        if not item:
+            return None, {"error": "Not Found", "message": "Item not found."}, 404
+
+        query = (
+            db.session.query(Loan)
+            .options(
+                joinedload(Loan.item),
+                joinedload(Loan.borrower),
+            )
+            .filter(Loan.item_id == item_id)
+        )
+
+        if user_role != "librarian":
+            query = query.filter(Loan.borrower_id == user_id)
+            if item.is_archived:
+                # If item is archived, member can only access it if they have historical loans on it
+                has_history = query.first() is not None
+                if not has_history:
+                    return None, {"error": "Not Found", "message": "Item not found."}, 404
+
+        loans = query.order_by(Loan.requested_at.desc(), Loan.id.desc()).all()
+        return [loan.to_dict() for loan in loans], None, 200

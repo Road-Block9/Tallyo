@@ -197,6 +197,26 @@ This document records actual AI-assisted development prompts in chronological or
   - `Pytest`: Created dedicated test suite `backend/tests/test_audit.py` (12 tests); executed full 169-test suite (153 passed, 16 skipped live PostgreSQL tests offline).
 - **Outcome:** Implemented `LoanEvent.to_dict()`; verified notes validation (`MAX_NOTES_LENGTH = 1000`) and whitespace normalization; confirmed direct walk-in loan dual-event ordering (`requested` then `issued`) with notes attached only to `issued`; documented trigger limitations; updated documentation (`docs/plan.md`, `docs/architecture.md`, `docs/schema.md`, `docs/decisions.md`, `docs/ai-prompts.md`).
 
+### Prompt 25: Module 6 Batch 6.2 — Loan Timeline and Item Loan History APIs
+- **Purpose:** Implement `GET /api/loans/<loan_id>/timeline` and `GET /api/items/<item_id>/loans` with role-based visibility, notes/email redaction for members, anti-enumeration safeguards (404), chronological event ordering (`created_at ASC, id ASC`), reverse chronological item loan ordering (`requested_at DESC, id DESC`), eager-loading of relationships to prevent N+1 queries, and comprehensive test coverage.
+- **Skills Invoked:**
+  - `supabase-postgres-best-practices`: Relational queries, deterministic ordering (`created_at ASC, id ASC` and `requested_at DESC, id DESC`), index utilization on composite index `ix_loan_events_timeline(loan_id, created_at)` and `loans.item_id`.
+  - `security-audit`: Resource ownership enforcement, ID enumeration defense (returning 404 instead of 403 for unowned loans/unborrowed archived items), sensitive information redaction (stripping staff email and internal notes from member responses).
+  - `superpowers`: Incremental test-driven development, systematic debugging, pre-completion verification.
+  - `Ruff`: Checked newly created and modified Python files (All checks passed).
+  - `Pytest`: Created dedicated test suite `backend/tests/test_timeline_and_history.py` (15 tests); executed full 184-test suite (168 passed, 16 skipped live PostgreSQL tests offline).
+- **Outcome:** Implemented `LoanService.get_loan_timeline()` with role-based redaction and `ItemService.get_item_loans()` with archived item anti-enumeration gating; wired endpoints in `backend/app/routes/loans.py` and `backend/app/routes/items.py`; updated documentation (`docs/plan.md`, `docs/architecture.md`, `docs/schema.md`, `docs/decisions.md` [Decision 29], `docs/ai-prompts.md`).
+
+### Prompt 26: Module 6 Batch 6.3 — Audit Immutability, Authorization and Functional Verification
+- **Purpose:** Complete Module 6 and Session 2 by verifying database-level audit immutability (`trg_loan_events_immutable`), referential integrity boundaries (`ON DELETE RESTRICT`), timeline/history API functionality, audit history consistency, and role-based authorization. Execute comprehensive regression tests across Modules 1–6 and record Session 2 completion status.
+- **Skills Invoked:**
+  - `supabase-postgres-best-practices`: PostgreSQL trigger mechanics, append-only immutability analysis, multi-column UPDATE prevention, `ON DELETE RESTRICT` referential integrity restraints, and realistic operational boundaries (TRUNCATE vs. DELETE trigger, superuser DDL).
+  - `security-audit`: Audit tampering risks, non-repudiation, resource ownership enforcement, enumeration protection, and privacy redaction.
+  - `superpowers`: Regression verification before completion, systematic test expansion.
+  - `Ruff`: Checked all backend files (All checks passed).
+  - `Pytest`: Executed full 186-item backend test suite across all modules (169 passed, 17 skipped live PostgreSQL tests offline).
+- **Outcome:** Verified immutability of `loan_events` across all fields (`notes`, `actor_id`, `created_at`, `event_type`, `loan_id`) and `DELETE`; verified referential integrity restraints; confirmed absence of audit mutation routes; recorded Decision 30; updated all 5 documentation files; marked Module 6 and Session 2 complete.
+
 ## AI Errors and Corrections
 
 - **Sandbox Network Restriction During Package Installation:** The initial execution of `pip install` in the default sandbox failed with `Errno 11001 getaddrinfo failed` because the sandbox blocks external network calls. Identified as standard sandbox security behavior; resolved by running the dependency installation with network access enabled as per development environment guidelines.
@@ -209,6 +229,8 @@ This document records actual AI-assisted development prompts in chronological or
 - **SQLite Partial Unique Index Dialect Clause:** In `backend/app/models/loan.py`, `Index("uq_loans_one_open_per_item")` originally specified only `postgresql_where`. When building in-memory SQLite schema for tests, SQLite ignored the PostgreSQL-specific clause and generated an unconditional unique index on `item_id`, incorrectly blocking new loans on previously returned equipment. Corrected by specifying `sqlite_where=text("status IN ('requested', 'issued')")` alongside `postgresql_where`.
 - **Offset-Naive vs Offset-Aware Datetime Comparison in SQLite:** In SQLite, `DateTime(timezone=True)` columns are deserialized as naive datetimes. When `Loan.is_overdue` evaluated `self.due_date < datetime.now(UTC)`, Python raised `TypeError: can't compare offset-naive and offset-aware datetimes`. Corrected by normalizing naive datetimes with `.replace(tzinfo=UTC)` in both `is_overdue` and `to_dict()`.
 - **Missing timedelta Import in Test Module:** When authoring Batch 5.3 return and lost tests in `backend/tests/test_loans.py`, `timedelta` was used for computing relative offsets but was omitted from the top-level `from datetime import UTC, datetime` import. Caught immediately by Ruff linter (`F821 Undefined name 'timedelta'`) and corrected by adding `timedelta` to the import.
+- **Duplicate Route Handler Definition in Item Routes:** When appending `GET /api/items/<item_id>/loans` in `backend/app/routes/items.py`, the replacement pattern matched both `archive_item` and `restore_item` trailing blocks, creating a duplicate route function. Identified immediately during Ruff linting (`F811 Redefinition of unused 'get_item_loans'`) and corrected by removing the duplicate handler.
+- **Missing Authentication Session in Historical Item Loan Test:** In `backend/tests/test_timeline_and_history.py`, `test_restored_lost_item_preserves_historical_loan_in_item_history` created a direct loan under Member 2 and then queried the item's loan history without logging in as Librarian first. The client retained Member 2's session, resulting in an empty list instead of the full historical record. Corrected by explicitly calling `login_user(client, "librarian@tallyo.dev")` prior to the history assertion.
 
 ---
 

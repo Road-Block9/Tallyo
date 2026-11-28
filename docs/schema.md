@@ -97,7 +97,7 @@ Stores equipment loan lifecycle records.
   - Check constraint: `ck_loans_status` restricting status to `requested`, `issued`, `returned`, `lost`.
   - **Partial Unique Index:** `uq_loans_one_open_per_item` on `(item_id) WHERE status IN ('requested', 'issued')`. Guarantees that at most one open loan can exist per catalogue item at any time, even under concurrent requests. Configured with both `postgresql_where` and `sqlite_where` to enforce this rule in both production PostgreSQL and test SQLite environments.
   - Foreign keys protect historical loan integrity with `ON DELETE RESTRICT`.
-  - B-tree indexes on `borrower_id` and `item_id` for fast user loan views and item loan history lookups.
+  - B-tree indexes on `borrower_id` and `item_id` for fast user loan views and item loan history lookups (`GET /api/items/<item_id>/loans` executes index-backed scans ordered by `requested_at DESC, id DESC`).
 - **Computed (not persisted):**
   - `is_overdue`: `status == 'issued' AND due_date < now()`. An overdue flag is never stored in the database to prevent synchronization anomalies.
   - `is_available` (Catalogue Items): `(NOT item.is_archived) AND (item.id NOT IN open_loans)`. Evaluated dynamically during catalogue retrieval using an indexed lookup of open loans (`status IN ('requested', 'issued')`), eliminating N+1 queries without redundant persisted flags.
@@ -129,9 +129,11 @@ Immutable audit trail recording every state transition and administrative action
   - Member requests cannot record notes (`notes = None`).
   - Direct walk-in creation records `requested` (notes=None) and `issued` (notes=notes) in strict autoincrement sequence.
 - **Audit Immutability Mechanism & Limitations:**
-  - **Implemented Mechanism:** PostgreSQL `BEFORE UPDATE OR DELETE` trigger `trg_loan_events_immutable` executing `prevent_loan_events_modification()` (`RAISE EXCEPTION 'loan_events table is immutable; updates and deletes are prohibited'`).
+  - **Implemented Mechanism:** PostgreSQL `BEFORE UPDATE OR DELETE FOR EACH ROW` trigger `trg_loan_events_immutable` executing `prevent_loan_events_modification()` (`RAISE EXCEPTION 'loan_events table is immutable; updates and deletes are prohibited'`).
+  - **Comprehensive Multi-Column Protection:** Tested to unconditionally block modifications to `notes`, `actor_id`, `created_at`, `event_type`, and `loan_id`, as well as `DELETE` operations, leaving original records preserved.
+  - **Referential Integrity Restraints:** Foreign keys on `loan_events.loan_id` and `loan_events.actor_id` enforce `ON DELETE RESTRICT`. Parent loans cannot be deleted while referenced by audit events, and user accounts that performed audit actions cannot be purged. Similarly, `loans.item_id` and `loans.borrower_id` enforce `ON DELETE RESTRICT`, ensuring that catalogue archival (soft-delete) is the only permissible way to retire equipment.
   - **Application Guarantee:** Zero application endpoints or ORM operations expose audit event modification or deletion.
-  - **Limitations:** Database-level triggers protect against all application connections and standard database users, but do not protect against privileged superusers who execute administrative DDL commands (e.g. `ALTER TABLE loan_events DISABLE TRIGGER ALL`). Hardware WORM storage or external cryptographic ledger immutability is out of scope.
+  - **Realistic Operational Boundaries:** Row-level `BEFORE UPDATE OR DELETE` triggers do not intercept table-level `TRUNCATE` operations (which in PostgreSQL require a separate table-level `BEFORE TRUNCATE` trigger or revoking `TRUNCATE` privileges from the application database user role). Furthermore, software triggers cannot prevent superusers from executing administrative DDL commands (e.g. `ALTER TABLE loan_events DISABLE TRIGGER ALL`) or modifying the underlying database cluster files. Hardware WORM storage or external cryptographic ledger immutability is out of scope.
 
 ---
 

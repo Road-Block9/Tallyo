@@ -795,3 +795,73 @@ class LoanService:
             )
 
         return loan.to_dict(), None, 200
+
+    @staticmethod
+    def get_loan_timeline(
+        loan_id: int,
+        user_id: int,
+        user_role: str,
+    ) -> tuple[list[dict] | None, dict | None, int]:
+        """Retrieve chronological audit timeline for a loan with role-based visibility.
+
+        - Librarians can view the timeline of any loan.
+        - Members can view the timeline only of their own loans.
+        - Inaccessible or nonexistent loans return 404 Not Found to prevent ID enumeration.
+        - Events returned in deterministic chronological order (created_at ASC, id ASC).
+        - Eager loads actor to eliminate N+1 queries.
+        - Role-based actor & notes visibility:
+          - Librarians see full actor metadata (id, email, role) and recorded notes.
+          - Members see actor role (e.g. 'librarian') without sensitive librarian email or internal notes.
+        """
+        loan = db.session.get(Loan, loan_id)
+        if not loan:
+            return None, {"error": "Not Found", "message": "Loan not found."}, 404
+
+        if user_role != "librarian" and loan.borrower_id != user_id:
+            return None, {"error": "Not Found", "message": "Loan not found."}, 404
+
+        events = (
+            db.session.query(LoanEvent)
+            .options(joinedload(LoanEvent.actor))
+            .filter_by(loan_id=loan_id)
+            .order_by(LoanEvent.created_at.asc(), LoanEvent.id.asc())
+            .all()
+        )
+
+        def _format_dt(dt):
+            if not dt:
+                return None
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=UTC)
+            return dt.isoformat()
+
+        is_librarian = user_role == "librarian"
+        timeline = []
+        for event in events:
+            if is_librarian:
+                actor_info = {
+                    "id": event.actor_id,
+                    "email": event.actor.email if event.actor else None,
+                    "role": event.actor.role if event.actor else None,
+                }
+                notes = event.notes
+            else:
+                actor_info = {
+                    "id": event.actor_id,
+                    "role": event.actor.role if event.actor else None,
+                }
+                notes = None
+
+            timeline.append(
+                {
+                    "id": event.id,
+                    "loan_id": event.loan_id,
+                    "event_type": event.event_type,
+                    "actor_id": event.actor_id,
+                    "actor": actor_info,
+                    "notes": notes,
+                    "created_at": _format_dt(event.created_at),
+                }
+            )
+
+        return timeline, None, 200

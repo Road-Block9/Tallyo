@@ -418,6 +418,44 @@
 
 **Trade-offs:** Storing audit events synchronously in the parent transaction adds a minor write latency per state transition, but guarantees 100% audit consistency with zero orphan records.
 
+## Decision 29: Role-Based Audit Timeline Visibility, Notes Redaction, and Archived Item Lending History Access
+
+**Context:** Requirement 3 mandates timeline retrieval and item lending history. The system must prevent unauthorized disclosure of internal staff notes and librarian contact information to borrowing members, while ensuring members retain access to their legitimate borrowing history on archived or lost equipment without exposing the general existence of unborrowed archived catalogue items.
+
+**Selected:**
+1. **Timeline Role-Based Redaction:** In `GET /api/loans/<id>/timeline`, Librarians receive full actor metadata (`id`, `email`, `role`) and librarian notes. Members receive their own loan's lifecycle progression and actor `role` (e.g. `role: "librarian"`), but internal librarian notes and staff email addresses are strictly redacted (`notes: null`, email omitted).
+2. **Enumeration Prevention via HTTP 404:** Access attempts by Members to other Members' loan timelines or another Member's item loan history return HTTP 404 Not Found rather than HTTP 403 Forbidden, preventing attackers from probing valid loan or item IDs.
+3. **Archived Item Lending History Gating:** In `GET /api/items/<id>/loans`, Librarians can inspect all historical loans on archived items. A Member can inspect their own historical loans on an archived item if they previously borrowed it; if the Member has no borrowing history on that archived item, the endpoint returns HTTP 404 Not Found, preserving catalogue privacy.
+4. **Query Efficiency and Ordering:** Timelines use `created_at ASC, id ASC` leveraging composite index `ix_loan_events_timeline(loan_id, created_at)`. Item loan histories use `requested_at DESC, id DESC` leveraging the index on `loans.item_id`. Both eager-load related models (`joinedload`) to eliminate N+1 queries.
+
+**Rejected alternatives:**
+- **Exposing internal librarian notes to borrowing members:** Leaks confidential administrative remarks regarding equipment condition, damage, or user behavior.
+- **Returning HTTP 403 on inaccessible loans or archived items:** Leaks whether an ID corresponds to an existing resource in the system.
+- **Client-side timeline filtering:** Transmits confidential data over the network and relies on untrusted clients to redact it.
+
+**Trade-offs:** Applying role-based filtering in service queries requires slightly differentiated serialization logic, but ensures robust zero-trust data protection.
+
+## Decision 30: Audit Immutability Enforcement Scope, Referential Restraints, and Operational Boundaries
+
+**Context:** Batch 6.3 completes Module 6 and Session 2 by verifying the database-level immutability mechanism, referential integrity restraints, and audit trail consistency. We must clearly define the technical scope of the immutability mechanism, its referential boundaries, and its realistic operational limits.
+
+**Selected:**
+1. **Multi-Column UPDATE and DELETE Prohibition:** The PostgreSQL trigger `trg_loan_events_immutable` unconditionally raises an exception on ANY `UPDATE` or `DELETE` attempt on `loan_events`, protecting notes, actor identities, timestamps, event types, and loan associations.
+2. **Referential Restraint Boundaries:** Foreign keys on `loan_events.loan_id`, `loan_events.actor_id`, `loans.item_id`, and `loans.borrower_id` all utilize `ON DELETE RESTRICT`. Parent entities cannot be deleted while referenced by audit records.
+3. **Realistic Operational Boundaries:**
+   - PostgreSQL row-level triggers (`BEFORE UPDATE OR DELETE FOR EACH ROW`) do not intercept `TRUNCATE` operations. In PostgreSQL, `TRUNCATE` does not fire row-level `DELETE` triggers; preventing `TRUNCATE` requires table-level `BEFORE TRUNCATE` triggers or, preferably, revoking `TRUNCATE` privileges from standard application database roles.
+   - Database-level triggers protect against application-level operations and standard database users, but do not protect against privileged superusers who execute administrative DDL commands (e.g. `ALTER TABLE loan_events DISABLE TRIGGER ALL`). Hardware WORM storage or external cryptographic ledger immutability is out of scope.
+4. **Defense-in-Depth Layering:**
+   - Application layer: The backend exposes zero mutating routes or service functions for audit events, ensuring that normal application connections can neither update nor delete audit history.
+   - Database layer: Triggers prevent direct SQL update/delete operations, and `RESTRICT` foreign keys prevent cascading deletion.
+
+**Rejected alternatives:**
+- **Relying solely on application-level immutability:** Vulnerable to direct database connections, scripts, or accidental administrative queries.
+- **Claiming absolute tamper-proof storage:** Inaccurate engineering assertion; software triggers cannot prevent superuser DDL or filesystem tampering.
+- **Cascading deletion on loans (`ON DELETE CASCADE`):** Highly dangerous pattern that would silently destroy the audit trail if a loan record were deleted.
+
+**Trade-offs:** Immutability triggers require database-level migration maintenance, but provide robust multi-layered protection against accidental or unauthorized modification of historical records.
+
 ---
 
 *Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*

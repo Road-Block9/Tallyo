@@ -170,3 +170,19 @@ def get_loan_detail(loan_id: int):
         return jsonify(error_resp), status_code
 
     return jsonify({"loan": loan_data}), 200
+
+
+@loans_bp.route("/<int:loan_id>/timeline", methods=["GET"])
+@login_required
+def get_loan_timeline(loan_id: int):
+    """Retrieve chronological audit timeline for a loan."""
+    timeline_data, error_resp, status_code = LoanService.get_loan_timeline(
+        loan_id=loan_id,
+        user_id=current_user.id,
+        user_role=current_user.role,
+    )
+    if error_resp:
+        return jsonify(error_resp), status_code
+
+    return jsonify({"loan_id": loan_id, "timeline": timeline_data}), 200
+

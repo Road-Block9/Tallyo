@@ -534,17 +534,163 @@ def test_catalogue_restoration_preserves_historical_audit_events(client, audit_a
 
 
 # ---------------------------------------------------------------------------
+# Declarative Immutability & Referential Integrity Unit Tests (Offline)
+# ---------------------------------------------------------------------------
+
+
+def test_schema_loan_events_referential_integrity_and_immutability(audit_app):
+    """Verify declarative foreign key constraints, indexes, and absence of mutation endpoints."""
+    # 1. Check foreign key ondelete='RESTRICT' on loan_events
+    le_table = LoanEvent.__table__
+    fk_actor = next(fk for fk in le_table.foreign_keys if fk.parent.name == "actor_id")
+    fk_loan = next(fk for fk in le_table.foreign_keys if fk.parent.name == "loan_id")
+    assert fk_actor.ondelete == "RESTRICT"
+    assert fk_loan.ondelete == "RESTRICT"
+
+    # 2. Check foreign key ondelete='RESTRICT' on loans
+    loan_table = Loan.__table__
+    fk_item = next(fk for fk in loan_table.foreign_keys if fk.parent.name == "item_id")
+    fk_borrower = next(fk for fk in loan_table.foreign_keys if fk.parent.name == "borrower_id")
+    assert fk_item.ondelete == "RESTRICT"
+    assert fk_borrower.ondelete == "RESTRICT"
+
+    # 3. Check composite timeline index
+    timeline_idx = next(idx for idx in le_table.indexes if idx.name == "ix_loan_events_timeline")
+    assert [c.name for c in timeline_idx.columns] == ["loan_id", "created_at"]
+
+    # 4. Check that no application API route allows PUT, PATCH, or DELETE on loan events
+    mutation_methods = {"PUT", "PATCH", "DELETE"}
+    for rule in audit_app.url_map.iter_rules():
+        rule_str = str(rule.rule)
+        if "timeline" in rule_str or "loan_event" in rule_str or "events" in rule_str:
+            overlapping = mutation_methods.intersection(rule.methods)
+            assert not overlapping, f"Prohibited mutation method {overlapping} on audit route {rule_str}"
+
+
+# ---------------------------------------------------------------------------
 # Dedicated Live PostgreSQL Audit Immutability Test
 # ---------------------------------------------------------------------------
 
 
 @requires_postgres
 def test_live_audit_immutability_trigger_rejects_modification():
-    """PostgreSQL trigger trg_loan_events_immutable prohibits UPDATE and DELETE on loan_events."""
+    """PostgreSQL trigger trg_loan_events_immutable prohibits UPDATE (all columns) and DELETE on loan_events."""
+    app = create_app("testing")
+    with app.app_context():
+        mem1 = User.query.filter_by(role="member").first()
+        mem2 = User(email="other_mem_trg@tallyo.dev", password_hash="h", role="member")
+        item1 = Item(title="Trigger Test 1", category="Test", code="TRG-IMMUT-01")
+        item2 = Item(title="Trigger Test 2", category="Test", code="TRG-IMMUT-02")
+        db.session.add_all([mem2, item1, item2])
+        db.session.commit()
+
+        loan1 = Loan(item_id=item1.id, borrower_id=mem1.id, status="requested")
+        loan2 = Loan(item_id=item2.id, borrower_id=mem2.id, status="requested")
+        db.session.add_all([loan1, loan2])
+        db.session.commit()
+
+        original_time = datetime.now(UTC)
+        event = LoanEvent(
+            loan_id=loan1.id,
+            actor_id=mem1.id,
+            event_type="requested",
+            notes="Original tamper-proof note",
+            created_at=original_time,
+        )
+        db.session.add(event)
+        db.session.commit()
+        event_id = event.id
+        loan2_id = loan2.id
+        mem2_id = mem2.id
+
+    with app.app_context():
+        # 1. Attempt UPDATE notes -> trigger must raise exception
+        with pytest.raises(DBAPIError) as exc_notes:
+            db.session.execute(
+                text("UPDATE loan_events SET notes = 'tampered note' WHERE id = :id"),
+                {"id": event_id},
+            )
+            db.session.commit()
+        assert "loan_events table is immutable" in str(exc_notes.value)
+        db.session.rollback()
+
+        # Verify original record preserved
+        e = db.session.get(LoanEvent, event_id)
+        assert e.notes == "Original tamper-proof note"
+
+        # 2. Attempt UPDATE actor_id -> trigger must raise exception
+        with pytest.raises(DBAPIError) as exc_actor:
+            db.session.execute(
+                text("UPDATE loan_events SET actor_id = :new_actor WHERE id = :id"),
+                {"new_actor": mem2_id, "id": event_id},
+            )
+            db.session.commit()
+        assert "loan_events table is immutable" in str(exc_actor.value)
+        db.session.rollback()
+
+        e = db.session.get(LoanEvent, event_id)
+        assert e.actor_id == mem1.id
+
+        # 3. Attempt UPDATE event_type -> trigger must raise exception
+        with pytest.raises(DBAPIError) as exc_type:
+            db.session.execute(
+                text("UPDATE loan_events SET event_type = 'issued' WHERE id = :id"),
+                {"id": event_id},
+            )
+            db.session.commit()
+        assert "loan_events table is immutable" in str(exc_type.value)
+        db.session.rollback()
+
+        e = db.session.get(LoanEvent, event_id)
+        assert e.event_type == "requested"
+
+        # 4. Attempt UPDATE created_at -> trigger must raise exception
+        with pytest.raises(DBAPIError) as exc_time:
+            db.session.execute(
+                text("UPDATE loan_events SET created_at = '2000-01-01 00:00:00+00' WHERE id = :id"),
+                {"id": event_id},
+            )
+            db.session.commit()
+        assert "loan_events table is immutable" in str(exc_time.value)
+        db.session.rollback()
+
+        e = db.session.get(LoanEvent, event_id)
+        assert e.created_at == original_time
+
+        # 5. Attempt UPDATE loan_id (reassign to different loan) -> trigger must raise exception
+        with pytest.raises(DBAPIError) as exc_reassign:
+            db.session.execute(
+                text("UPDATE loan_events SET loan_id = :new_loan WHERE id = :id"),
+                {"new_loan": loan2_id, "id": event_id},
+            )
+            db.session.commit()
+        assert "loan_events table is immutable" in str(exc_reassign.value)
+        db.session.rollback()
+
+        e = db.session.get(LoanEvent, event_id)
+        assert e.loan_id == loan1.id
+
+        # 6. Attempt DELETE -> trigger must raise exception
+        with pytest.raises(DBAPIError) as exc_delete:
+            db.session.execute(
+                text("DELETE FROM loan_events WHERE id = :id"),
+                {"id": event_id},
+            )
+            db.session.commit()
+        assert "loan_events table is immutable" in str(exc_delete.value)
+        db.session.rollback()
+
+        # Event still exists
+        assert db.session.get(LoanEvent, event_id) is not None
+
+
+@requires_postgres
+def test_live_audit_referential_integrity_restricts_deletion():
+    """Foreign key RESTRICT constraints protect loans, users, and items referenced by audit events."""
     app = create_app("testing")
     with app.app_context():
         mem = User.query.filter_by(role="member").first()
-        item = Item(title="Trigger Test", category="Test", code="TRG-IMMUT-01")
+        item = Item(title="Ref Int Test", category="Test", code="REF-INT-01")
         db.session.add(item)
         db.session.commit()
 
@@ -556,29 +702,53 @@ def test_live_audit_immutability_trigger_rejects_modification():
             loan_id=loan.id,
             actor_id=mem.id,
             event_type="requested",
-            notes="Original tamper-proof note",
+            notes="Ref integrity test event",
         )
         db.session.add(event)
         db.session.commit()
-        event_id = event.id
+
+        item_id = item.id
+        loan_id = loan.id
+        user_id = mem.id
 
     with app.app_context():
-        # Attempt UPDATE -> trigger must raise exception
-        with pytest.raises(DBAPIError) as exc_update:
-            db.session.execute(
-                text("UPDATE loan_events SET notes = 'tampered' WHERE id = :id"),
-                {"id": event_id},
-            )
+        # 1. Attempting to delete loan must be rejected because loan_events references it with RESTRICT
+        with pytest.raises(DBAPIError) as exc_loan:
+            db.session.execute(text("DELETE FROM loans WHERE id = :id"), {"id": loan_id})
             db.session.commit()
-        assert "loan_events table is immutable" in str(exc_update.value)
+        assert "violates foreign key constraint" in str(exc_loan.value)
         db.session.rollback()
 
-        # Attempt DELETE -> trigger must raise exception
-        with pytest.raises(DBAPIError) as exc_delete:
+        # 2. Attempting to delete user must be rejected because loan_events and loans reference it with RESTRICT
+        with pytest.raises(DBAPIError) as exc_user:
+            db.session.execute(text("DELETE FROM users WHERE id = :id"), {"id": user_id})
+            db.session.commit()
+        assert "violates foreign key constraint" in str(exc_user.value)
+        db.session.rollback()
+
+        # 3. Attempting to delete item must be rejected because loans references it with RESTRICT
+        with pytest.raises(DBAPIError) as exc_item:
+            db.session.execute(text("DELETE FROM items WHERE id = :id"), {"id": item_id})
+            db.session.commit()
+        assert "violates foreign key constraint" in str(exc_item.value)
+        db.session.rollback()
+
+        # 4. Attempting to insert loan_event with nonexistent loan_id fails with foreign key violation
+        with pytest.raises(DBAPIError) as exc_fk_loan:
             db.session.execute(
-                text("DELETE FROM loan_events WHERE id = :id"),
-                {"id": event_id},
+                text("INSERT INTO loan_events (loan_id, actor_id, event_type, created_at) VALUES (999999, :uid, 'requested', NOW())"),
+                {"uid": user_id},
             )
             db.session.commit()
-        assert "loan_events table is immutable" in str(exc_delete.value)
+        assert "violates foreign key constraint" in str(exc_fk_loan.value)
+        db.session.rollback()
+
+        # 5. Attempting to insert loan_event with nonexistent actor_id fails with foreign key violation
+        with pytest.raises(DBAPIError) as exc_fk_actor:
+            db.session.execute(
+                text("INSERT INTO loan_events (loan_id, actor_id, event_type, created_at) VALUES (:lid, 999999, 'requested', NOW())"),
+                {"lid": loan_id},
+            )
+            db.session.commit()
+        assert "violates foreign key constraint" in str(exc_fk_actor.value)
         db.session.rollback()

@@ -210,8 +210,9 @@
 
 ### Module 6 — Audit History
 - **Scope:** Complete audit trail integration, timeline retrieval endpoints, verification of immutability.
-- **Status:** 🟡 In Progress
+- **Status:** 🟢 Completed
 - **Estimated time:** 30–45 minutes
+- **Actual time:** ~60 minutes (3 batches: 6.1 ~20m, 6.2 ~20m, 6.3 ~20m)
 - **Batch 6.1 Progress:**
   - Reviewed and consolidated audit event coverage across all loan lifecycle operations (`request_loan` -> Requested, `issue_loan` -> Issued, `create_direct_loan` -> Requested + Issued, `return_loan` -> Returned, `mark_loan_lost` -> Lost).
   - Enforced actor identity strictly from authenticated session (`current_user.id`), preventing client override or spoofing.
@@ -221,10 +222,25 @@
   - Created dedicated audit test suite `backend/tests/test_audit.py` (12 tests, 11 passed offline, 1 live PostgreSQL skipped). Total suite: 169 tests (153 passed, 16 skipped).
   - Ruff linter clean.
   - Duration: ~20 minutes.
-- **Batch 6.2 (Next Up):**
-  - Timeline Retrieval and Item Loan History APIs.
+- **Batch 6.2 Progress:**
+  - Implemented `GET /api/loans/<loan_id>/timeline` in `LoanService.get_loan_timeline` and `backend/app/routes/loans.py`, returning chronological audit events (`created_at ASC, id ASC`) with role-based redaction (Librarians see actor email and notes; Members see actor role without internal librarian emails or notes; inaccessible loans return 404).
+  - Implemented `GET /api/items/<item_id>/loans` in `ItemService.get_item_loans` and `backend/app/routes/items.py`, returning reverse chronological loans (`requested_at DESC, id DESC`). Librarians view complete lending history across all borrowers; Members view only their own loans and can access their historical loans on archived items, while archived items with no member loans return 404 to prevent catalogue enumeration.
+  - Eager loaded relationships (`joinedload`) to eliminate N+1 queries.
+  - Created dedicated test suite `backend/tests/test_timeline_and_history.py` (15 tests). Total test suite: 184 items (168 passed, 16 skipped).
+  - Ruff linter clean.
+  - Duration: ~20 minutes.
+- **Batch 6.3 Progress:**
+  - Verified database-level audit immutability trigger `trg_loan_events_immutable` preventing UPDATE across all columns (`notes`, `actor_id`, `created_at`, `event_type`, `loan_id`) and DELETE, preserving original record state after rollback.
+  - Verified referential integrity boundaries: `ON DELETE RESTRICT` on `loan_events.loan_id`, `loan_events.actor_id`, `loans.item_id`, and `loans.borrower_id` preventing accidental cascading destruction of historical records.
+  - Documented realistic immutability boundaries: row-level triggers do not intercept `TRUNCATE` operations (requires table-level TRUNCATE trigger or database privilege restrictions) or privileged administrative bypasses (`DISABLE TRIGGER`).
+  - Added offline declarative tests in `backend/tests/test_audit.py` verifying RESTRICT foreign key constraints, composite timeline indexes, check constraints, and absence of mutation endpoints on the Flask URL map.
+  - Verified complete Session 2 functional regression suite (186 items: 169 passed, 17 skipped live PostgreSQL tests offline).
+  - Ruff linter clean.
+  - Duration: ~20 minutes.
+  - **Module 6 Completed.**
+  - **Session 2 Completed.** Total Session 2 Duration: ~190 minutes (Module 4 ~55m, Module 5 ~75m, Module 6 ~60m) vs. estimated 120–165 minutes.
 
-## Session 3: Management Features
+## Session 3: Management Features (Next Session)
 
 ### Module 7 — Custodian Assignments
 ### Module 8 — Loan Search, Filters, Sorting, Pagination
