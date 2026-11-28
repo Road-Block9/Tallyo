@@ -61,6 +61,11 @@ This document records actual AI-assisted development prompts in chronological or
 - **Scope restrictions:** No database models, no auth, no business logic, no frontend redesign, no Docker.
 - **Outcome:** Flask `create_app` configured to serve `frontend/dist` with SPA fallback and strict `/api` JSON 404 guard. Automated integration tests added (`backend/tests/test_serving.py`). README.md updated with complete local setup guide. All 5 documentation files reviewed and updated.
 
+### Prompt 10: Module 2 Batch 2.1 — PostgreSQL Database Configuration
+- **Purpose:** Establish PostgreSQL database connection configuration, configure Flask-SQLAlchemy and Flask-Migrate, ensure strict separation of `tallyo_dev` and `tallyo_test`, implement connection verification (`SELECT 1`), and inspect system PostgreSQL availability.
+- **Scope restrictions:** No models, no tables, no migrations, no auth, no frontend changes.
+- **Outcome:** Flask-SQLAlchemy and Flask-Migrate integrated into app factory. Configuration isolation tests added and verified in Pytest. `flask check-db` CLI command implemented. Inspected system and identified that PostgreSQL 16 server is not currently running/installed on port 5432. Stopped to report prerequisite as instructed.
+
 ## AI Errors and Corrections
 
 - **Sandbox Network Restriction During Package Installation:** The initial execution of `pip install` in the default sandbox failed with `Errno 11001 getaddrinfo failed` because the sandbox blocks external network calls. Identified as standard sandbox security behavior; resolved by running the dependency installation with network access enabled as per development environment guidelines.

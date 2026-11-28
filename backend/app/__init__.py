@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+import click
 from flask import Flask, jsonify, request, send_from_directory
 from flask_sqlalchemy import SQLAlchemy
 from flask_migrate import Migrate
@@ -33,6 +34,19 @@ def create_app(config_name=None):
     migrate.init_app(app, db)
     login_manager.init_app(app)
     csrf.init_app(app)
+
+    # Register CLI commands for database connectivity verification
+    @app.cli.command("check-db")
+    def check_db_command():
+        """Flask CLI command to verify database connectivity with SELECT 1."""
+        from app.db_check import check_db_connection
+
+        success, message = check_db_connection()
+        if success:
+            click.echo(f"OK: {message}")
+        else:
+            click.echo(f"ERROR: {message}", err=True)
+            raise SystemExit(1)
 
     # Register API blueprints
     from app.routes.health import health_bp

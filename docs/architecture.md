@@ -73,7 +73,11 @@ Tallyo is a **Layered Modular Monolith** — a full-stack web application consis
 
 ### Data Access Layer
 
-- **Technology:** SQLAlchemy ORM, PostgreSQL-specific features.
+- **Technology:** SQLAlchemy 2.1 via Flask-SQLAlchemy 3.1, PostgreSQL driver via Psycopg 3 (`psycopg[binary]`), Alembic migrations via Flask-Migrate 4.1.
+- **Configuration & Integration:**
+  - Extensions initialized in `app/__init__.py` using the application factory pattern (`db.init_app(app)`, `migrate.init_app(app, db)`).
+  - Separate database targets: `DevelopmentConfig` defaults to `tallyo_dev` via `DATABASE_URL`; `TestingConfig` targets `tallyo_test` via `TEST_DATABASE_URL`.
+  - Database connectivity verification utility (`app/db_check.py`) and Flask CLI command (`flask check-db`) executing `SELECT 1` without creating schema artifacts prematurely.
 - **Responsibility:** Models, relationships, queries, transactions, database constraints.
 - **Constraint:** No generic repository abstraction. SQLAlchemy used directly through services.
 

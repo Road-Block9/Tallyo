@@ -7,6 +7,16 @@ Tallyo uses PostgreSQL 16 with six tables. All timestamps are stored in UTC. Ove
 > [!NOTE]
 > Database models, Alembic migrations, constraints, and triggers will be implemented in **Module 2: Database Schema and Models**. The schema documented below represents the confirmed logical design and requirements-derived rules.
 
+## Database Configuration
+
+- **Engine:** PostgreSQL 16
+- **Driver:** Psycopg 3 (`postgresql+psycopg://`)
+- **Connection Parameters:** Configured via environment variables (`DATABASE_URL`, `TEST_DATABASE_URL`).
+- **Database Separation:**
+  - **Development Database:** `tallyo_dev` (used during development runs)
+  - **Testing Database:** `tallyo_test` (used exclusively during automated Pytest runs; tests are strictly isolated from development data)
+  - Enforced and validated via configuration isolation assertions in `backend/tests/test_db.py`.
+
 ## Tables
 
 ### users
