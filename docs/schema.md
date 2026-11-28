@@ -70,7 +70,7 @@ Association table implementing the many-to-many relationship between catalogue i
 
 **Integrity & Rules:**
 - **Database-enforced:** Composite primary key `(item_id, user_id)` preventing duplicate custodian assignments; foreign keys with cascading deletions; explicit B-tree index on `user_id` for fast reverse queries (Supabase FK indexing best practice).
-- **Application-enforced (future):** Validating that any user assigned as a custodian holds the `librarian` role before persisting the assignment.
+- **Application-enforced (Batch 7.1):** Enforcing that only users holding `role == 'librarian'` can be assigned as custodians; attempts to assign a member are rejected with HTTP 400 Bad Request. Checking existing assignments and catching database `IntegrityError` to return HTTP 409 Conflict on duplicate attempts. Allowing custodian assignment and removal on both active and archived items. Preserving item and user records upon association deletion.
 
 ---
 

@@ -217,6 +217,15 @@ This document records actual AI-assisted development prompts in chronological or
   - `Pytest`: Executed full 186-item backend test suite across all modules (169 passed, 17 skipped live PostgreSQL tests offline).
 - **Outcome:** Verified immutability of `loan_events` across all fields (`notes`, `actor_id`, `created_at`, `event_type`, `loan_id`) and `DELETE`; verified referential integrity restraints; confirmed absence of audit mutation routes; recorded Decision 30; updated all 5 documentation files; marked Module 6 and Session 2 complete.
 
+### Prompt 27: Module 7 Batch 7.1 — Custodian Assignment and Removal APIs
+- **Purpose:** Begin Session 3 by implementing custodian management for catalogue items: `POST /api/items/<item_id>/custodians` (201 Created) and `DELETE /api/items/<item_id>/custodians/<custodian_id>` (204 No Content). Enforce Librarian-only access, member eligibility rejection (400), composite uniqueness / duplicate prevention (409), active/archived item stewardship, row-level locking on Item, and comprehensive test coverage.
+- **Skills Invoked:**
+  - `supabase-postgres-best-practices`: Many-to-many relationship handling, composite primary key enforcement, foreign key indexing, and transactional integrity.
+  - `superpowers`: Test-driven development, incremental implementation, pre-completion verification.
+  - `Ruff`: Checked newly modified Python files (All checks passed).
+  - `Pytest`: Created dedicated test suite `backend/tests/test_custodians.py` (20 tests passed).
+- **Outcome:** Implemented `CustodianService` and routes in `backend/app/routes/items.py`; verified all 20 custodian tests; updated documentation (`docs/plan.md`, `docs/architecture.md`, `docs/schema.md`, `docs/decisions.md` [Decision 31], `docs/ai-prompts.md`).
+
 ## AI Errors and Corrections
 
 - **Sandbox Network Restriction During Package Installation:** The initial execution of `pip install` in the default sandbox failed with `Errno 11001 getaddrinfo failed` because the sandbox blocks external network calls. Identified as standard sandbox security behavior; resolved by running the dependency installation with network access enabled as per development environment guidelines.

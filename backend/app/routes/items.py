@@ -1,6 +1,7 @@
 from flask import Blueprint, jsonify, request
 from flask_login import current_user, login_required
 
+from app.services.custodian_service import CustodianService
 from app.services.item_service import ItemService
 from app.utils.rbac import librarian_required
 
@@ -140,4 +141,41 @@ def get_item_loans(item_id: int):
         return jsonify(error_resp), status_code
 
     return jsonify({"item_id": item_id, "loans": loans_data}), 200
+
+
+@items_bp.route("/<int:item_id>/custodians", methods=["POST"])
+@librarian_required
+def assign_custodian(item_id: int):
+    """Assign an eligible Librarian as custodian of an equipment item (Librarian-only)."""
+    data = request.get_json(silent=True)
+    if data is None:
+        return jsonify({"error": "Bad Request", "message": "JSON body required."}), 400
+
+    user_id = data.get("user_id") if "user_id" in data else data.get("custodian_id")
+    if user_id is None or not isinstance(user_id, int):
+        return jsonify({"error": "Bad Request", "message": "Valid integer user_id is required."}), 400
+
+    assigned_data, error_resp, status_code = CustodianService.assign_custodian(
+        item_id=item_id,
+        user_id=user_id,
+    )
+    if error_resp:
+        return jsonify(error_resp), status_code
+
+    return jsonify(assigned_data), status_code
+
+
+@items_bp.route("/<int:item_id>/custodians/<int:custodian_id>", methods=["DELETE"])
+@librarian_required
+def remove_custodian(item_id: int, custodian_id: int):
+    """Remove a custodian assignment from an equipment item (Librarian-only)."""
+    _, error_resp, status_code = CustodianService.remove_custodian(
+        item_id=item_id,
+        custodian_id=custodian_id,
+    )
+    if error_resp:
+        return jsonify(error_resp), status_code
+
+    return "", 204
+
 

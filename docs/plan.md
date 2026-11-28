@@ -240,9 +240,24 @@
   - **Module 6 Completed.**
   - **Session 2 Completed.** Total Session 2 Duration: ~190 minutes (Module 4 ~55m, Module 5 ~75m, Module 6 ~60m) vs. estimated 120–165 minutes.
 
-## Session 3: Management Features (Next Session)
+## Session 3: Management Features
 
 ### Module 7 — Custodian Assignments
+- **Scope:** Custodian assignment and removal APIs, custodian-based item filtering, operational permission invariants.
+- **Status:** 🟡 In Progress
+- **Estimated time:** 30–45 minutes
+- **Batch 7.1 Progress:**
+  - Implemented `CustodianService` (`assign_custodian`, `remove_custodian`) in `backend/app/services/custodian_service.py`.
+  - Implemented routes in `backend/app/routes/items.py`: `POST /api/items/<item_id>/custodians` (201 Created) and `DELETE /api/items/<item_id>/custodians/<custodian_id>` (204 No Content).
+  - Enforced business rules: only Librarians can manage custodians (`@librarian_required`), only Librarians can be assigned (Members rejected with 400), duplicate assignments rejected with 409 Conflict, non-existent items/users return 404.
+  - Supported custodian management for both active and archived equipment; confirmed assignments survive archival and restoration.
+  - Enforced row-level locking (`with_for_update()`) on Item during assignment/removal to serialize concurrent requests.
+  - Created dedicated test suite `backend/tests/test_custodians.py` (20 tests passed).
+  - Ruff linter clean.
+  - Duration: ~15 minutes.
+- **Batch 7.2 (Next Up):**
+  - Custodian Listing, Item Association Retrieval, and Invariant Verification.
+
 ### Module 8 — Loan Search, Filters, Sorting, Pagination
 ### Module 9 — Overdue Alerts and Dismissals
 

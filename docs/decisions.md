@@ -456,6 +456,30 @@
 
 **Trade-offs:** Immutability triggers require database-level migration maintenance, but provide robust multi-layered protection against accidental or unauthorized modification of historical records.
 
+## Decision 31: Informational Custodian Model, Librarian Role Invariants, and Archived Item Custodian Management
+
+**Context:** Requirement 5 mandates that catalogue items can have assigned librarian custodians. We must establish whether custodianship alters user permissions, which user roles are eligible, how duplicate associations are prevented, and whether archived items can maintain custodian assignments.
+
+**Selected:**
+1. **Informational Responsibility Model:** Custodianship represents operational accountability and equipment stewardship (e.g. inventory checks, maintenance), rather than authorization segmentation. Being a custodian does not grant additional capabilities beyond standard Librarian rights, nor does it restrict other Librarians from performing catalogue edits, loan issuance, or returns on that item.
+2. **No Custodian Role Fragmentation:** We do not introduce a third `custodian` user role. System roles remain strictly `librarian` and `member`. Any user with `role == 'librarian'` is eligible to become a custodian; members are strictly prohibited (`role == 'member'` returns HTTP 400 Bad Request).
+3. **Many-to-Many Relational Cardinality:**
+   - An item can have zero, one, or multiple custodians.
+   - A librarian can be custodian for multiple items.
+   - Items can have all custodians removed (no minimum custodian retention rule).
+4. **Archived Equipment Stewardship:** Custodians can be assigned or removed on both active and archived items. When an item is archived or marked lost, its custodian assignments are preserved intact. When restored, assignments remain active.
+5. **Transactional Integrity & Concurrency:**
+   - Modifying custodian assignments acquires an exclusive row lock on the target item (`with_for_update()`).
+   - Duplicate assignments are prevented at both the application level and the database level (composite PK on `item_custodians(item_id, user_id)`), returning HTTP 409 Conflict.
+   - Deletion removes only the association record; the Librarian account, Item, Loans, and Audit events remain strictly preserved.
+
+**Rejected alternatives:**
+- **Separate "Custodian" role:** Would unnecessarily segment user permissions and require complex permission hierarchies when all librarians are already trusted staff.
+- **Exclusive single-custodian restriction:** Unrealistic for shared facilities where multiple staff members oversee labs or audiovisual kits.
+- **Cascading user or item deletion upon custodian removal:** Extremely dangerous; removing an assignment must only remove the many-to-many bridge row.
+
+**Trade-offs:** Managing custodians through an association table requires managing composite relationships, but provides maximum operational flexibility without modifying the core role authorization system.
+
 ---
 
 *Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*
