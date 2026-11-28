@@ -1,0 +1,89 @@
+# Engineering Decisions
+
+## Decision 1: Layered Modular Monolith
+
+**Context:** The application needs a backend, frontend, and database. The question is how to organize these components.
+
+**Selected:** Layered monolith — single Flask backend with organized service layers, React SPA frontend, PostgreSQL database.
+
+**Rejected alternatives:**
+- **Microservices:** Excessive complexity for a small-organization tool with a 12-hour budget. No independent scaling requirements.
+- **Server-rendered templates (Jinja2):** Would simplify deployment but limits interactivity for dashboard visualizations, bulk operations, and responsive UI. The assignment specifies React.
+
+**Trade-offs:** A monolith is simpler to deploy and reason about, but all components share one process and scale together. Acceptable for the target scale.
+
+## Decision 2: Session-Based Authentication over JWT
+
+**Context:** The SPA needs authenticated API access.
+
+**Selected:** Flask-Login with server-side sessions and session cookies.
+
+**Rejected alternatives:**
+- **JWT (stateless tokens):** Adds complexity (token refresh, secure storage, revocation) without benefit for a single-origin monolith. JWTs are better suited for distributed systems or third-party API access.
+- **OAuth2 / third-party auth:** Unnecessary for internal organizational use with email/password requirements.
+
+**Trade-offs:** Session-based auth requires server-side session storage (filesystem or database), but is simpler to implement, easier to revoke, and naturally secure with HttpOnly cookies. Flask-Login handles this well.
+
+## Decision 3: Free-Text Categories
+
+**Context:** Catalogue items have categories. The question is whether categories should be a managed entity (separate table with CRUD) or free-text.
+
+**Selected:** Free-text string field on the items table. No separate categories table.
+
+**Rejected alternatives:**
+- **Separate categories table with foreign key:** Provides normalization and consistent naming, but adds an extra entity to manage, additional API endpoints, and UI complexity — none of which are required by the assignment.
+
+**Trade-offs:** Free-text allows inconsistent naming (e.g., "Camera" vs "Cameras"). Acceptable given the small-organization context and the fact that categories aren't used for business logic enforcement.
+
+## Decision 4: Flask-WTF for CSRF Protection
+
+**Context:** State-changing API requests from the React SPA need CSRF protection.
+
+**Selected:** Flask-WTF providing CSRF tokens via a dedicated endpoint. The SPA fetches a token and sends it with state-changing requests.
+
+**Rejected alternatives:**
+- **SameSite cookies + Content-Type / Origin checks only:** Simpler, but the project specification explicitly requires CSRF token protection and not reliance on cookie attributes alone.
+- **Custom CSRF implementation:** Unnecessary when Flask-WTF provides a well-tested solution.
+
+**Trade-offs:** Adds a dependency (Flask-WTF) and requires the SPA to manage token lifecycle. But provides standard, auditable CSRF protection.
+
+## Decision 5: PostgreSQL Partial Unique Index for Loan Availability
+
+**Context:** At most one open loan (requested or issued) may exist per catalogue item at any time. This must be enforced even under concurrent requests.
+
+**Selected:** PostgreSQL partial unique index on `(item_id) WHERE status IN ('requested', 'issued')`, combined with application-level `SELECT FOR UPDATE` during loan creation.
+
+**Rejected alternatives:**
+- **Application-only validation:** Vulnerable to race conditions between concurrent requests. Two simultaneous requests could both pass the check and create conflicting loans.
+- **Full table lock:** Too coarse. Would serialize all loan operations, not just those for the same item.
+- **Separate availability boolean on items table:** Introduces a denormalized flag that could become inconsistent with actual loan data. Availability should be derived from loan records.
+
+**Trade-offs:** The partial unique index is PostgreSQL-specific (not portable to SQLite), which is why we use a real PostgreSQL test database rather than SQLite for testing.
+
+## Decision 6: Auto-Archive on Lost
+
+**Context:** When a loan is marked as Lost, what happens to the catalogue item?
+
+**Selected:** Automatically archive the item within the same transaction that marks the loan as Lost. The item can be restored if the equipment is recovered.
+
+**Rejected alternatives:**
+- **Leave item active:** An item whose equipment is lost would still appear as available, which is misleading.
+- **Delete the item:** Violates the requirement to preserve loan history.
+- **Manual archiving by librarian:** Adds an extra step that could be forgotten, leaving lost items in the active catalogue.
+
+**Trade-offs:** Automatic archiving couples the loan Lost transition with catalogue state. A librarian must explicitly restore the item if found. This was confirmed as a business decision.
+
+## Decision 7: Real PostgreSQL for Testing
+
+**Context:** Backend tests need a database. SQLite is faster but doesn't support all PostgreSQL features used by the application.
+
+**Selected:** Dedicated PostgreSQL test database with test isolation.
+
+**Rejected alternatives:**
+- **SQLite in-memory:** Faster test execution, but cannot verify partial unique indexes, PostgreSQL-specific date functions (`date_trunc`), or trigger-based audit immutability. Would give false confidence.
+
+**Trade-offs:** Tests are slower and require a running PostgreSQL instance. But they verify actual production behavior, particularly for concurrency and constraint enforcement.
+
+---
+
+*Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*

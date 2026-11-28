@@ -1,0 +1,95 @@
+# Architecture
+
+## Overview
+
+Tallyo is a **Layered Modular Monolith** — a full-stack web application consisting of a single Flask backend, a single React frontend, and a PostgreSQL database.
+
+## System Components
+
+```
+┌─────────────────────────────────────────────────┐
+│                   Browser                       │
+│              React / Vite SPA                   │
+└─────────────────┬───────────────────────────────┘
+                  │ REST API (JSON) + CSV upload/download
+                  │ Relative paths (e.g. /api/...)
+┌─────────────────▼───────────────────────────────┐
+│               Flask Application                 │
+│                                                 │
+│  ┌────────────┐  ┌────────────┐  ┌───────────┐ │
+│  │   Routes   │  │  Services  │  │  Models   │ │
+│  │ (Blueprints│──▶ (Business  │──▶(SQLAlchemy│ │
+│  │  + Auth)   │  │   Logic)   │  │  + DB)    │ │
+│  └────────────┘  └────────────┘  └───────────┘ │
+└─────────────────┬───────────────────────────────┘
+                  │ SQLAlchemy ORM
+┌─────────────────▼───────────────────────────────┐
+│              PostgreSQL 16                      │
+│  Constraints, partial indexes, triggers         │
+└─────────────────────────────────────────────────┘
+```
+
+## Layers
+
+### Presentation Layer (Frontend)
+
+- **Technology:** React, Vite, JavaScript, Tailwind CSS, Recharts.
+- **Responsibility:** User interface, navigation, displaying data, collecting input.
+- **Communication:** REST API calls using the Fetch API with JSON payloads. CSV files for bulk operations.
+- **Constraint:** The frontend is not the authority for business rules, permissions, or availability. All enforcement happens server-side.
+
+### API / Controller Layer
+
+- **Technology:** Flask blueprints, Flask-Login, Flask-WTF (CSRF).
+- **Responsibility:** HTTP request/response handling, authentication, authorization, request validation, consistent error responses.
+- **Constraint:** Route handlers delegate to services. Complex business logic does not live in route handlers.
+
+### Business Logic / Service Layer
+
+- **Responsibility:** Domain logic organized around business capabilities.
+- **Planned service domains:**
+  - Authentication and accounts
+  - Catalogue management
+  - Loan management and lifecycle validation
+  - Custodian assignments
+  - Audit history
+  - Overdue alerts
+  - Bulk operations
+  - Dashboard analytics
+
+### Data Access Layer
+
+- **Technology:** SQLAlchemy ORM, PostgreSQL-specific features.
+- **Responsibility:** Models, relationships, queries, transactions, database constraints.
+- **Constraint:** No generic repository abstraction. SQLAlchemy used directly through services.
+
+### Database Layer
+
+- **Technology:** PostgreSQL 16.
+- **Responsibility:** Persistent source of truth. Constraints, partial unique indexes, triggers for audit immutability, transactions for consistency.
+
+## Serving Strategy
+
+- **Production:** Flask serves the compiled Vite build as static files. Single origin, no CORS needed.
+- **Development:** Vite dev server proxies `/api` requests to Flask. Separate processes, same-origin semantics via proxy.
+
+## Security Architecture
+
+- **Authentication:** Flask-Login with session-based auth. Werkzeug password hashing.
+- **CSRF:** Flask-WTF provides CSRF tokens. The React SPA fetches a token and includes it with state-changing requests.
+- **Authorization:** Server-side role checks on every protected endpoint. Members cannot access librarian operations regardless of frontend state.
+- **Session cookies:** Configured per environment (Secure, HttpOnly, SameSite).
+
+## Deliberately Excluded
+
+The following are explicitly out of scope unless authorized:
+
+- Microservices or service decomposition
+- Redis, message queues, or background workers
+- Docker or container orchestration
+- WebSocket or real-time features
+- Optional assignment features (reservations, late fees, QR codes, email reminders, renewals, etc.)
+
+---
+
+*Status: Planned. This document will be updated as components are implemented.*
