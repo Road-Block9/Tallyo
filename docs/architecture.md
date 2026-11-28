@@ -172,9 +172,10 @@ To safeguard transactional integrity across concurrent catalogue and loan operat
    - Dual-layer protection: The row lock serializes operations in application transactions, and the database partial unique index (`uq_loans_one_open_per_item`) guarantees storage-level constraint enforcement.
 3. **Atomic Audit Trail Recording:**
    - Loan creation and its corresponding initial `LoanEvent` (type: `requested`) are recorded within the same database transaction.
-   - For direct loan creation (`POST /api/loans/direct`), both `requested` and `issued` events are created in the same transaction with identical timestamps but deterministic autoincrement ID ordering (`event1.id < event2.id`).
+   - For direct loan creation (`POST /api/loans/direct`), both `requested` and `issued` events are created in the same transaction with identical timestamps but deterministic autoincrement ID ordering (`event1.id < event2.id`), with optional librarian notes associated exclusively with the `issued` event.
    - Loan return (`POST /api/loans/<id>/return`) and lost item reporting (`POST /api/loans/<id>/lost`) record corresponding `returned` and `lost` events atomically.
    - If event recording fails, the transaction is rolled back completely, leaving no orphan loan or item state mutations.
+   - **Actor Identity & Immutability:** Actor ID is derived exclusively from the authenticated session (`current_user.id`) and cannot be spoofed. Immutability is enforced at the database layer via PostgreSQL trigger `trg_loan_events_immutable` prohibiting UPDATE and DELETE.
 4. **Terminal State Integrity & Auto-Archival:**
    - Permitted transitions: `requested -> issued -> returned` or `requested -> issued -> lost`.
    - `returned` and `lost` are immutable terminal states; transitions directly from `requested` to `returned` or `lost` are rejected (400).

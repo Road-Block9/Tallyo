@@ -55,5 +55,29 @@ class LoanEvent(db.Model):
     loan = db.relationship("Loan", back_populates="events")
     actor = db.relationship("User", back_populates="loan_events")
 
+    def to_dict(self):
+        """Serialize audit event to dictionary."""
+        actor_data = {"id": self.actor_id}
+        if self.actor:
+            actor_data["email"] = self.actor.email
+            actor_data["role"] = self.actor.role
+
+        def _format_dt(dt):
+            if not dt:
+                return None
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=UTC)
+            return dt.isoformat()
+
+        return {
+            "id": self.id,
+            "loan_id": self.loan_id,
+            "event_type": self.event_type,
+            "actor_id": self.actor_id,
+            "actor": actor_data,
+            "notes": self.notes,
+            "created_at": _format_dt(self.created_at),
+        }
+
     def __repr__(self):
         return f"<LoanEvent {self.id}: Loan {self.loan_id} - {self.event_type} by User {self.actor_id}>"

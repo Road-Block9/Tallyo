@@ -375,6 +375,49 @@
 
 **Trade-offs:** Dynamic overdue computation requires evaluating the due date at request time, but completely eliminates synchronization bugs and daemon dependencies.
 
+## Decision 27: Multi-Layer Concurrency Defense via Hierarchical Pessimistic Row Locking and Storage-Level Partial Unique Indexes
+
+**Context:** Batch 5.4 completes Module 5 by verifying concurrent loan lifecycle operations. Shared lending systems are vulnerable to race conditions such as simultaneous member requests on a single piece of equipment, racing walk-in creations, duplicate issuances, simultaneous return and lost reports, and race conditions between item archival and loan creation.
+
+**Selected:**
+1. **Strict Hierarchical Pessimistic Locking:** Acquire row-level locks exclusively in the fixed order `Item` first (`Item WITH FOR UPDATE`), then `Loan` second (`Loan WITH FOR UPDATE`). This uniform sequence across catalogue and loan services eliminates circular wait conditions and prevents database deadlocks.
+2. **PostgreSQL Partial Unique Index:** Invariant enforcement at the storage layer: `uq_loans_one_open_per_item` (`UNIQUE (item_id) WHERE status IN ('requested', 'issued')`) physically prohibits multiple open loans for any equipment item, serving as an absolute safety net even under extreme load or concurrent race windows.
+3. **Application Exception Handling:** The application layer catches database `IntegrityError` from partial unique index violations and maps them to HTTP 409 Conflict with meaningful client messages ("Item currently has an open loan and is unavailable."), ensuring clean transaction rollbacks with zero unhandled 500 errors.
+4. **Deterministic Multi-Threaded Verification:** Concurrency verification using `threading.Barrier` and `concurrent.futures.ThreadPoolExecutor` tests:
+   - Simultaneous member requests -> exactly one 201 Created, one 409 Conflict.
+   - Simultaneous direct creations -> exactly one 201 Created, one 409 Conflict.
+   - Simultaneous issuance -> exactly one 200 OK, one 409 Conflict.
+   - Simultaneous return and lost reports -> exactly one terminal transition (200 OK), one rejected (400 Bad Request).
+   - Simultaneous item archival and loan requests -> mutually exclusive serialization; no archived item acquires an open loan.
+
+**Rejected alternatives:**
+- **Relying solely on application-level checks without row locks:** Subject to check-then-act race conditions where both concurrent requests read `is_available = True` before either inserts.
+- **Table-level locking (`LOCK TABLE loans`):** Severe throughput bottleneck that serializes all loan operations across the entire catalogue rather than isolating locks to the contested equipment item.
+- **Distributed locks (Redis / Redlock):** Adds external infrastructure complexity, network latency, and operational failure modes that are unnecessary for a centralized relational database.
+
+**Trade-offs:** Holding row-level locks briefly serializes concurrent transactions on the specific contested equipment item, but guarantees 100% database integrity and zero conflicting state transitions.
+
+## Decision 28: Immutable Audit Trail Integrity, Session-Derived Actor Identity, and Standardized Librarian Notes
+
+**Context:** Requirement 3 mandates an append-only audit trail recording every equipment loan state change with timestamps, actor IDs, and optional librarian notes. Batch 6.1 consolidates audit recording across all loan operations to ensure non-repudiation, tamper-resistance, and accurate attribution.
+
+**Selected:**
+1. **Session-Derived Actor Identity:** The `actor_id` on all `LoanEvent` records is strictly derived from the authenticated session (`current_user.id`) and cannot be overridden by client request bodies. This preserves clear accountability and separates the borrower from the actor performing operations (e.g. librarian issuing or returning a loan).
+2. **Transactional Atomicity:** Audit event recording participates directly in the parent loan transaction (`LoanService.record_event`). The recording helper does not independently commit transactions; if an audit event insertion fails, the entire business operation rolls back, preventing un-audited loan mutations.
+3. **Standardized Librarian Notes:** Notes are accepted exclusively on authorized Librarian operations (`POST /issue`, `POST /direct`, `POST /return`, `POST /lost`). Notes are optional, validated as strings up to 1000 characters, whitespace-normalized, with empty or whitespace-only inputs stored as `None`. Valid multiline notes are preserved with interior newlines. Member loan requests cannot record notes (`notes = None`).
+4. **Direct Loan Event Sequencing:** For direct walk-in loan creation, both `Requested` and `Issued` events are inserted within the same transaction with identical timestamps but strictly increasing autoincrement IDs (`event1.id < event2.id`), with librarian notes associated exclusively with the `Issued` event.
+5. **Defense-in-Depth Immutability:**
+   - Application layer: Zero APIs or service methods exist to update or delete `LoanEvent` rows.
+   - Database layer: PostgreSQL trigger `trg_loan_events_immutable` unconditionally rejects UPDATE and DELETE queries.
+   - Referential integrity: Foreign keys on `loan_id` and `actor_id` specify `ON DELETE RESTRICT`, preventing accidental cascade deletion of audit history.
+
+**Rejected alternatives:**
+- **Asynchronous / background audit recording via message queues:** Introduces message loss risks, out-of-order event ingestion, and eventual consistency delays.
+- **Client-supplied actor timestamps:** Susceptible to clock skew, deliberate tampering, and retroactive record falsification.
+- **Separate notes-editing endpoint:** Violates audit immutability by allowing post-hoc alteration of historical records.
+
+**Trade-offs:** Storing audit events synchronously in the parent transaction adds a minor write latency per state transition, but guarantees 100% audit consistency with zero orphan records.
+
 ---
 
 *Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*

@@ -1700,3 +1700,75 @@ def test_return_and_lost_enforce_csrf_protection(client, loan_app):
     assert res2.status_code == 400
     assert "CSRF" in res2.get_json()["message"]
 
+
+def test_failed_direct_loan_rolls_back_atomically(client, loan_app, monkeypatch):
+    """If audit event recording fails during direct loan creation, entire operation rolls back."""
+    from app.services.loan_service import LoanService
+
+    with loan_app.app_context():
+        item = create_test_item("FAIL-DIR-ROLLBACK-01")
+        m1 = User.query.filter_by(email="member1@tallyo.dev").first()
+        item_id = item.id
+        m1_id = m1.id
+
+    csrf_token = login_user(client, "librarian@tallyo.dev")
+
+    def mock_record_event(*args, **kwargs):
+        raise SQLAlchemyError("Simulated event failure during direct loan creation")
+
+    monkeypatch.setattr(LoanService, "record_event", mock_record_event)
+
+    res = client.post(
+        "/api/loans/direct",
+        json={
+            "item_id": item_id,
+            "borrower_id": m1_id,
+            "due_date": "2030-12-31T18:00:00Z",
+        },
+        headers={"X-CSRFToken": csrf_token},
+    )
+    assert res.status_code == 500
+
+    # Verify no partial loan or event records exist
+    with loan_app.app_context():
+        loan = Loan.query.filter_by(item_id=item_id).first()
+        assert loan is None
+        events = LoanEvent.query.all()
+        assert len(events) == 0
+
+
+def test_member_request_ignores_client_supplied_borrower_or_status(client, loan_app):
+    """Client cannot override borrower_id, status, or timestamps in loan request."""
+    with loan_app.app_context():
+        item = create_test_item("SECURITY-OVERRIDE-01")
+        m1 = User.query.filter_by(email="member1@tallyo.dev").first()
+        m2 = User.query.filter_by(email="member2@tallyo.dev").first()
+        item_id = item.id
+        m1_id = m1.id
+        m2_id = m2.id
+
+    csrf_token = login_user(client, "member1@tallyo.dev")
+
+    # Member 1 attempts to request on behalf of Member 2, specifying 'issued' status and fake timestamp
+    payload = {
+        "item_id": item_id,
+        "borrower_id": m2_id,
+        "status": "issued",
+        "requested_at": "2020-01-01T00:00:00Z",
+        "issued_at": "2020-01-01T00:00:00Z",
+    }
+    res = client.post(
+        "/api/loans",
+        json=payload,
+        headers={"X-CSRFToken": csrf_token},
+    )
+    assert res.status_code == 201
+    created_loan = res.get_json()["loan"]
+
+    # Must be owned by Member 1, not Member 2
+    assert created_loan["borrower_id"] == m1_id
+    assert created_loan["status"] == "requested"
+    assert "2020" not in created_loan["requested_at"]
+    assert created_loan["issued_at"] is None
+
+

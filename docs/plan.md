@@ -161,8 +161,9 @@
 
 ### Module 5 — Loan Management
 - **Scope:** Loan lifecycle (request → issue → return/lost), availability enforcement, concurrency protection, auto-archive on lost.
-- **Status:** 🟡 In Progress
+- **Status:** 🟢 Completed
 - **Estimated time:** 45–60 minutes
+- **Actual time:** ~75 minutes (4 batches: 5.1 ~25m, 5.2 ~25m, 5.3 ~25m, 5.4 ~20m)
 - **Batch 5.1 Progress:**
   - Implemented `LoanService` (`request_loan`, `get_loans`, `get_loan_by_id`, `record_event`) in `backend/app/services/loan_service.py`.
   - Implemented routes in `backend/app/routes/loans.py` (`POST /api/loans`, `GET /api/loans`, `GET /api/loans/<id>`) and registered `loans_bp` in application factory.
@@ -192,11 +193,36 @@
   - Added 20 comprehensive unit and integration tests (total 62 loan tests, 148 total suite tests: 138 passed, 10 skipped live PostgreSQL tests when offline).
   - Ruff linter clean.
   - Duration: ~25 minutes.
-- **Batch 5.4 (Next Up):**
-  - Loan Verification, Concurrency, and Error Handling.
+- **Batch 5.4 Progress:**
+  - Performed comprehensive loan API and lifecycle verification across all 7 endpoints (`POST /api/loans`, `GET /api/loans`, `GET /api/loans/<id>`, `POST /api/loans/<id>/issue`, `POST /api/loans/direct`, `POST /api/loans/<id>/return`, `POST /api/loans/<id>/lost`).
+  - Verified strict lock acquisition hierarchy (`Item` row first, `Loan` row second) and transactional atomicity.
+  - Implemented multi-threaded concurrency test harness (`backend/tests/test_concurrency.py`) using `threading.Barrier` and `concurrent.futures.ThreadPoolExecutor`, deterministically testing:
+    1. Concurrent Member Requests (exactly one 201 Created, one 409 Conflict).
+    2. Concurrent Direct Loan Creation (exactly one 201 Created, one 409 Conflict).
+    3. Concurrent Issuance (exactly one 200 OK, one 409 Conflict).
+    4. Concurrent Return and Lost (exactly one terminal transition succeeds with 200; the other fails with 400).
+    5. Concurrent Archive and Loan Request (mutually exclusive serialization; no archived item acquires an open loan).
+  - Added atomic rollback tests for direct loan failures and security tests verifying client-supplied borrower or status overrides are discarded.
+  - Full test suite: 157 items (142 passed, 15 skipped PostgreSQL tests when offline).
+  - Ruff linter clean.
+  - Duration: ~20 minutes.
+  - **Module 5 Completed.**
 
 ### Module 6 — Audit History
 - **Scope:** Complete audit trail integration, timeline retrieval endpoints, verification of immutability.
+- **Status:** 🟡 In Progress
+- **Estimated time:** 30–45 minutes
+- **Batch 6.1 Progress:**
+  - Reviewed and consolidated audit event coverage across all loan lifecycle operations (`request_loan` -> Requested, `issue_loan` -> Issued, `create_direct_loan` -> Requested + Issued, `return_loan` -> Returned, `mark_loan_lost` -> Lost).
+  - Enforced actor identity strictly from authenticated session (`current_user.id`), preventing client override or spoofing.
+  - Implemented `LoanEvent.to_dict()` standard serialization method including actor details (`email`, `role`) and ISO 8601 UTC timestamp.
+  - Standardized librarian notes validation (`MAX_NOTES_LENGTH = 1000`): string validation, whitespace normalization, empty/whitespace strings resolving to `None`, multiline note support, and strict rejection of member notes.
+  - Reviewed database-level append-only immutability trigger (`trg_loan_events_immutable` preventing UPDATE/DELETE) and `ON DELETE RESTRICT` foreign key protections on `loan_id` and `actor_id`.
+  - Created dedicated audit test suite `backend/tests/test_audit.py` (12 tests, 11 passed offline, 1 live PostgreSQL skipped). Total suite: 169 tests (153 passed, 16 skipped).
+  - Ruff linter clean.
+  - Duration: ~20 minutes.
+- **Batch 6.2 (Next Up):**
+  - Timeline Retrieval and Item Loan History APIs.
 
 ## Session 3: Management Features
 

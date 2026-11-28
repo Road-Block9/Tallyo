@@ -177,6 +177,26 @@ This document records actual AI-assisted development prompts in chronological or
   - `Pytest`: Created 20 comprehensive unit and integration tests (62 loan tests, 148 total suite tests: 138 passed, 10 live PostgreSQL tests skipped cleanly when offline).
 - **Outcome:** Implemented `return_loan()`, `mark_loan_lost()`, and `compute_is_overdue()` in `LoanService`; added routes in `backend/app/routes/loans.py`; verified catalogue availability and auto-archival integration; updated documentation (`docs/plan.md`, `docs/architecture.md`, `docs/schema.md`, `docs/decisions.md`, `docs/ai-prompts.md`).
 
+### Prompt 23: Module 5 Batch 5.4 — Concurrency Protection, Lifecycle Verification and Permission Checks
+- **Purpose:** Complete Module 5 by verifying the entire loan lifecycle across all 7 endpoints, testing multi-threaded concurrency scenarios with synchronization barriers, verifying transactional integrity and rollback behavior, checking permission boundaries and system-managed field protection, and updating project documentation.
+- **Skills Invoked:**
+  - `superpowers`: Systematic debugging, multi-threaded concurrency harness design with `threading.Barrier`, pre-completion verification.
+  - `supabase-postgres-best-practices`: PostgreSQL row-level locking analysis (`with_for_update`), transaction isolation, deadlocks prevention via uniform lock hierarchy (`Item` then `Loan`), and partial unique index invariants (`uq_loans_one_open_per_item`).
+  - `security-audit`: Macro- and micro-authorization review, protection of system-managed fields (`borrower_id`, `status`, timestamps), CSRF protection, and ID manipulation defense.
+  - `Ruff`: Checked all Python files across backend (All checks passed).
+  - `Pytest`: Created `backend/tests/test_concurrency.py` (7 tests) and added 2 rollback/security tests to `backend/tests/test_loans.py` (total 157 suite tests: 142 passed, 15 live PostgreSQL tests skipped cleanly when offline).
+- **Outcome:** Verified complete loan API consistency, lifecycle transitions, hierarchical lock ordering, and error responses; confirmed module completion; updated documentation (`docs/plan.md`, `docs/architecture.md`, `docs/schema.md`, `docs/decisions.md`, `docs/ai-prompts.md`).
+
+### Prompt 24: Module 6 Batch 6.1 — Audit Event Recording Review and Librarian Notes
+- **Purpose:** Review existing audit event recording across all loan lifecycle operations, verify session-derived actor identity enforcement, review database-level immutability trigger (`trg_loan_events_immutable`), standardize librarian notes validation (whitespace normalization, empty handling, multiline preservation, length limits), implement `LoanEvent.to_dict()` serialization, and create a comprehensive audit test suite.
+- **Skills Invoked:**
+  - `supabase-postgres-best-practices`: PostgreSQL append-only immutability trigger analysis, `ON DELETE RESTRICT` foreign key integrity, and composite timeline indexing (`ix_loan_events_timeline`).
+  - `security-audit`: Non-repudiation and actor attribution verification (deriving actor strictly from session, rejecting client overrides), rejection of member notes, and input validation.
+  - `superpowers`: Systematic review, test-driven validation, pre-completion verification.
+  - `Ruff`: Checked newly modified Python files (All checks passed).
+  - `Pytest`: Created dedicated test suite `backend/tests/test_audit.py` (12 tests); executed full 169-test suite (153 passed, 16 skipped live PostgreSQL tests offline).
+- **Outcome:** Implemented `LoanEvent.to_dict()`; verified notes validation (`MAX_NOTES_LENGTH = 1000`) and whitespace normalization; confirmed direct walk-in loan dual-event ordering (`requested` then `issued`) with notes attached only to `issued`; documented trigger limitations; updated documentation (`docs/plan.md`, `docs/architecture.md`, `docs/schema.md`, `docs/decisions.md`, `docs/ai-prompts.md`).
+
 ## AI Errors and Corrections
 
 - **Sandbox Network Restriction During Package Installation:** The initial execution of `pip install` in the default sandbox failed with `Errno 11001 getaddrinfo failed` because the sandbox blocks external network calls. Identified as standard sandbox security behavior; resolved by running the dependency installation with network access enabled as per development environment guidelines.

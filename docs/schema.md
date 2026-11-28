@@ -101,7 +101,7 @@ Stores equipment loan lifecycle records.
 - **Computed (not persisted):**
   - `is_overdue`: `status == 'issued' AND due_date < now()`. An overdue flag is never stored in the database to prevent synchronization anomalies.
   - `is_available` (Catalogue Items): `(NOT item.is_archived) AND (item.id NOT IN open_loans)`. Evaluated dynamically during catalogue retrieval using an indexed lookup of open loans (`status IN ('requested', 'issued')`), eliminating N+1 queries without redundant persisted flags.
-- **Application-enforced (Batch 5.1+):** Enforcing valid state transitions (`requested → issued → returned | lost`), strict hierarchical row locking (`Item` then `Loan`) before transitions, validating future due dates at issuance with end-of-day UTC disambiguation (`23:59:59 UTC`), and automatically archiving the associated catalogue item when transitioning to `lost`.
+- **Application-enforced (Batch 5.1–5.4):** Enforcing valid state transitions (`requested → issued → returned | lost`), terminal state immutability, strict hierarchical row locking (`Item` then `Loan`) before transitions, validating future due dates at issuance with end-of-day UTC disambiguation (`23:59:59 UTC`), mapping partial unique index `IntegrityError` to HTTP 409 Conflict, and automatically archiving the associated catalogue item when transitioning to `lost`.
 
 ---
 
@@ -122,10 +122,16 @@ Immutable audit trail recording every state transition and administrative action
 - **Database-enforced:**
   - Check constraint: `ck_loan_events_event_type`.
   - Composite Index: `ix_loan_events_timeline` on `(loan_id, created_at)` for fast chronological timeline retrieval.
-  - Foreign keys protect event history with `ON DELETE RESTRICT`.
-- **Audit Immutability (scheduled for Batch 2.4 migration):**
-  - Evaluated trigger-based vs. database-permission-based enforcement.
-  - **Selected Mechanism:** PostgreSQL `BEFORE UPDATE OR DELETE` trigger on `loan_events` raising an exception (`RAISE EXCEPTION 'loan_events table is immutable; updates and deletes are prohibited'`). This reliably prevents modification or deletion from all application roles and connections without relying on separate database user provisioning.
+  - Foreign keys protect event history with `ON DELETE RESTRICT` on both `loans.id` and `users.id`.
+- **Application-enforced (Batch 6.1):**
+  - Notes field validation: validated as strings up to 1000 characters (`MAX_NOTES_LENGTH = 1000`), with leading/trailing whitespace normalized and empty/whitespace-only notes stored as `None`.
+  - Actor identity strictly derived from session (`current_user.id`), preventing client override.
+  - Member requests cannot record notes (`notes = None`).
+  - Direct walk-in creation records `requested` (notes=None) and `issued` (notes=notes) in strict autoincrement sequence.
+- **Audit Immutability Mechanism & Limitations:**
+  - **Implemented Mechanism:** PostgreSQL `BEFORE UPDATE OR DELETE` trigger `trg_loan_events_immutable` executing `prevent_loan_events_modification()` (`RAISE EXCEPTION 'loan_events table is immutable; updates and deletes are prohibited'`).
+  - **Application Guarantee:** Zero application endpoints or ORM operations expose audit event modification or deletion.
+  - **Limitations:** Database-level triggers protect against all application connections and standard database users, but do not protect against privileged superusers who execute administrative DDL commands (e.g. `ALTER TABLE loan_events DISABLE TRIGGER ALL`). Hardware WORM storage or external cryptographic ledger immutability is out of scope.
 
 ---
 
