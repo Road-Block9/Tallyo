@@ -291,6 +291,9 @@ This document records actual AI-assisted development prompts in chronological or
 - **Fixture String Discrepancy in Combined Search Test:** In `backend/tests/test_loan_search.py`, `test_combined_search_and_status` initially queried `?search=Camera` expecting to match the Canon camera fixture. However, the fixture title was seeded as `"Canon EOS R5"` without the substring `"Camera"`. Corrected by searching for the exact fixture substring `"Canon"`.
 - **Standard Library Import Order (Ruff I001):** In `backend/app/services/loan_service.py`, `import math` was initially placed below `from datetime import UTC, datetime`. Caught immediately by Ruff linter rule `I001` and corrected by placing `import math` first to maintain standard library alphabetical sorting.
 - **Unused Unpacked Variables in Verification Tests (Ruff RUF059):** In `backend/tests/test_loan_discovery_verification.py`, return tuples `res5, err5, code5 = LoanService.get_loans(...)` unpacked `err5` without an explicit assertion. Caught immediately by Ruff linter rule `RUF059` and corrected by adding explicit `assert err5 is None` assertions to validate error-free service execution.
+- **CSRF Token Invalidation on Unauthenticated State-Changing Route:** In `backend/tests/test_alerts.py`, `test_unauthenticated_dismissal_returns_401` initially posted without a CSRF token, causing Flask-WTF CSRF validation to trigger in `@app.before_request` and return HTTP 400 Bad Request before authentication was evaluated. Corrected by fetching a public CSRF token via `/api/auth/csrf` and providing `X-CSRFToken` while remaining unauthenticated to assert HTTP 401.
+- **Dynamic Clock Drift on Exact Boundary Fixture:** In `backend/tests/test_alerts.py`, `l_exact_boundary` was seeded with `due_date = now`. At live HTTP test execution, elapsed execution time caused `due_date < datetime.now(UTC)` to evaluate to True. Corrected by testing boundary conditions against an explicit `reference_time` in `AlertService.dismiss_overdue_alert`.
+- **DetachedInstanceError on Cross-Context Fixture Property Access:** In `test_subsequent_overdue_loan_on_same_item_generates_new_alert_after_dismissal`, accessing `lib.id` and `mem2.id` across separate `with alert_app.app_context():` blocks raised `DetachedInstanceError`. Corrected by capturing primitive integers `lib_id = lib.id` and `mem2_id = mem2.id` within the active context.
 
 ## Prompt 33 — Module 9: Batch 9.1 - Overdue Alert Retrieval and Notification Count
 
@@ -310,6 +313,49 @@ This document records actual AI-assisted development prompts in chronological or
   - `Ruff`: Linted all backend files (All checks passed).
   - `Pytest`: Executed focused alert tests (12 passed) and full backend regression suite (261 passed, 17 skipped offline PostgreSQL tests).
 - **Outcome:** Overdue alert retrieval and notification count badge endpoints fully verified; Decision 37 recorded; all documentation updated.
+
+## Prompt 34 — Module 9: Batch 9.2 - Overdue Alert Dismissal
+
+- **Prompt Title:** Module 9: Batch 9.2 - Overdue Alert Dismissal
+- **Context & Objective:** Implement persistent, idempotent overdue alert dismissal API for administrative users: `POST /api/alerts/overdue/<loan_id>/dismiss`.
+- **Key Technical Decisions & Implementations:**
+  - Gated endpoint with `@librarian_required` and CSRF protection; members rejected with 403, unauthenticated with 401.
+  - Implemented `AlertService.dismiss_overdue_alert` and `AlertDismissal.to_dict()`.
+  - Enforced eligibility: loan must exist (404), must be currently `status == 'issued'` and overdue (`due_date < now`), otherwise 409 Conflict.
+  - Implemented strict idempotency: repeated dismissals on the same loan succeed with HTTP 200, returning original `dismissed_by_id` and `dismissed_at` timestamps without duplicate creation or record overwriting.
+  - Ensured retries on previously dismissed loans remain successful (200) even after transitioning to terminal states (`returned` or `lost`).
+  - Employed pessimistic concurrency hierarchy: locks `Item` first, then `Loan` (`with_for_update()`) matching return/lost operations; recovers gracefully from concurrent insert collisions via `IntegrityError` rollback.
+  - Derived dismissing librarian ID strictly from authenticated session (`current_user.id`) and timestamp from server UTC (`datetime.now(UTC)`).
+  - Decoupled notification visibility from loan state: dismissed loans remain overdue in standard search/filtering and retain historical audit events.
+  - Verified subsequent loans on the same item alert normally if overdue.
+  - Expanded `backend/tests/test_alerts.py` with 15 new tests (27 total tests passed).
+- **Relevant Skills & Tools:**
+  - `Supabase Agent Skills`: PostgreSQL unique constraint enforcement, concurrent insert race-condition recovery, and transaction rollback handling.
+  - `Superpowers`: Incremental TDD, idempotency verification, and boundary testing.
+  - `Cloudflare Security Audit`: Session identity derivation, client body spoofing immunity, and CSRF enforcement.
+  - `Ruff`: Linted all modified files (All checks passed).
+  - `Pytest`: Executed 27 focused alert tests (27 passed) and full regression suite (276 passed, 17 skipped offline PostgreSQL tests).
+- **Outcome:** Overdue alert dismissal API fully verified and integrated; Decision 38 recorded; all documentation updated.
+
+## Prompt 35 — Module 9: Batch 9.3 - Alert Verification and Session 3 Regression Checks
+
+- **Prompt Title:** Module 9: Batch 9.3 - Alert Verification and Session 3 Regression Checks
+- **Context & Objective:** Final verification of overdue notifications and complete regression auditing across Session 3 (Modules 7, 8, 9).
+- **Key Technical Decisions & Implementations:**
+  - Created dedicated verification test suite `backend/tests/test_alert_verification.py` (7 tests passed).
+  - Verified $O(1)$ constant query count for overdue alert retrieval (exactly 1 SQL query with `joinedload` preventing N+1 queries) and count aggregation (exactly 1 scalar distinct query).
+  - Verified dynamic overdue timestamp boundaries, duration formatting (`< 24h`, single day, multiple days), and longest-overdue sorting.
+  - Verified dismissal idempotency, attribution preservation, terminal retry support, and independent subsequent loan alerting.
+  - Verified security invariants: 401 unauthenticated, 403 member rejection, 400 CSRF enforcement, and identity/timestamp spoofing immunity.
+  - Verified Flask health check endpoint (`GET /api/health` returns HTTP 200 `status: ok`).
+  - Executed full backend regression suite (283 passed, 17 skipped offline PostgreSQL tests).
+- **Relevant Skills & Tools:**
+  - `Supabase Agent Skills`: PostgreSQL query plan evaluation, anti-join performance, index utilization, and relational eager loading verification.
+  - `Superpowers`: Systematic regression auditing, boundary verification, and Session 3 completion checklist.
+  - `Cloudflare Security Audit`: RBAC verification, anti-spoofing review, and CSRF compliance check.
+  - `Ruff`: Linted all backend Python files (All checks passed).
+  - `Pytest`: Executed focused verification tests (7 passed) and full backend regression suite (283 passed, 17 skipped offline PostgreSQL tests).
+- **Outcome:** Overdue notification functionality and all Session 3 modules completely verified; zero regressions; Session 3 marked completed.
 
 ---
 

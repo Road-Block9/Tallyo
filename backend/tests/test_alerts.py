@@ -1,13 +1,17 @@
 from datetime import UTC, datetime, timedelta
+from unittest.mock import patch
 
 import pytest
 from app import create_app, db
 from app.models.dismissal import AlertDismissal
+from app.models.event import LoanEvent
 from app.models.item import Item
 from app.models.loan import Loan
 from app.models.user import User
 from app.services.alert_service import AlertService
 from app.services.auth_service import AuthService
+from app.services.loan_service import LoanService
+from sqlalchemy.exc import IntegrityError
 
 
 @pytest.fixture
@@ -561,3 +565,552 @@ def test_alert_service_direct_invocations(alert_app):
         assert err_c is None
         assert code_c == 200
         assert count_data["count"] == len(alerts_data["alerts"])
+
+
+# ---------------------------------------------------------------------------
+# 6. Alert Dismissal Authorization & CSRF Tests (Batch 9.2)
+# ---------------------------------------------------------------------------
+
+
+def test_unauthenticated_dismissal_returns_401(client, alert_app):
+    """Unauthenticated requests with CSRF token return HTTP 401 Unauthorized."""
+    data = seed_alert_test_data(alert_app)
+    loan_id = data["l_overdue_a_id"]
+
+    csrf = client.get("/api/auth/csrf").get_json()["csrf_token"]
+    res = client.post(
+        f"/api/alerts/overdue/{loan_id}/dismiss",
+        headers={"X-CSRFToken": csrf},
+    )
+    assert res.status_code == 401
+    assert res.get_json()["error"] == "Unauthorized"
+
+
+def test_member_cannot_dismiss_alert_returns_403(client, alert_app):
+    """Members cannot dismiss alerts, including for their own overdue loans (HTTP 403)."""
+    data = seed_alert_test_data(alert_app)
+    # l_overdue_a is borrowed by member1
+    loan_id = data["l_overdue_a_id"]
+
+    csrf = login_user(client, "member1@tallyo.dev")
+    res = client.post(
+        f"/api/alerts/overdue/{loan_id}/dismiss",
+        headers={"X-CSRFToken": csrf},
+    )
+    assert res.status_code == 403
+    assert res.get_json()["error"] == "Forbidden"
+
+
+def test_csrf_protection_on_dismissal(client, alert_app):
+    """Dismissal requests without valid CSRF tokens are rejected with HTTP 400."""
+    data = seed_alert_test_data(alert_app)
+    loan_id = data["l_overdue_a_id"]
+
+    login_user(client, "librarian@tallyo.dev")
+    # Make POST without X-CSRFToken header
+    res = client.post(f"/api/alerts/overdue/{loan_id}/dismiss")
+    assert res.status_code == 400
+
+
+# ---------------------------------------------------------------------------
+# 7. Alert Dismissal Functional & Idempotency Tests (Batch 9.2)
+# ---------------------------------------------------------------------------
+
+
+def test_librarian_dismisses_overdue_loan_successfully(client, alert_app):
+    """Librarian successfully dismisses an active overdue loan alert (HTTP 200)."""
+    data = seed_alert_test_data(alert_app)
+    loan_id = data["l_overdue_a_id"]
+
+    with alert_app.app_context():
+        lib = User.query.filter_by(email="librarian@tallyo.dev").first()
+        lib_id = lib.id
+
+    csrf = login_user(client, "librarian@tallyo.dev")
+    res = client.post(
+        f"/api/alerts/overdue/{loan_id}/dismiss",
+        headers={"X-CSRFToken": csrf},
+    )
+    assert res.status_code == 200
+    body = res.get_json()
+
+    # Verify structured response attributes
+    assert body["loan_id"] == loan_id
+    assert body["status"] == "dismissed"
+    assert body["dismissed"] is True
+    assert body["dismissed_by_id"] == lib_id
+    assert "dismissed_at" in body
+    assert body["dismissal"]["loan_id"] == loan_id
+    assert body["dismissal"]["dismissed_by_id"] == lib_id
+
+    # Verify database persistence
+    with alert_app.app_context():
+        d_records = AlertDismissal.query.filter_by(loan_id=loan_id).all()
+        assert len(d_records) == 1
+        d = d_records[0]
+        assert d.loan_id == loan_id
+        assert d.dismissed_by_id == lib_id
+        assert d.dismissed_at is not None
+
+
+def test_idempotent_repeated_dismissal_preserves_original_record(client, alert_app):
+    """Repeated dismissal requests are idempotent and preserve original librarian & timestamp."""
+    data = seed_alert_test_data(alert_app)
+    loan_id = data["l_overdue_b_id"]
+
+    # Provision a second librarian
+    with alert_app.app_context():
+        AuthService.create_librarian("librarian2@tallyo.dev", "Password123!")
+        lib1 = User.query.filter_by(email="librarian@tallyo.dev").first()
+        lib1_id = lib1.id
+
+    # First dismissal by Librarian 1
+    csrf1 = login_user(client, "librarian@tallyo.dev")
+    res1 = client.post(
+        f"/api/alerts/overdue/{loan_id}/dismiss",
+        headers={"X-CSRFToken": csrf1},
+    )
+    assert res1.status_code == 200
+    body1 = res1.get_json()
+    orig_timestamp = body1["dismissed_at"]
+    orig_librarian_id = body1["dismissed_by_id"]
+    assert orig_librarian_id == lib1_id
+
+    # Second dismissal by Librarian 2 (repeated request)
+    csrf2 = login_user(client, "librarian2@tallyo.dev")
+    res2 = client.post(
+        f"/api/alerts/overdue/{loan_id}/dismiss",
+        headers={"X-CSRFToken": csrf2},
+    )
+    assert res2.status_code == 200
+    body2 = res2.get_json()
+
+    # Original dismissal metadata must be strictly preserved
+    assert body2["loan_id"] == loan_id
+    assert body2["dismissed_at"] == orig_timestamp
+    assert body2["dismissed_by_id"] == orig_librarian_id  # Still Librarian 1!
+    assert body2["dismissed"] is True
+
+    # Database must contain exactly one record
+    with alert_app.app_context():
+        assert AlertDismissal.query.filter_by(loan_id=loan_id).count() == 1
+
+
+def test_previously_dismissed_loan_retry_after_return_or_lost(client, alert_app):
+    """Previously dismissed loans support successful retries even after being returned or marked lost."""
+    data = seed_alert_test_data(alert_app)
+    loan_a_id = data["l_overdue_a_id"]
+    loan_b_id = data["l_overdue_b_id"]
+
+    with alert_app.app_context():
+        lib = User.query.filter_by(email="librarian@tallyo.dev").first()
+        lib_id = lib.id
+
+    # 1. Dismiss Loan A and Loan B
+    csrf = login_user(client, "librarian@tallyo.dev")
+    res_a = client.post(
+        f"/api/alerts/overdue/{loan_a_id}/dismiss",
+        headers={"X-CSRFToken": csrf},
+    )
+    assert res_a.status_code == 200
+    res_b = client.post(
+        f"/api/alerts/overdue/{loan_b_id}/dismiss",
+        headers={"X-CSRFToken": csrf},
+    )
+    assert res_b.status_code == 200
+
+    # 2. Return Loan A via LoanService
+    with alert_app.app_context():
+        _ret_data, err, code = LoanService.return_loan(loan_id=loan_a_id, librarian_id=lib_id)
+        assert err is None
+        assert code == 200
+
+    # 3. Mark Loan B lost via LoanService
+    with alert_app.app_context():
+        _lost_data, err, code = LoanService.mark_loan_lost(loan_id=loan_b_id, librarian_id=lib_id)
+        assert err is None
+        assert code == 200
+
+    # 4. Retry dismissal on returned Loan A -> Must succeed (200) idempotently
+    res_a_retry = client.post(
+        f"/api/alerts/overdue/{loan_a_id}/dismiss",
+        headers={"X-CSRFToken": csrf},
+    )
+    assert res_a_retry.status_code == 200
+    assert res_a_retry.get_json()["loan_id"] == loan_a_id
+    assert res_a_retry.get_json()["status"] == "dismissed"
+
+    # 5. Retry dismissal on lost Loan B -> Must succeed (200) idempotently
+    res_b_retry = client.post(
+        f"/api/alerts/overdue/{loan_b_id}/dismiss",
+        headers={"X-CSRFToken": csrf},
+    )
+    assert res_b_retry.status_code == 200
+    assert res_b_retry.get_json()["loan_id"] == loan_b_id
+    assert res_b_retry.get_json()["status"] == "dismissed"
+
+
+def test_ineligible_loans_rejected_with_409(client, alert_app):
+    """Ineligible loans (requested, future due dates, exact boundary, returned, lost without dismissal) return 409."""
+    data = seed_alert_test_data(alert_app)
+    csrf = login_user(client, "librarian@tallyo.dev")
+
+    with alert_app.app_context():
+        lib = User.query.filter_by(email="librarian@tallyo.dev").first()
+        lib_id = lib.id
+
+    # 1. Requested loan (not issued) -> 409
+    res_req = client.post(
+        f"/api/alerts/overdue/{data['l_requested_id']}/dismiss",
+        headers={"X-CSRFToken": csrf},
+    )
+    assert res_req.status_code == 409
+    assert res_req.get_json()["error"] == "Conflict"
+
+    # 2. Issued on-time loan with future due date -> 409
+    res_ontime = client.post(
+        f"/api/alerts/overdue/{data['l_on_time_id']}/dismiss",
+        headers={"X-CSRFToken": csrf},
+    )
+    assert res_ontime.status_code == 409
+
+    # 3. Issued loan with due date exactly now/boundary evaluated against reference_time -> 409
+    with alert_app.app_context():
+        _data_b, err_b, code_b = AlertService.dismiss_overdue_alert(
+            loan_id=data["l_exact_boundary_id"],
+            librarian_id=lib_id,
+            reference_time=data["now"],
+        )
+        assert code_b == 409
+        assert err_b["error"] == "Conflict"
+
+    # 4. Returned loan without prior dismissal -> 409
+    res_ret = client.post(
+        f"/api/alerts/overdue/{data['l_returned_id']}/dismiss",
+        headers={"X-CSRFToken": csrf},
+    )
+    assert res_ret.status_code == 409
+
+    # 5. Lost loan without prior dismissal -> 409
+    res_lost = client.post(
+        f"/api/alerts/overdue/{data['l_lost_id']}/dismiss",
+        headers={"X-CSRFToken": csrf},
+    )
+    assert res_lost.status_code == 409
+
+
+def test_nonexistent_and_invalid_loan_id(client, alert_app):
+    """Nonexistent loans return 404, invalid loan IDs return 400."""
+    csrf = login_user(client, "librarian@tallyo.dev")
+
+    # Nonexistent loan -> 404
+    res_404 = client.post(
+        "/api/alerts/overdue/999999/dismiss",
+        headers={"X-CSRFToken": csrf},
+    )
+    assert res_404.status_code == 404
+    assert res_404.get_json()["error"] == "Not Found"
+
+    # Direct service test with non-positive integer -> 400
+    with alert_app.app_context():
+        _data, err, code = AlertService.dismiss_overdue_alert(loan_id=0, librarian_id=1)
+        assert code == 400
+        assert err["error"] == "Bad Request"
+
+        _data2, err2, code2 = AlertService.dismiss_overdue_alert(loan_id=-5, librarian_id=1)
+        assert code2 == 400
+        assert err2["error"] == "Bad Request"
+
+
+# ---------------------------------------------------------------------------
+# 8. Alert List & Count Integration Tests (Batch 9.2)
+# ---------------------------------------------------------------------------
+
+
+def test_dismissal_immediately_affects_alert_list_and_count(client, alert_app):
+    """Dismissing an overdue loan immediately removes it from active alerts and decrements count."""
+    data = seed_alert_test_data(alert_app)
+    loan_a_id = data["l_overdue_a_id"]
+    loan_b_id = data["l_overdue_b_id"]
+    loan_rec_id = data["l_overdue_recent_id"]
+
+    csrf = login_user(client, "librarian@tallyo.dev")
+
+    # Initial count
+    res_cnt0 = client.get("/api/alerts/overdue/count")
+    init_cnt = res_cnt0.get_json()["count"]
+    assert init_cnt >= 3
+
+    # Dismiss Loan A
+    res_dismiss = client.post(
+        f"/api/alerts/overdue/{loan_a_id}/dismiss",
+        headers={"X-CSRFToken": csrf},
+    )
+    assert res_dismiss.status_code == 200
+
+    # Count must immediately decrement by 1
+    res_cnt1 = client.get("/api/alerts/overdue/count")
+    assert res_cnt1.get_json()["count"] == init_cnt - 1
+
+    # Active alerts list must contain Loan B and Loan Recent, but NOT Loan A
+    res_list1 = client.get("/api/alerts/overdue")
+    assert res_list1.status_code == 200
+    active_ids = [a["loan_id"] for a in res_list1.get_json()["alerts"]]
+    assert loan_a_id not in active_ids
+    assert loan_b_id in active_ids
+    assert loan_rec_id in active_ids
+
+
+def test_all_librarians_observe_same_dismissal_state_across_sessions(client, alert_app):
+    """All librarians observe the exact same dismissal state across logout/login sessions."""
+    data = seed_alert_test_data(alert_app)
+    loan_a_id = data["l_overdue_a_id"]
+
+    with alert_app.app_context():
+        AuthService.create_librarian("librarian_observer@tallyo.dev", "Password123!")
+
+    # Check initial count
+    csrf1 = login_user(client, "librarian@tallyo.dev")
+    init_cnt = client.get("/api/alerts/overdue/count").get_json()["count"]
+
+    # Librarian 1 dismisses Loan A
+    client.post(
+        f"/api/alerts/overdue/{loan_a_id}/dismiss",
+        headers={"X-CSRFToken": csrf1},
+    )
+    expected_count = init_cnt - 1
+
+    # Log out
+    client.post("/api/auth/logout", headers={"X-CSRFToken": csrf1})
+
+    # Log in as Librarian Observer
+    login_user(client, "librarian_observer@tallyo.dev")
+    res_cnt = client.get("/api/alerts/overdue/count")
+    assert res_cnt.get_json()["count"] == expected_count
+
+    res_list = client.get("/api/alerts/overdue")
+    active_ids = [a["loan_id"] for a in res_list.get_json()["alerts"]]
+    assert loan_a_id not in active_ids
+
+
+# ---------------------------------------------------------------------------
+# 9. Preservation of Loan Properties & Audit Events (Batch 9.2)
+# ---------------------------------------------------------------------------
+
+
+def test_dismissal_preserves_loan_properties_and_search_filtering(client, alert_app):
+    """Dismissing an alert does not change loan status, due date, audit events, or loan discovery."""
+    data = seed_alert_test_data(alert_app)
+    loan_a_id = data["l_overdue_a_id"]
+
+    with alert_app.app_context():
+        l_before = db.session.get(Loan, loan_a_id)
+        orig_status = l_before.status
+        orig_due_date = l_before.due_date
+        orig_events_count = LoanEvent.query.filter_by(loan_id=loan_a_id).count()
+
+    csrf = login_user(client, "librarian@tallyo.dev")
+    client.post(
+        f"/api/alerts/overdue/{loan_a_id}/dismiss",
+        headers={"X-CSRFToken": csrf},
+    )
+
+    # Verify loan properties in database are completely unchanged
+    with alert_app.app_context():
+        l_after = db.session.get(Loan, loan_a_id)
+        assert l_after.status == orig_status  # Still 'issued'
+        assert l_after.due_date == orig_due_date
+        assert l_after.is_overdue is True
+        # Audit events must remain unchanged (no dismissal event in loan_events)
+        assert LoanEvent.query.filter_by(loan_id=loan_a_id).count() == orig_events_count
+
+    # Verify loan discovery API: loan still appears in overdue loan search and general loan list
+    res_overdue_search = client.get("/api/loans?status=overdue")
+    assert res_overdue_search.status_code == 200
+    overdue_loan_ids = [l["id"] for l in res_overdue_search.get_json()["loans"]]
+    assert loan_a_id in overdue_loan_ids
+
+    res_all_loans = client.get("/api/loans")
+    assert res_all_loans.status_code == 200
+    all_loan_ids = [l["id"] for l in res_all_loans.get_json()["loans"]]
+    assert loan_a_id in all_loan_ids
+
+
+# ---------------------------------------------------------------------------
+# 10. Subsequent Loan Alert Lifecycle Verification (Batch 9.2)
+# ---------------------------------------------------------------------------
+
+
+def test_subsequent_overdue_loan_on_same_item_generates_new_alert_after_dismissal(
+    client, alert_app
+):
+    """Subsequent overdue loans on the same item generate fresh alerts despite prior loan dismissal."""
+    with alert_app.app_context():
+        lib = User.query.filter_by(email="librarian@tallyo.dev").first()
+        lib_id = lib.id
+        mem1 = User.query.filter_by(email="member1@tallyo.dev").first()
+        mem1_id = mem1.id
+        mem2 = User.query.filter_by(email="member2@tallyo.dev").first()
+        mem2_id = mem2.id
+        now = datetime.now(UTC)
+
+        item = Item(code="CYCLE-ITEM-01", title="Recycled Camera", category="AV")
+        db.session.add(item)
+        db.session.commit()
+
+        # Step 1: Loan A issued and becomes overdue
+        loan_a = Loan(
+            item_id=item.id,
+            borrower_id=mem1_id,
+            status="issued",
+            requested_at=now - timedelta(days=10),
+            issued_at=now - timedelta(days=9),
+            due_date=now - timedelta(days=3),
+        )
+        db.session.add(loan_a)
+        db.session.commit()
+        loan_a_id = loan_a.id
+        item_id = item.id
+
+    csrf = login_user(client, "librarian@tallyo.dev")
+
+    # Step 2: Loan A appears as active alert
+    res1 = client.get("/api/alerts/overdue")
+    assert loan_a_id in [a["loan_id"] for a in res1.get_json()["alerts"]]
+
+    # Step 3: Dismiss Loan A
+    res_dismiss_a = client.post(
+        f"/api/alerts/overdue/{loan_a_id}/dismiss",
+        headers={"X-CSRFToken": csrf},
+    )
+    assert res_dismiss_a.status_code == 200
+
+    # Step 4: Loan A disappears from active alerts
+    res2 = client.get("/api/alerts/overdue")
+    assert loan_a_id not in [a["loan_id"] for a in res2.get_json()["alerts"]]
+
+    # Step 5: Loan A is returned
+    with alert_app.app_context():
+        _, err, code = LoanService.return_loan(loan_id=loan_a_id, librarian_id=lib_id)
+        assert err is None
+        assert code == 200
+
+    # Step 6: Loan B issued for same item and becomes overdue
+    with alert_app.app_context():
+        loan_b = Loan(
+            item_id=item_id,
+            borrower_id=mem2_id,
+            status="issued",
+            requested_at=now - timedelta(days=2),
+            issued_at=now - timedelta(days=2),
+            due_date=now - timedelta(hours=2),
+        )
+        db.session.add(loan_b)
+        db.session.commit()
+        loan_b_id = loan_b.id
+
+    # Step 7: Loan B must appear in active overdue alerts (Loan A's dismissal does NOT suppress Loan B)
+    res3 = client.get("/api/alerts/overdue")
+    alert_ids = [a["loan_id"] for a in res3.get_json()["alerts"]]
+    assert loan_b_id in alert_ids
+
+    # Step 8: Dismiss Loan B -> succeeds and creates its own independent dismissal record
+    res_dismiss_b = client.post(
+        f"/api/alerts/overdue/{loan_b_id}/dismiss",
+        headers={"X-CSRFToken": csrf},
+    )
+    assert res_dismiss_b.status_code == 200
+
+    with alert_app.app_context():
+        assert AlertDismissal.query.filter_by(loan_id=loan_a_id).count() == 1
+        assert AlertDismissal.query.filter_by(loan_id=loan_b_id).count() == 1
+
+
+# ---------------------------------------------------------------------------
+# 11. Security, Payload Immunity & Concurrency Tests (Batch 9.2)
+# ---------------------------------------------------------------------------
+
+
+def test_client_supplied_body_cannot_override_librarian_or_timestamp(client, alert_app):
+    """Client-supplied identity or timestamps in JSON body are completely ignored."""
+    data = seed_alert_test_data(alert_app)
+    loan_id = data["l_overdue_b_id"]
+
+    with alert_app.app_context():
+        lib = User.query.filter_by(email="librarian@tallyo.dev").first()
+        lib_id = lib.id
+
+    csrf = login_user(client, "librarian@tallyo.dev")
+    spoofed_payload = {
+        "dismissed_by_id": 99999,
+        "dismissed_at": "2015-01-01T00:00:00+00:00",
+        "loan_id": 88888,
+    }
+    res = client.post(
+        f"/api/alerts/overdue/{loan_id}/dismiss",
+        json=spoofed_payload,
+        headers={"X-CSRFToken": csrf},
+    )
+    assert res.status_code == 200
+    body = res.get_json()
+
+    # Identity and timestamp must be server-derived
+    assert body["dismissed_by_id"] == lib_id
+    assert body["loan_id"] == loan_id
+    assert not body["dismissed_at"].startswith("2015")
+
+    with alert_app.app_context():
+        d = AlertDismissal.query.filter_by(loan_id=loan_id).first()
+        assert d.dismissed_by_id == lib_id
+        assert d.dismissed_at.year >= 2026
+
+
+def test_concurrency_integrity_error_recovery(alert_app):
+    """Direct AlertService catches IntegrityError and recovers existing record idempotently."""
+    data = seed_alert_test_data(alert_app)
+    loan_id = data["l_overdue_a_id"]
+
+    with alert_app.app_context():
+        lib = User.query.filter_by(email="librarian@tallyo.dev").first()
+        lib_id = lib.id
+
+        # First call succeeds
+        res1, err1, code1 = AlertService.dismiss_overdue_alert(loan_id=loan_id, librarian_id=lib_id)
+        assert err1 is None
+        assert code1 == 200
+        assert res1["status"] == "dismissed"
+
+        # Simulate a race condition where db.session.commit() raises IntegrityError
+        with patch.object(db.session, "commit", side_effect=IntegrityError("stmt", "params", "orig")):
+            res2, err2, code2 = AlertService.dismiss_overdue_alert(
+                loan_id=loan_id, librarian_id=lib_id
+            )
+            # Must catch IntegrityError, rollback, retrieve existing record and return 200
+            assert err2 is None
+            assert code2 == 200
+            assert res2["loan_id"] == loan_id
+            assert res2["dismissed_by_id"] == lib_id
+
+
+def test_dismissal_versus_return_concurrency_order(alert_app):
+    """Verifies lock ordering behavior between dismissal and return operations."""
+    data = seed_alert_test_data(alert_app)
+    loan_id = data["l_overdue_b_id"]
+
+    with alert_app.app_context():
+        lib = User.query.filter_by(email="librarian@tallyo.dev").first()
+        lib_id = lib.id
+
+        # When return completes first, the loan status transitions to 'returned'
+        _ret_data, err_ret, code_ret = LoanService.return_loan(
+            loan_id=loan_id, librarian_id=lib_id
+        )
+        assert err_ret is None
+        assert code_ret == 200
+
+        # Subsequent dismissal attempt on returned (undismissed) loan must return 409 Conflict
+        _d_data, err_d, code_d = AlertService.dismiss_overdue_alert(
+            loan_id=loan_id, librarian_id=lib_id
+        )
+        assert code_d == 409
+        assert err_d["error"] == "Conflict"

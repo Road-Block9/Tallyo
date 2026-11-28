@@ -1,8 +1,12 @@
 from datetime import UTC, datetime
 
 from app import db
+from app.models.dismissal import AlertDismissal
+from app.models.item import Item
 from app.models.loan import Loan
+from app.services.loan_service import LoanService
 from sqlalchemy import distinct, func
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import joinedload
 
 
@@ -114,3 +118,124 @@ class AlertService:
             or 0
         )
         return {"count": count}, None, 200
+
+    @staticmethod
+    def _serialize_dismissal(dismissal: AlertDismissal, is_new: bool = True) -> dict:
+        """Serialize an alert dismissal record into a consistent API response."""
+        d = dismissal.to_dict()
+        return {
+            "message": (
+                "Overdue alert dismissed successfully."
+                if is_new
+                else "Overdue alert is already dismissed."
+            ),
+            "loan_id": d["loan_id"],
+            "status": d["status"],
+            "dismissed": d["dismissed"],
+            "dismissed_at": d["dismissed_at"],
+            "dismissed_by_id": d["dismissed_by_id"],
+            "dismissal": d,
+        }
+
+    @staticmethod
+    def dismiss_overdue_alert(
+        loan_id: int,
+        librarian_id: int,
+        reference_time: datetime | None = None,
+    ) -> tuple[dict | None, dict | None, int]:
+        """Globally dismiss an active overdue equipment loan alert (Librarian-only).
+
+        - Idempotent: repeated requests return the existing dismissal record (200).
+        - Concurrency defense: acquires exclusive row locks on Item first, then Loan.
+        - Verifies that loan exists (404).
+        - Verifies that loan is currently Issued and overdue at server UTC now (409 if not eligible).
+        - Generates dismissal timestamp on server in UTC.
+        - Assigns dismissing librarian strictly from authenticated session.
+        - Handles race conditions gracefully by catching IntegrityError and recovering existing dismissal.
+        """
+        if not isinstance(loan_id, int) or loan_id <= 0:
+            return (
+                None,
+                {"error": "Bad Request", "message": "Valid positive integer loan_id is required."},
+                400,
+            )
+
+        # 1. Fast-path check: if already dismissed, return existing dismissal record idempotently.
+        # A retry must remain successful even if the previously dismissed loan has subsequently
+        # been Returned or marked Lost.
+        existing = db.session.query(AlertDismissal).filter_by(loan_id=loan_id).first()
+        if existing:
+            return AlertService._serialize_dismissal(existing, is_new=False), None, 200
+
+        # 2. Check if loan exists before acquiring locks
+        loan = db.session.get(Loan, loan_id)
+        if not loan:
+            return None, {"error": "Not Found", "message": "Loan not found."}, 404
+
+        try:
+            # 3. Pessimistic locking adhering to Tallyo's lock order: Item first, then Loan
+            item = (
+                db.session.query(Item)
+                .filter_by(id=loan.item_id)
+                .with_for_update()
+                .first()
+            )
+            if not item:
+                return None, {"error": "Not Found", "message": "Item not found."}, 404
+
+            locked_loan = (
+                db.session.query(Loan)
+                .filter_by(id=loan_id)
+                .with_for_update()
+                .first()
+            )
+            if not locked_loan:
+                return None, {"error": "Not Found", "message": "Loan not found."}, 404
+
+            # 4. Re-check dismissal under lock in case a concurrent request inserted it while waiting
+            existing = db.session.query(AlertDismissal).filter_by(loan_id=loan_id).first()
+            if existing:
+                db.session.commit()
+                return AlertService._serialize_dismissal(existing, is_new=False), None, 200
+
+            # 5. Check overdue eligibility under lock
+            now = reference_time or datetime.now(UTC)
+            if not LoanService.compute_is_overdue(locked_loan, reference_time=now):
+                return (
+                    None,
+                    {
+                        "error": "Conflict",
+                        "message": "Loan is not currently eligible for overdue alert dismissal.",
+                    },
+                    409,
+                )
+
+            # 6. Create AlertDismissal record
+            dismissal = AlertDismissal(
+                loan_id=locked_loan.id,
+                dismissed_by_id=librarian_id,
+                dismissed_at=now,
+            )
+            db.session.add(dismissal)
+            db.session.commit()
+
+            return AlertService._serialize_dismissal(dismissal, is_new=True), None, 200
+
+        except IntegrityError:
+            db.session.rollback()
+            # If concurrent transaction inserted AlertDismissal, retrieve it and return idempotent success
+            existing = db.session.query(AlertDismissal).filter_by(loan_id=loan_id).first()
+            if existing:
+                return AlertService._serialize_dismissal(existing, is_new=False), None, 200
+            return (
+                None,
+                {"error": "Conflict", "message": "Database integrity conflict occurred."},
+                409,
+            )
+        except SQLAlchemyError as exc:
+            db.session.rollback()
+            return (
+                None,
+                {"error": "Internal Server Error", "message": f"Database error: {exc}"},
+                500,
+            )

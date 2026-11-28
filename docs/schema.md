@@ -162,8 +162,9 @@ Tracks global dismissal of overdue alerts for individual loans.
 
 **Integrity & Rules:**
 - **Database-enforced:** Unique constraint on `loan_id` ensuring a loan can be dismissed at most once globally.
-- **Application-enforced (Batch 9.1):** Active overdue alerts are dynamically generated and filtered via an index anti-join (`NOT EXISTS (SELECT 1 FROM alert_dismissals WHERE loans.id = alert_dismissals.loan_id)`). Dismissals apply strictly per-loan (`loan_id`); subsequent loans for the same catalogue item or borrower are undismissed and generate fresh alerts if overdue.
-- **Lifecycle Invariants:** Returning or marking an overdue loan as lost transitions its status to `returned` or `lost`, immediately removing it from active alerts without touching `alert_dismissals`.
+- **Application-enforced (Batch 9.1 & 9.2):** Active overdue alerts are dynamically generated and filtered via an index anti-join (`NOT EXISTS (SELECT 1 FROM alert_dismissals WHERE loans.id = alert_dismissals.loan_id)`). Dismissals are created via `POST /api/alerts/overdue/<loan_id>/dismiss` by authenticated Librarians, recording `loan_id`, `dismissed_by_id`, and server-generated UTC `dismissed_at`.
+- **Idempotency & Concurrency Invariants:** Repeated dismissals are idempotent (HTTP 200) and preserve original dismissal timestamps and librarian attribution. Concurrency is guarded via item-first pessimistic row locking and unique constraint `IntegrityError` recovery.
+- **Lifecycle Invariants:** Dismissals apply strictly per-loan (`loan_id`); subsequent loans for the same catalogue item or borrower start undismissed and generate fresh alerts if overdue. Returning or marking an overdue loan as lost transitions its status to `returned` or `lost`, immediately removing it from active alerts without touching `alert_dismissals`.
 - **Query Strategy & Scalability:** Active alerts query uses index on `loans.status` and `loans.due_date` combined with index anti-join on `ix_alert_dismissals_loan_id`, executing in sub-millisecond time. No background schedulers or persisted notification tables are required.
 
 ---

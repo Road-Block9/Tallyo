@@ -36,5 +36,21 @@ class AlertDismissal(db.Model):
     loan = db.relationship("Loan", back_populates="alert_dismissal")
     dismissed_by = db.relationship("User", back_populates="alert_dismissals")
 
+    def to_dict(self):
+        """Serialize alert dismissal record to dictionary."""
+        dt = (
+            self.dismissed_at
+            if self.dismissed_at.tzinfo is not None
+            else self.dismissed_at.replace(tzinfo=UTC)
+        )
+        return {
+            "id": self.id,
+            "loan_id": self.loan_id,
+            "dismissed_by_id": self.dismissed_by_id,
+            "dismissed_at": dt.isoformat(),
+            "status": "dismissed",
+            "dismissed": True,
+        }
+
     def __repr__(self):
         return f"<AlertDismissal {self.id}: Loan {self.loan_id} dismissed by User {self.dismissed_by_id}>"

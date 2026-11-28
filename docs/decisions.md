@@ -626,6 +626,36 @@
 
 **Trade-offs:** Dynamic querying evaluates deadlines at request time, requiring index utilization on `status` and `due_date`, but eliminates asynchronous cache invalidation risks and guarantees 100% consistency.
 
+## Decision 38: Global Alert Dismissal Idempotency, Concurrency Handling, and Notification-Domain State Separation
+
+**Context:** Requirement 7 and Batch 9.2 mandate overdue alert dismissal for Librarians (`POST /api/alerts/overdue/<loan_id>/dismiss`). We must establish the architectural boundaries between lending domain state and notification visibility, design the transaction concurrency model, and define idempotent request handling.
+
+**Selected:**
+1. **Strict Notification-Domain Separation:**
+   - Dismissal represents a notification display preference and does not alter core loan lifecycle state.
+   - Dismissing an alert does not alter `Loan.status` (remains `'issued'`), does not alter `Loan.due_date`, does not resolve the overdue condition (`Loan.is_overdue` remains `True`), does not change item availability, and does not record a `LoanEvent` audit record.
+   - Dismissed loans remain fully visible in standard loan listings, overdue searches (`GET /api/loans?status=overdue`), and future dashboard analytics.
+2. **Global Single-Record Dismissal & Strict Idempotency:**
+   - Dismissals are stored globally in `alert_dismissals` linked via foreign key `loan_id` with a database-level unique constraint (`uq_alert_dismissals_loan_id`).
+   - Repeated dismissal requests for an already dismissed loan succeed with HTTP 200, returning the existing record and preserving the original `dismissed_by_id` and `dismissed_at` timestamps without modification.
+   - Retry attempts remain successful (HTTP 200) even if the previously dismissed loan has subsequently been Returned or marked Lost.
+3. **Pessimistic Concurrency & Item-First Lock Hierarchy:**
+   - Adheres to Tallyo's established lock order: `Item` row lock (`with_for_update()`) acquired first, followed by `Loan` row lock (`with_for_update()`), preventing deadlocks with concurrent `return_loan` or `mark_loan_lost` operations.
+   - Re-checks dismissal existence under lock to prevent redundant work.
+   - Graceful race condition recovery: if a concurrent request inserts an `AlertDismissal` record just prior to commit, the resulting `IntegrityError` is caught, the transaction safely rolled back, and the existing record retrieved and returned as an idempotent HTTP 200 success.
+4. **Server-Derived Identity and UTC Timestamping:**
+   - Dismissing Librarian identity is strictly derived from the authenticated session (`current_user.id`).
+   - Dismissal timestamp is generated exclusively on the server in UTC (`datetime.now(UTC)`). Client-supplied request bodies attempting to override these values are strictly ignored.
+5. **Per-Loan Re-Alerting Semantics:**
+   - Dismissal records are keyed to `loan_id`, not `item_id`. When a dismissed loan is returned and the item is re-issued under a subsequent loan, the new loan generates an alert normally if it becomes overdue.
+
+**Rejected alternatives:**
+- **Adding an `overdue_dismissed` status to `loans.status`:** Violates the loan lifecycle state machine, breaks active/open loan constraints, and conflates lending state with UI notification preferences.
+- **Recording dismissals as `LoanEvent` audit rows:** Overdue alert dismissals are transient operational actions, not legal/physical custody changes.
+- **Per-librarian dismissal tables:** Unnecessary complexity for Tallyo's shared equipment management model; all librarians share the same overdue operational queue.
+
+**Trade-offs:** Storing dismissals in a separate `alert_dismissals` table requires an anti-join query for active alerts, but cleanly decouples notification tracking from physical lending operations and avoids database row bloat on `loans`.
+
 ---
 
 *Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*

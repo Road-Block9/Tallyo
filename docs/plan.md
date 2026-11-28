@@ -314,7 +314,7 @@
 ### Module 9 — Overdue Alerts and Dismissals
 
 - **Scope:** Real-time overdue alert retrieval, notification count badges, and global alert dismissal.
-- **Status:** 🟡 In Progress (Batch 9.1 complete)
+- **Status:** 🟢 Completed
 - **Estimated time:** 30–45 minutes
 - **Batch 9.1 Progress:**
   - Implemented `AlertService.build_active_alerts_query` providing shared active overdue filtering (`status == 'issued'`, `due_date < reference_time`, `NOT EXISTS` in `alert_dismissals`).
@@ -327,12 +327,31 @@
   - Created dedicated test suite `backend/tests/test_alerts.py` (12 tests passed).
   - Ruff linter clean.
   - Duration: ~15 minutes.
-- **Batch 9.2 Scope:**
-  - Alert Dismissal Creation API (`POST /api/alerts/dismiss/<loan_id>`).
-  - Validation: only currently overdue, undismissed loans can be dismissed.
-  - Persistence in `alert_dismissals` with `dismissed_by_id` and `dismissed_at`.
-- **Batch 9.3 Scope:**
-  - Functional verification and regression auditing.
+- **Batch 9.2 Progress:**
+  - Implemented `AlertDismissal.to_dict()` and `AlertService.dismiss_overdue_alert` with pessimistic row locking (`Item` then `Loan`).
+  - Implemented `POST /api/alerts/overdue/<loan_id>/dismiss` route in `alerts_bp`.
+  - Enforced RBAC (`@librarian_required`), CSRF protection, and server-side identity (`current_user.id`) and timestamp derivation (`datetime.now(UTC)`).
+  - Implemented idempotent retry behavior, returning HTTP 200 with original dismissal attribution on duplicate requests.
+  - Supported retries on previously dismissed loans that subsequently reached terminal states (`returned` or `lost`).
+  - Implemented concurrency recovery catching `IntegrityError` on unique constraint collisions and returning the existing record idempotently.
+  - Verified preservation of loan properties, overdue search visibility, and subsequent loan re-alerting on the same item.
+  - Expanded `backend/tests/test_alerts.py` with 15 new tests (27 total tests passed).
+  - Ruff linter clean.
+  - Duration: ~20 minutes.
+- **Batch 9.3 Progress:**
+  - Authored dedicated verification test suite `backend/tests/test_alert_verification.py` with 7 comprehensive tests.
+  - Verified query efficiency: confirmed via SQLAlchemy engine instrumentation that `AlertService.get_overdue_alerts` executes exactly 1 query ($O(1)$) with zero N+1 relational trips, and `AlertService.get_overdue_alerts_count` executes exactly 1 scalar query with zero model hydration.
+  - Verified exact deadline boundaries: loans due at `ref_time` are not overdue; loans due at `ref_time - 1s` are overdue with `days_overdue = 0` and `"less than 1 hour overdue"`.
+  - Verified duration formatting: tested `< 24h`, single-day, and multi-day duration strings.
+  - Verified dismissal idempotency, attribution preservation, and retry compatibility across terminal states.
+  - Verified full loan lifecycle re-alerting: Loan A dismissed -> returned -> Loan B issued on same item becomes overdue -> Loan B generates fresh alert.
+  - Verified security invariants: 401 unauthenticated, 403 member rejection, 400 CSRF enforcement, and identity/timestamp spoofing immunity.
+  - Verified Flask health check endpoint (`GET /api/health` returns HTTP 200 `status: ok`).
+  - Full backend regression suite: 283 passed, 17 skipped (offline PostgreSQL tests).
+  - Ruff linter clean.
+  - Duration: ~15 minutes.
+  - **Module 9 Completed.**
+  - **Session 3 Completed.** (Modules 7, 8, 9; Estimated duration: 120 minutes; Actual duration: ~125 minutes across all 9 batches).
 
 ## Session 4: Operations and Analytics
 

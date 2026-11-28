@@ -254,7 +254,14 @@ The alert retrieval API provides real-time notification endpoints for administra
    - Loans overdue by less than 24 hours appear with `days_overdue = 0` and active duration (e.g., `"12 hours overdue"` or `"less than 1 hour overdue"`), ensuring immediate visibility without waiting for a full 24-hour cycle.
 6. **Scalar Distinct Database Badge Count:**
    - The count endpoint executes `SELECT count(DISTINCT loans.id) FROM loans WHERE ...` via `db.session.scalar()` with zero model hydration in memory, providing an ultra-lightweight badge polling target.
-7. **Zero Heavy Infrastructure:**
+7. **Alert Dismissal Creation Architecture (`POST /api/alerts/overdue/<loan_id>/dismiss`):**
+   - **Access Control:** Restricted strictly to Librarians (`@librarian_required`). Enforces CSRF token verification on state-changing POST requests.
+   - **Eligibility Verification:** Nonexistent loans return HTTP 404. For un-dismissed loans, verifies that current status is `issued` and `due_date < now()`; loans in `requested`, on-time `issued`, `returned`, or `lost` state return HTTP 409 Conflict.
+   - **Idempotency & Retry Resilience:** If a dismissal record already exists for the loan, returns HTTP 200 OK immediately, preserving the original `dismissed_by_id` and `dismissed_at` timestamps without duplicate creation or record updates. Retries succeed even if the loan has subsequently reached a terminal status (`returned` or `lost`).
+   - **Pessimistic Concurrency Hierarchy:** Locks `Item` first (`with_for_update()`), then `Loan` (`with_for_update()`), matching Tallyo's return/lost locking convention to prevent deadlocks. Catches database `IntegrityError` on concurrent inserts, rolling back the sub-transaction and recovering the existing record idempotently.
+   - **Server-Derived Attribution:** Dismissing Librarian ID is extracted strictly from the authenticated session (`current_user.id`), and timestamps are generated server-side in UTC (`datetime.now(UTC)`). Client-supplied body attributes are ignored.
+   - **Domain State Independence:** Dismissal only affects notification visibility (`alert_dismissals` table); it never mutates loan status, due date, overdue calculations, item availability, or audit events (`loan_events`).
+8. **Zero Heavy Infrastructure:**
    - Evaluated dynamically in real-time. No background workers, Celery, cron jobs, WebSockets, or stored overdue status flags are utilized.
 
 ## Deliberately Excluded
