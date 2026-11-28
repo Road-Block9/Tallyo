@@ -341,6 +341,40 @@
 
 **Trade-offs:** Adds one lightweight index query on catalogue listings, but ensures 100% data consistency and eliminates N+1 latency.
 
+## Decision 25: Hierarchical Lock Ordering and Atomic Dual-Audit for Direct Loan Issuance
+
+**Context:** Batch 5.2 introduces loan issuance (`POST /api/loans/<id>/issue`) and direct walk-in loan creation (`POST /api/loans/direct`). To prevent deadlocks between concurrent item operations and loan transitions, a strict lock acquisition hierarchy must be established. Additionally, direct loan issuance must produce a complete, unbroken audit trail without committing an intermediate requested state.
+
+**Selected:**
+1. **Hierarchical Lock Ordering:** Always acquire locks in the strict sequence `Item` first (`Item WITH FOR UPDATE`), then `Loan` second (`Loan WITH FOR UPDATE`). This uniform order across both catalogue mutations and loan operations eliminates circular wait conditions and database deadlocks.
+2. **Atomic Dual-Audit for Direct Loans:** In `LoanService.create_direct_loan`, insert the loan directly in `issued` status, and insert two sequential `LoanEvent` audit records (`requested` then `issued`) within the same transaction. The events share identical timestamps but possess strictly increasing autoincrement IDs (`event1.id < event2.id`), with `Loan.events` relationship sorted by `(created_at.asc(), id.asc())`.
+3. **End-of-Day Due Date Disambiguation:** When clients supply a date-only due date (`YYYY-MM-DD`), the backend interprets it as `23:59:59 UTC` of that date rather than `00:00:00 UTC`, granting borrowers until the end of the specified calendar day before overdue evaluation triggers.
+4. **Member Role Borrowing Restriction:** Enforce on the server that only accounts with the `member` role can be designated as borrowers on direct loans; Librarian accounts cannot be assigned as borrowers.
+
+**Rejected alternatives:**
+- **Committing a temporary `requested` loan to the database then updating it to `issued`:** Exposes an invalid intermediate state to concurrent readers and duplicates transactions.
+- **Interpreting date-only due dates as midnight `00:00:00 UTC`:** Causes same-day issuances to become immediately overdue or invalid upon creation.
+- **Unordered locking:** Vulnerable to PostgreSQL deadlocks under concurrent requests.
+
+**Trade-offs:** Requires generating two audit event rows during direct creation, but maintains 100% audit compliance and historical continuity.
+
+## Decision 26: Terminal Loan State Integrity, Automatic Lost-Item Archival, and Dynamic Overdue Computation
+
+**Context:** Batch 5.3 completes the core lending lifecycle transitions (`POST /api/loans/<id>/return` and `POST /api/loans/<id>/lost`) and introduces overdue calculation. The system must guarantee terminal loan state integrity, prevent double returns or invalid state transitions, handle lost equipment safely, and avoid stale persisted overdue flags.
+
+**Selected:**
+1. **Strict Permitted State Transitions:** Loans strictly follow `requested -> issued -> returned` or `requested -> issued -> lost`. State transitions from `requested` directly to `returned` or `lost` are rejected with HTTP 400. Once a loan reaches a terminal state (`returned` or `lost`), it cannot be transitioned further (subsequent attempts return HTTP 409 Conflict if attempting the same terminal transition, or HTTP 400 if attempting a different transition).
+2. **Atomic Lost-Item Archival:** Marking a loan as lost automatically sets `item.is_archived = True` and records `archived_at` on the associated `Item` in the exact same transaction, accompanied by an immutable `lost` LoanEvent.
+3. **Catalogue Restoration Decoupled from Historical Loans:** If a lost item is subsequently recovered, a Librarian restores it via the existing `POST /api/items/<id>/restore` endpoint. The historical loan remains immutably in `lost` status, while the item becomes immediately available for new requests (`is_available = True`).
+4. **Overdue Calculation on the Fly:** `is_overdue` is computed dynamically (`status == 'issued' AND due_date < now()`) during serialization and is never persisted as a database column or status enum. Requested, Returned, and Lost loans are never overdue, and overdue loans remain eligible for return.
+
+**Rejected alternatives:**
+- **Persisting an `is_overdue` column:** Requires background cron jobs or polling daemons that introduce race conditions, state drift, and desynchronization.
+- **Mutating historical loan status when restoring an item:** Corrupts the historical audit trail of the lost loan.
+- **Allowing returns on requested loans:** Violates physical custody invariants (an item cannot be returned if it was never issued).
+
+**Trade-offs:** Dynamic overdue computation requires evaluating the due date at request time, but completely eliminates synchronization bugs and daemon dependencies.
+
 ---
 
 *Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*

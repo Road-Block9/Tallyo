@@ -101,7 +101,7 @@ Stores equipment loan lifecycle records.
 - **Computed (not persisted):**
   - `is_overdue`: `status == 'issued' AND due_date < now()`. An overdue flag is never stored in the database to prevent synchronization anomalies.
   - `is_available` (Catalogue Items): `(NOT item.is_archived) AND (item.id NOT IN open_loans)`. Evaluated dynamically during catalogue retrieval using an indexed lookup of open loans (`status IN ('requested', 'issued')`), eliminating N+1 queries without redundant persisted flags.
-- **Application-enforced (Batch 5.1+):** Enforcing valid state transitions (`requested → issued → returned | lost`), pessimistic row locking on `Item` before loan creation, validating future due date at issuance, and automatically archiving the associated catalogue item when transitioning to `lost`.
+- **Application-enforced (Batch 5.1+):** Enforcing valid state transitions (`requested → issued → returned | lost`), strict hierarchical row locking (`Item` then `Loan`) before transitions, validating future due dates at issuance with end-of-day UTC disambiguation (`23:59:59 UTC`), and automatically archiving the associated catalogue item when transitioning to `lost`.
 
 ---
 

@@ -76,7 +76,7 @@ class Loan(db.Model):
         "LoanEvent",
         back_populates="loan",
         lazy="dynamic",
-        order_by="LoanEvent.created_at.asc()",
+        order_by="LoanEvent.created_at.asc(), LoanEvent.id.asc()",
     )
     alert_dismissal = db.relationship(
         "AlertDismissal",
@@ -93,7 +93,12 @@ class Loan(db.Model):
         """Computed overdue condition: True when Issued and due_date has passed."""
         if self.status != "issued" or not self.due_date:
             return False
-        return self.due_date < datetime.now(UTC)
+        due = (
+            self.due_date
+            if self.due_date.tzinfo is not None
+            else self.due_date.replace(tzinfo=UTC)
+        )
+        return due < datetime.now(UTC)
 
     @property
     def is_open(self):
@@ -116,6 +121,13 @@ class Loan(db.Model):
                 "is_archived": self.item.is_archived,
             }
 
+        def _format_dt(dt):
+            if not dt:
+                return None
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=UTC)
+            return dt.isoformat()
+
         return {
             "id": self.id,
             "item_id": self.item_id,
@@ -124,13 +136,13 @@ class Loan(db.Model):
             "borrower": borrower_info,
             "status": self.status,
             "is_overdue": self.is_overdue,
-            "requested_at": self.requested_at.isoformat() if self.requested_at else None,
-            "issued_at": self.issued_at.isoformat() if self.issued_at else None,
-            "due_date": self.due_date.isoformat() if self.due_date else None,
-            "returned_at": self.returned_at.isoformat() if self.returned_at else None,
-            "lost_at": self.lost_at.isoformat() if self.lost_at else None,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "requested_at": _format_dt(self.requested_at),
+            "issued_at": _format_dt(self.issued_at),
+            "due_date": _format_dt(self.due_date),
+            "returned_at": _format_dt(self.returned_at),
+            "lost_at": _format_dt(self.lost_at),
+            "created_at": _format_dt(self.created_at),
+            "updated_at": _format_dt(self.updated_at),
         }
 
     def __repr__(self):

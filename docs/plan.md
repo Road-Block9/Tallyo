@@ -173,8 +173,27 @@
   - Created 20 comprehensive unit and integration tests in `backend/tests/test_loans.py` (110 total tests: 100 passed, 10 skipped live PostgreSQL tests when offline).
   - Ruff linter clean.
   - Duration: ~25 minutes.
-- **Batch 5.2 (Next Up):**
-  - Loan Issuance and Due Date Management.
+- **Batch 5.2 Progress:**
+  - Implemented `POST /api/loans/<loan_id>/issue` for transitioning requested loans to issued status with due date and notes validation.
+  - Implemented `POST /api/loans/direct` for direct Librarian loan creation without an intermediate committed requested state.
+  - Enforced hierarchical lock ordering (`Item` first, then `Loan`) with `with_for_update()`.
+  - Implemented reusable due date validation with end-of-day UTC disambiguation (`23:59:59 UTC`) for date-only strings.
+  - Implemented atomic dual-audit event recording (`requested` then `issued`) for direct loans.
+  - Enforced role validation (borrowers must be Members; Librarians cannot borrow items).
+  - Added 22 comprehensive unit and integration tests (total 42 loan tests, 128 total tests: 118 passed, 10 skipped live PostgreSQL tests when offline).
+  - Ruff linter clean.
+  - Duration: ~25 minutes.
+- **Batch 5.3 Progress:**
+  - Implemented `POST /api/loans/<loan_id>/return` for returning issued equipment loans with optional notes, updating status to `returned`, setting server UTC `returned_at`, creating `returned` audit event, and immediately making the item available for new requests. Overdue loans remain eligible for return.
+  - Implemented `POST /api/loans/<loan_id>/lost` for reporting lost equipment, updating status to `lost`, setting server UTC `lost_at`, creating `lost` audit event, and atomically auto-archiving the associated equipment item (`item.archive()`).
+  - Decoupled catalogue restoration from historical loans: restoring recovered equipment via `POST /api/items/<id>/restore` preserves the historical loan in `lost` status and immediately enables new requests on the item.
+  - Enforced strict terminal states: `returned` and `lost` are immutable terminal states; transitions from `requested` directly to `returned` or `lost` are rejected (400).
+  - Implemented dynamic overdue calculation (`compute_is_overdue` and `loan.is_overdue`) evaluated on-the-fly (`status == 'issued' AND due_date < now()`), ensuring non-issued loans are never overdue and preventing persisted column drift.
+  - Added 20 comprehensive unit and integration tests (total 62 loan tests, 148 total suite tests: 138 passed, 10 skipped live PostgreSQL tests when offline).
+  - Ruff linter clean.
+  - Duration: ~25 minutes.
+- **Batch 5.4 (Next Up):**
+  - Loan Verification, Concurrency, and Error Handling.
 
 ### Module 6 — Audit History
 - **Scope:** Complete audit trail integration, timeline retrieval endpoints, verification of immutability.

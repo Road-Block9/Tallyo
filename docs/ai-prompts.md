@@ -157,6 +157,26 @@ This document records actual AI-assisted development prompts in chronological or
   - `Pytest`: Created 20 comprehensive unit and integration tests; executed full 110-test suite (100 passed, 10 live PostgreSQL tests skipped cleanly when offline).
 - **Outcome:** Created `backend/app/services/loan_service.py` and `backend/app/routes/loans.py`; added `to_dict()` on `Loan` model; integrated derived `is_available` in `ItemService` and `Item.to_dict()`; registered `loans_bp` in application factory; created `backend/tests/test_loans.py`; updated documentation.
 
+### Prompt 21: Module 5 Batch 5.2 — Librarian Loan Issuance and Direct Loan Creation
+- **Purpose:** Implement librarian loan issuance API (`POST /api/loans/<loan_id>/issue`) and direct walk-in loan creation API (`POST /api/loans/direct`). Enforce hierarchical row locking (`Item` then `Loan`), reusable due date validation with end-of-day UTC disambiguation, atomic dual-audit recording (`requested` and `issued`) for direct loans, member-only borrower validation, notes validation, and concurrency safeguards.
+- **Skills Invoked:**
+  - `superpowers`: Applied incremental test-driven design, systematic debugging of offset-naive datetimes, and pre-commit verification.
+  - `supabase-postgres-best-practices`: Applied strict lock acquisition hierarchy (`Item` then `Loan`), atomic multi-event transaction handling, and partial unique index conflict management.
+  - `security-audit`: Verified librarian-only access gates (`@librarian_required`), verified borrower role validation (rejecting librarians as borrowers), CSRF protection, and input boundary validation on notes and due dates.
+  - `Ruff`: Linted all backend files (All checks passed).
+  - `Pytest`: Created 22 new unit and integration tests (42 loan tests, 128 total suite tests: 118 passed, 10 live PostgreSQL tests skipped cleanly when offline).
+- **Outcome:** Added `issue_loan()` and `create_direct_loan()` in `LoanService`; added routes in `backend/app/routes/loans.py`; updated `is_overdue` and `to_dict()` in `Loan` model to ensure robust offset-aware comparisons; updated documentation (`docs/plan.md`, `docs/architecture.md`, `docs/schema.md`, `docs/decisions.md`, `docs/ai-prompts.md`).
+
+### Prompt 22: Module 5 Batch 5.3 — Loan Returns, Lost Items and Overdue Calculation
+- **Purpose:** Implement loan return API (`POST /api/loans/<loan_id>/return`), lost equipment reporting API (`POST /api/loans/<loan_id>/lost`), and dynamic overdue calculation. Enforce strict permitted state transitions (`requested -> issued -> returned | lost`), terminal state immutability, hierarchical row locking, atomic automatic item archival upon lost reporting, recovery decoupling (restoring an item preserves the historical lost loan), and non-persisted overdue evaluation.
+- **Skills Invoked:**
+  - `superpowers`: Incremental test-driven development, systematic debugging, pre-completion verification.
+  - `supabase-postgres-best-practices`: PostgreSQL transactional updates, hierarchical row locking (`Item` then `Loan`), relational integrity, and date comparisons.
+  - `security-audit`: Authorization checks (`@librarian_required`), invalid state transition rejection (400/409), CSRF protection, and atomicity safeguards.
+  - `Ruff`: Linted all backend files (All checks passed).
+  - `Pytest`: Created 20 comprehensive unit and integration tests (62 loan tests, 148 total suite tests: 138 passed, 10 live PostgreSQL tests skipped cleanly when offline).
+- **Outcome:** Implemented `return_loan()`, `mark_loan_lost()`, and `compute_is_overdue()` in `LoanService`; added routes in `backend/app/routes/loans.py`; verified catalogue availability and auto-archival integration; updated documentation (`docs/plan.md`, `docs/architecture.md`, `docs/schema.md`, `docs/decisions.md`, `docs/ai-prompts.md`).
+
 ## AI Errors and Corrections
 
 - **Sandbox Network Restriction During Package Installation:** The initial execution of `pip install` in the default sandbox failed with `Errno 11001 getaddrinfo failed` because the sandbox blocks external network calls. Identified as standard sandbox security behavior; resolved by running the dependency installation with network access enabled as per development environment guidelines.
@@ -167,6 +187,8 @@ This document records actual AI-assisted development prompts in chronological or
 - **AuthService.register_member Signature Discrepancy in Tests:** In `backend/tests/test_loans.py`, `AuthService.register_member` was initially called with two positional arguments `("email", "password")` rather than the single expected dictionary argument `{"email": "...", "password": "..."}`. Corrected immediately.
 - **DetachedInstanceError on Test Assertion:** In `test_catalogue_availability_reflects_open_loans_without_n_plus_one`, accessing `item3.id` after exiting the `loan_app.app_context()` block raised `DetachedInstanceError` because SQLite session was closed. Corrected by capturing primitive integer `item3_id = item3.id` within the session context prior to assertion.
 - **SQLite Partial Unique Index Dialect Clause:** In `backend/app/models/loan.py`, `Index("uq_loans_one_open_per_item")` originally specified only `postgresql_where`. When building in-memory SQLite schema for tests, SQLite ignored the PostgreSQL-specific clause and generated an unconditional unique index on `item_id`, incorrectly blocking new loans on previously returned equipment. Corrected by specifying `sqlite_where=text("status IN ('requested', 'issued')")` alongside `postgresql_where`.
+- **Offset-Naive vs Offset-Aware Datetime Comparison in SQLite:** In SQLite, `DateTime(timezone=True)` columns are deserialized as naive datetimes. When `Loan.is_overdue` evaluated `self.due_date < datetime.now(UTC)`, Python raised `TypeError: can't compare offset-naive and offset-aware datetimes`. Corrected by normalizing naive datetimes with `.replace(tzinfo=UTC)` in both `is_overdue` and `to_dict()`.
+- **Missing timedelta Import in Test Module:** When authoring Batch 5.3 return and lost tests in `backend/tests/test_loans.py`, `timedelta` was used for computing relative offsets but was omitted from the top-level `from datetime import UTC, datetime` import. Caught immediately by Ruff linter (`F821 Undefined name 'timedelta'`) and corrected by adding `timedelta` to the import.
 
 ---
 

@@ -2,7 +2,7 @@ from flask import Blueprint, jsonify, request
 from flask_login import current_user, login_required
 
 from app.services.loan_service import LoanService
-from app.utils.rbac import member_required
+from app.utils.rbac import librarian_required, member_required
 
 loans_bp = Blueprint("loans", __name__, url_prefix="/api/loans")
 
@@ -27,6 +27,115 @@ def request_loan():
         jsonify(
             {
                 "message": "Loan requested successfully.",
+                "loan": loan_data,
+            }
+        ),
+        201,
+    )
+
+
+@loans_bp.route("/<int:loan_id>/issue", methods=["POST"])
+@librarian_required
+def issue_loan(loan_id: int):
+    """Issue a requested equipment loan with a due date (Librarian-only)."""
+    data = request.get_json(silent=True)
+    if data is None:
+        return jsonify({"error": "Bad Request", "message": "JSON body required."}), 400
+
+    loan_data, error_resp, status_code = LoanService.issue_loan(
+        loan_id=loan_id,
+        librarian_id=current_user.id,
+        data=data,
+    )
+    if error_resp:
+        return jsonify(error_resp), status_code
+
+    return (
+        jsonify(
+            {
+                "message": "Loan issued successfully.",
+                "loan": loan_data,
+            }
+        ),
+        200,
+    )
+
+
+@loans_bp.route("/<int:loan_id>/return", methods=["POST"])
+@librarian_required
+def return_loan(loan_id: int):
+    """Process return of an issued equipment loan (Librarian-only)."""
+    data = request.get_json(silent=True)
+    # Body is optional for returns, but if supplied must be a valid JSON object
+    if request.data and data is None:
+        return jsonify({"error": "Bad Request", "message": "Invalid JSON body."}), 400
+
+    loan_data, error_resp, status_code = LoanService.return_loan(
+        loan_id=loan_id,
+        librarian_id=current_user.id,
+        data=data,
+    )
+    if error_resp:
+        return jsonify(error_resp), status_code
+
+    return (
+        jsonify(
+            {
+                "message": "Loan returned successfully.",
+                "loan": loan_data,
+            }
+        ),
+        200,
+    )
+
+
+@loans_bp.route("/<int:loan_id>/lost", methods=["POST"])
+@librarian_required
+def mark_loan_lost(loan_id: int):
+    """Mark an issued equipment loan as lost and auto-archive the item (Librarian-only)."""
+    data = request.get_json(silent=True)
+    # Body is optional for lost-item reports, but if supplied must be a valid JSON object
+    if request.data and data is None:
+        return jsonify({"error": "Bad Request", "message": "Invalid JSON body."}), 400
+
+    loan_data, error_resp, status_code = LoanService.mark_loan_lost(
+        loan_id=loan_id,
+        librarian_id=current_user.id,
+        data=data,
+    )
+    if error_resp:
+        return jsonify(error_resp), status_code
+
+    return (
+        jsonify(
+            {
+                "message": "Loan marked as lost and item archived successfully.",
+                "loan": loan_data,
+            }
+        ),
+        200,
+    )
+
+
+@loans_bp.route("/direct", methods=["POST"])
+@librarian_required
+def create_direct_loan():
+    """Create and directly issue a loan to a member (Librarian-only)."""
+    data = request.get_json(silent=True)
+    if data is None:
+        return jsonify({"error": "Bad Request", "message": "JSON body required."}), 400
+
+    loan_data, error_resp, status_code = LoanService.create_direct_loan(
+        librarian_id=current_user.id,
+        data=data,
+    )
+    if error_resp:
+        return jsonify(error_resp), status_code
+
+    return (
+        jsonify(
+            {
+                "message": "Direct loan created and issued successfully.",
                 "loan": loan_data,
             }
         ),
