@@ -435,6 +435,28 @@
 **Module 11 Total Duration:** ~50 minutes vs. estimated 45–60 minutes.
 
 ### Module 12 — Dashboard Analytics
+- **Scope:** Real-time operational dashboard KPIs (`items_out`, `overdue_items`, `returns_this_week`, `total_items`), loan status distributions, custodian workload summaries, and 8-week return trends.
+- **Status:** 🟡 In Progress
+- **Estimated time:** 45–60 minutes
+- **Batch 12.1 Progress:**
+  - Implemented `DashboardService.get_kpis` in `backend/app/services/dashboard_service.py` computing all 4 KPIs via 2 optimized SQL queries.
+  - Implemented combined SQL loan aggregation using `coalesce(sum(case(...)), 0)` for `items_out`, `overdue_items`, and `returns_this_week`.
+  - Implemented calendar week calculation with Monday 00:00:00 UTC inclusive to next Monday 00:00:00 UTC exclusive.
+  - Included archived inventory in `total_items` count as total registered equipment assets.
+  - Implemented Librarian-restricted endpoint `GET /api/dashboard/kpis` in `backend/app/routes/dashboard.py`.
+  - Registered `dashboard_bp` in `backend/app/__init__.py`.
+  - Authored dedicated test suite `backend/tests/test_dashboard_kpis.py` with 7 comprehensive tests (empty state, auth/RBAC, items out, overdue & dismissal independence, calendar boundaries, archived items, and integration lifecycle).
+  - Targeted verification: 7 passed in 3.30s; Ruff clean.
+  - Duration: ~15 minutes.
+- **Batch 12.2 Progress:**
+  - Implemented `DashboardService.get_breakdowns` in `backend/app/services/dashboard_service.py` computing loan status distributions, custodian workload summaries, and unassigned catalogue item counts in 3 optimized SQL queries.
+  - Formatted `loan_status_breakdown` across all 4 statuses (`requested`, `issued`, `returned`, `lost`) in deterministic sequence, correctly counting overdue loans under `issued`.
+  - Implemented `custodian_breakdown` isolating active issued equipment via subquery to eliminate Cartesian join inflation from historical returned loans.
+  - Included zero-assignment Librarians with zero counts and tracked unassigned equipment via anti-join.
+  - Implemented Librarian-restricted endpoint `GET /api/dashboard/breakdowns` in `backend/app/routes/dashboard.py`.
+  - Authored dedicated test suite `backend/tests/test_dashboard_breakdowns.py` with 7 comprehensive tests (empty database, auth/RBAC, status ordering, active/archived/issued counts, multi-custodian overlap, unassigned count, historical loan non-inflation).
+  - Targeted verification: 7 passed in 4.83s (14 dashboard tests passed in 6.61s); Ruff clean.
+  - Duration: ~15 minutes.
 
 ## Session 5: Frontend Integration
 

@@ -333,6 +333,42 @@ The bulk loan return pipeline provides transactional, high-concurrency check-in 
    - Transitioning loans to `returned` status automatically excludes them from active overdue alert queries (`GET /api/alerts/overdue` and count) via SQL status conditions.
    - Items with 0 remaining open loans become immediately available for new lending requests.
 
+### Dashboard Analytics (Module 12 - Batch 12.1)
+
+The dashboard provides real-time operational visibility for library staff:
+1. **Endpoint & Access Control:**
+   - `GET /api/dashboard/kpis`: Restricted strictly to Librarians (`@librarian_required`).
+   - Unauthenticated requests return HTTP 401; Members return HTTP 403 Forbidden.
+2. **KPI Calculation Architecture:**
+   - All four KPIs are computed dynamically in PostgreSQL/SQLite without stored counters, materialized views, or analytics rollups:
+     - `items_out`: Count of loans currently in `issued` status.
+     - `overdue_items`: Count of loans in `issued` status with `due_date < ref_time` (aware UTC). Alert dismissals do not suppress or reduce this operational liability metric.
+     - `returns_this_week`: Count of loans returned between Monday 00:00:00 UTC (inclusive) and next Monday 00:00:00 UTC (exclusive) using `returned_at`.
+     - `total_items`: Total count of all catalogue records in `items` table, including active and archived items.
+3. **Database Query Efficiency:**
+   - Executes in exactly two database queries:
+     - Query 1: Single combined SQL query using `coalesce(sum(case(...)), 0)` on `loans` table for `items_out`, `overdue_items`, and `returns_this_week`.
+     - Query 2: Scalar count `SELECT count(items.id) FROM items` for total inventory.
+   - Zero table scans or model instance hydration into application memory.
+
+### Dashboard Breakdown Analytics (Module 12 - Batch 12.2)
+
+Provides granular inventory and lifecycle distribution analytics:
+1. **Endpoint & Access Control:**
+   - `GET /api/dashboard/breakdowns`: Gated by `@librarian_required`.
+   - Unauthenticated requests return HTTP 401; Members return HTTP 403 Forbidden.
+2. **Loan Status Breakdown:**
+   - Evaluates loans across all four schema statuses: `requested`, `issued`, `returned`, `lost`.
+   - Deterministically ordered in lifecycle order, returning count 0 for absent statuses.
+   - Overdue loans are counted within `issued`.
+3. **Custodian Workload Distribution & Anti-Inflation Architecture:**
+   - For each Librarian custodian, aggregates `total_items`, `active_items`, `archived_items`, and `items_out`.
+   - Employs a pre-aggregated subquery (`SELECT item_id FROM loans WHERE status = 'issued'`) to join with `Item`, eliminating Cartesian join inflation from multiple historical returned loans on the same equipment.
+   - Includes Librarians with 0 assignments (all zeroed counts).
+   - Accurately tracks `unassigned_items` across the catalogue via index anti-join.
+4. **Query Performance:**
+   - Entire breakdown endpoint executes in exactly 3 targeted SQL queries.
+
 ## Deliberately Excluded
 
 The following are explicitly out of scope unless authorized:

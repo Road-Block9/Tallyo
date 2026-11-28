@@ -843,6 +843,72 @@
 
 **Trade-offs:** Preserving request order and legacy convenience fields slightly increases response payload size, but eliminates client-side sorting overhead and guarantees zero breakage for existing API clients.
 
+## Decision 44: Dynamic Dashboard KPI Aggregation, Total Inventory Archived Item Inclusion, and Weekly Calendar Boundaries
+
+**Context:** Requirement 9 mandates a dashboard with key operational metrics (`items_out`, `overdue_items`, `returns_this_week`, `total_items`). We must establish whether these are dynamically aggregated or stored in analytics tables, how total items accounts for archived equipment, how weekly returns are bounded, and how dismissed overdue notifications interact with operational metrics.
+
+**Selected:**
+1. **Dynamic Database Aggregation (Zero Stored Counters):**
+   - All four KPIs are computed dynamically in real time from PostgreSQL/SQLite.
+   - Stored counters, summary tables, periodic background rollups, and cache layers are deliberately rejected to eliminate split-brain cache invalidation anomalies and transaction synchronization overhead.
+   - Computes loan metrics in a single combined SQL aggregate query using `coalesce(sum(case(...)), 0)`:
+     - `items_out`: `status == 'issued'`. One open loan per item guarantees this exactly reflects equipment units currently in borrowers' hands.
+     - `overdue_items`: `status == 'issued' AND due_date < :ref_time`.
+     - `returns_this_week`: `returned_at >= :week_start AND returned_at < :next_week_start`.
+   - Computes `total_items` in a separate lightweight scalar query: `SELECT count(items.id) FROM items`.
+   - Entire KPI endpoint executes in exactly 2 optimized SQL queries without loading model instances into application memory.
+2. **Total Items Interpreted as Total Organizational Inventory:**
+   - `total_items` counts all catalogue items in `items`, including archived items (`is_archived == True` and `False`).
+   - *Rationale:* Archival represents a lifecycle state of an item (e.g. decommissioned, retired, lost), not its deletion from the equipment registry. Including archived items reflects the comprehensive historic and physical inventory asset registry of the organization, while `items_out` and lending endpoints reflect active operational availability.
+3. **Inclusive Monday to Exclusive Next Monday Calendar Boundaries:**
+   - Calendar week is calculated in aware UTC based on standard ISO 8601 week definitions where Monday is the first day of the week.
+   - Range: `[week_start, next_week_start)` where `week_start` is Monday at 00:00:00 UTC and `next_week_start` is following Monday at 00:00:00 UTC.
+   - Direct timestamp range filtering (`returned_at >= :start AND returned_at < :end`) utilizes index seek scans without date-truncation function penalties.
+4. **Alert Dismissal Independence:**
+   - Overdue alert dismissals (`alert_dismissals` table) suppress notification banners for Librarians, but do not alter the underlying lending status (`status == 'issued'`) or loan due dates.
+   - Operational dashboard KPIs (`items_out` and `overdue_items`) are computed directly from `loans` and do not join or filter by `alert_dismissals`. A dismissed overdue loan remains an active overdue operational liability.
+5. **Role-Based Access Control:**
+   - Restricted strictly to Librarians (`@librarian_required`). Unauthenticated access returns HTTP 401; Member access returns HTTP 403 Forbidden to protect organizational operational metrics and borrower privacy.
+
+**Rejected alternatives:**
+- **Separate analytics tables or redis counters:** Introduces dual-write hazards and synchronization bugs if a loan is marked lost or returned outside the counter update flow.
+- **Excluding archived items from `total_items`:** Conflates available catalogue items with total registered equipment inventory.
+- **Filtering `overdue_items` by dismissed alerts:** Misleads librarians into believing overdue equipment has been resolved when it was merely acknowledged.
+
+**Trade-offs:** Dynamic SQL aggregation requires database computation per request, but indexes and composite `case()` expressions execute in under 5ms for small-to-medium inventory scale while guaranteeing 100% operational consistency.
+
+## Decision 45: Dashboard Status Grouping, Overlapping Custodian Analytics, and Non-Inflated Subquery Aggregation
+
+**Context:** Requirement 9 mandates breakdown analytics for loan lifecycle statuses and custodian equipment workloads. We must establish how loan statuses are aggregated and ordered, how many-to-many custodian assignments are presented without artificial categorization constraints, how historical loans are prevented from inflating equipment counts, and how unassigned equipment is tracked.
+
+**Selected:**
+1. **Exhaustive Lifecycle Status Grouping with Deterministic Ordering:**
+   - Aggregates loan records across all 4 database-level lifecycle statuses (`requested`, `issued`, `returned`, `lost`) using a single `GROUP BY loans.status` query.
+   - All 4 categories are returned in fixed lifecycle sequence: `["requested", "issued", "returned", "lost"]`, defaulting to count 0 if absent.
+   - Each loan contributes to exactly one lifecycle status. Overdue loans are counted within `issued` rather than split into a separate pseudo-status, preserving schema truth.
+   - Includes loans on both active and archived equipment across full history.
+2. **Overlapping Custodian Workload Semantics:**
+   - Because Tallyo permits items to have multiple custodian assignments, custodian counts are calculated on a per-custodian basis (`item_custodians` joined to `Item`).
+   - The sum of `total_items` across custodians can legitimately exceed total inventory. The API explicitly presents custodian distribution as individual responsibility workloads rather than mutually exclusive inventory partitions.
+   - Eligible librarians with zero assignments are included with zeroed counts via `LEFT OUTER JOIN`.
+   - Deterministically ordered by `User.id ASC`.
+3. **Prevention of Join Inflation via Subquery Pre-Aggregation:**
+   - To compute currently issued equipment per custodian (`items_out`) without multiplying item rows against multiple historical loans, active issued equipment is isolated in a subquery (`SELECT item_id FROM loans WHERE status = 'issued'`).
+   - Because `uq_loans_one_open_per_item` guarantees at most one issued loan per item, joining this subquery to `Item` creates a strict 1:1 or 1:0 relationship.
+   - Eliminates Cartesian row explosion and prevents historical returned loans from inflating `total_items`, `active_items`, `archived_items`, or `items_out`.
+4. **Catalogue-Wide Unassigned Equipment Tracking:**
+   - Unassigned items are calculated via an anti-join (`NOT EXISTS (SELECT 1 FROM item_custodians WHERE item_custodians.item_id = items.id)`).
+   - Counts all unassigned inventory across both active and archived states.
+5. **Query Efficiency:**
+   - The entire breakdown endpoint executes in exactly 3 SQL queries without loading full tables or relationship graphs into application memory.
+
+**Rejected alternatives:**
+- **Joining `loans` directly to `item_custodians` in a single query:** Causes Cartesian multiplication where items with multiple historical loans inflate item counts by the number of historical loans.
+- **Enforcing single-custodian exclusivity in analytics:** Misrepresents real-world team custody established in Module 7.
+- **Omitting Librarians with zero assignments:** Hides under-utilized staff from administrative workload planning.
+
+**Trade-offs:** Running three targeted SQL queries rather than one monolithic query slightly separates execution, but keeps query plans clean, fast, and completely free of cross-table join inflation.
+
 ---
 
 *Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*

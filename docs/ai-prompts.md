@@ -534,6 +534,49 @@ This document records actual AI-assisted development prompts in chronological or
   - `Pytest`: Executed targeted bulk return test suite (19 passed in 10.70s).
 - **Outcome:** Module 11 bulk return functionality verified across all integration touchpoints; Module 11 marked complete.
 
+## Prompt 43 — Module 12: Batch 12.1 - Dashboard KPI Calculation APIs
+
+- **Prompt Title:** Module 12: Batch 12.1 - Dashboard KPI Calculation APIs
+- **Context & Objective:** Implement Librarian-only operational dashboard KPI endpoint (`GET /api/dashboard/kpis`), computing `items_out`, `overdue_items`, `returns_this_week`, and `total_items` dynamically via minimal database-level aggregate queries without stored counters or materialized views.
+- **Key Technical Decisions & Implementations:**
+  - Implemented `DashboardService.get_kpis` in `backend/app/services/dashboard_service.py`:
+    - Computed loan metrics (`items_out`, `overdue_items`, `returns_this_week`) in a single combined SQL roundtrip using `coalesce(sum(case(...)), 0)`.
+    - Computed `total_items` in a single scalar query (`SELECT count(items.id) FROM items`), counting all inventory records including archived items as total registered equipment assets.
+    - Bound `returns_this_week` to standard calendar week in UTC from Monday 00:00:00 UTC (inclusive) to following Monday 00:00:00 UTC (exclusive).
+    - Preserved overdue calculation independence from alert dismissals: dismissed alerts do not reduce operational overdue items.
+  - Exposed `GET /api/dashboard/kpis` in `backend/app/routes/dashboard.py` gated by `@librarian_required` (401 unauthenticated, 403 Member).
+  - Registered `dashboard_bp` in `backend/app/__init__.py`.
+  - Authored dedicated test suite `backend/tests/test_dashboard_kpis.py` with 7 comprehensive tests covering empty database zeros, auth/RBAC, items out filtering, overdue & dismissal independence, calendar boundaries, archived item counting, and dynamic lifecycle updates.
+  - Targeted verification: All 7 tests passed in 3.30s; Ruff clean.
+- **Relevant Skills & Tools:**
+  - `Supabase Agent Skills`: PostgreSQL aggregation optimization, date boundary calculations, and zero-in-memory table scanning.
+  - `Superpowers`: Incremental implementation, test-driven validation, and focused functional verification.
+  - `Cloudflare Security Audit`: Authorization enforcement (`@librarian_required`) and data privacy review.
+  - `Ruff`: Checked modified Python files (`dashboard_service.py`, `dashboard.py`, `__init__.py`, `test_dashboard_kpis.py`).
+  - `Pytest`: Executed targeted test suite (7 passed in 3.30s).
+- **Outcome:** Dashboard KPI calculation API fully implemented and verified; Decision 44 recorded; Batch 12.1 complete.
+
+## Prompt 44 — Module 12: Batch 12.2 - Loan Status and Custodian Breakdown Analytics
+
+- **Prompt Title:** Module 12: Batch 12.2 - Loan Status and Custodian Breakdown Analytics
+- **Context & Objective:** Implement Librarian-only operational breakdown endpoint (`GET /api/dashboard/breakdowns`), calculating loan lifecycle status distributions, custodian equipment workloads without historical loan join inflation, and unassigned catalogue item totals in 3 targeted SQL queries.
+- **Key Technical Decisions & Implementations:**
+  - Implemented `DashboardService.get_breakdowns` in `backend/app/services/dashboard_service.py`:
+    - Evaluated `loan_status_breakdown` via `GROUP BY loans.status`, outputting all 4 statuses (`requested`, `issued`, `returned`, `lost`) in deterministic sequence and counting overdue loans under `issued`.
+    - Computed `custodian_breakdown` by isolating active issued items in a subquery (`SELECT item_id FROM loans WHERE status = 'issued'`), preventing Cartesian row multiplication from historical returned loans on assigned equipment.
+    - Included all eligible Librarians (even with zero assignments) using `LEFT OUTER JOIN` and counting `total_items`, `active_items`, `archived_items`, and `items_out`.
+    - Computed `unassigned_items` via an anti-join (`~Item.custodians.any()`).
+  - Exposed `GET /api/dashboard/breakdowns` in `backend/app/routes/dashboard.py` protected by `@librarian_required` (401 unauthenticated, 403 Member).
+  - Authored dedicated test suite `backend/tests/test_dashboard_breakdowns.py` with 7 comprehensive tests.
+  - Targeted verification: All 7 tests passed in 4.83s (all 14 dashboard tests passed in 6.61s); Ruff clean.
+- **Relevant Skills & Tools:**
+  - `Supabase Agent Skills`: PostgreSQL grouped aggregation, subquery join isolation, and anti-join efficiency.
+  - `Superpowers`: Incremental implementation and focused verification.
+  - `Cloudflare Security Audit`: RBAC verification (`@librarian_required`) and data exposure prevention.
+  - `Ruff`: Checked modified Python files (`dashboard_service.py`, `dashboard.py`, `test_dashboard_breakdowns.py`).
+  - `Pytest`: Executed targeted test suite (7 passed in 4.83s).
+- **Outcome:** Dashboard breakdown analytics fully implemented and verified; Decision 45 recorded; Batch 12.2 complete.
+
 ---
 
 *This document will be updated after each development prompt with the actual prompts used, their outcomes, and any AI-generated errors that were identified and corrected.*
