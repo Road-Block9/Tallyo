@@ -758,6 +758,91 @@
 
 **Trade-offs:** In-memory generation buffers the complete CSV before transmission, but simplifies testing, avoids temporary disk management, and comfortably accommodates the entire organizational inventory.
 
+## Decision 42: Bulk Loan Return Request Validation, Shared Return Logic, and Per-Loan Independent Transaction Isolation
+
+**Context:** Requirement 8 and Module 11 mandate bulk loan returns. We must determine how bulk return requests are validated, how business logic is shared with individual returns without divergence, how locking and transactions are structured across multiple loans, and how partial successes and unexpected database failures are isolated and reported.
+
+**Selected:**
+1. **Shared Return Execution Logic (`_execute_loan_return_step`):**
+   - Extracted shared return logic from `LoanService.return_loan` into `_execute_loan_return_step(loan_id, librarian_id, notes)`.
+   - Preserves strict item-first pessimistic row locking (`Item` locked first with `with_for_update()`, then `Loan` locked with `with_for_update()`), preventing deadlocks with concurrent loan operations across the system.
+   - Enforces business rules: loan must exist, status must be `issued`. Nonexistent loans return `"Loan not found."`, while loans in `requested`, `returned`, or `lost` state return descriptive error reasons.
+   - Overdue loans and loans with dismissed overdue alerts remain fully eligible for return.
+   - Transitions status to `returned`, records UTC timestamp (`datetime.now(UTC)`), and records immutable `LoanEvent` with `event_type="returned"`, `actor_id=librarian_id`, and notes.
+   - Returning the loan automatically restores item lending availability (as the item has 0 active open loans).
+2. **Strict Request Validation and Resource Boundaries:**
+   - Allowlisted request payload keys (`{"loan_ids", "notes"}`); unexpected fields return HTTP 400.
+   - `loan_ids` must be a non-empty array of positive integers (`isinstance(x, int) and not isinstance(x, bool) and x > 0`). Non-lists, empty lists, floats, booleans, zero, negative numbers, or duplicate IDs return HTTP 400.
+   - Batch size cap: `MAX_BULK_RETURN_LIMIT = 100`. Requests with > 100 loans return HTTP 400, preventing transaction timeouts and extended row lock holding.
+   - Optional `notes` validated (string, max 1000 characters).
+3. **Independent Per-Loan Transaction Isolation (Partial Success):**
+   - Each loan in the batch is processed in its own independent database transaction.
+   - Successfully validated returns are committed immediately (`db.session.commit()`), immediately releasing pessimistic row locks on `Item` and `Loan`.
+   - Domain-level failures roll back the uncommitted loan state (`db.session.rollback()`) and append `{loan_id, reason}` to `failed_loans`, without impacting previously committed or subsequent loans.
+   - In the event of an unexpected database or transport error on a loan, its session state is rolled back (`db.session.rollback()`), it is appended to `failed_loans`, previously committed returns remain securely persisted, and all subsequent loans in the batch are appended to `unprocessed_loans` and returned immediately.
+4. **Structured API Response Contract:**
+   - Returns HTTP 200 with structured JSON:
+     - `total_requested`: Total loans submitted in the batch.
+     - `returned_count`: Number of successfully returned loans.
+     - `failed_count`: Number of loans that failed validation or domain rules.
+     - `unprocessed_count`: Number of loans skipped due to a prior database error.
+     - `returned_loans`: Array of successfully returned loan IDs.
+     - `failed_loans`: Array of `{"loan_id": ID, "reason": "..."}` objects.
+     - `unprocessed_loans`: Array of unprocessed loan IDs.
+5. **Access Control & Concurrency Guarantees:**
+   - Endpoint `POST /api/loans/bulk-return` is restricted strictly to Librarians (`@librarian_required`). Unauthenticated requests receive HTTP 401; Members receive HTTP 403 Forbidden.
+   - Protected against CSRF via Flask-WTF (`X-CSRFToken` header required).
+   - Concurrent operations (e.g., simultaneous individual return or marking lost) are cleanly serialized by row-level locking. If a race condition occurs, one operation commits and the competing operation safely records the loan as failed without corrupting database state.
+   - Returning overdue loans immediately removes them from active overdue alert queries (`GET /api/alerts/overdue` and count) through SQL status filtering.
+
+**Rejected alternatives:**
+- **All-or-nothing atomic bulk return transaction:** If 1 of 50 physical returns has an administrative issue, rolling back all 49 valid returns requires manual re-entry and delays physical equipment check-in.
+- **Single transaction with savepoints for bulk returns:** Holding open locks on up to 100 items and loans across an entire batch creates severe lock contention and deadlock risks under high concurrency. Independent commits release each item's lock in milliseconds.
+- **Duplicating return logic in a new bulk service:** Violates DRY and risks behavioral drift between individual and bulk return flows.
+
+**Trade-offs:** Committing per loan issues multiple database commits, but eliminates lock contention, releases equipment availability instantly, and guarantees maximum resilience against unexpected failures.
+
+## Decision 43: Standardized Bulk Return Outcomes, Machine-Readable Error Codes, and Interrupted Failure Reporting
+
+**Context:** Requirement 8 mandates detailed individual loan outcome reporting and error transparency for bulk returns without breaking existing consumers or exposing internal exception traces. We must determine the finalized response schema, individual outcome statuses, stable machine-readable error codes, overall outcome categories, HTTP status semantics for interrupted infrastructure failures, and repeated request idempotency invariants.
+
+**Selected:**
+1. **Unified Request-Order Outcome Results:**
+   - Every submitted loan identifier receives exactly one entry in the `results` array, strictly preserving the original request submission order.
+   - Successful outcomes (`outcome: "success"`) provide `loan_id`, `status: "returned"`, and ISO 8601 UTC `returned_at`.
+   - Confirmed business-rule failures (`outcome: "failed"`) provide `loan_id`, stable machine-readable `error_code`, human-readable `message`, and current loan `status` where reliably known.
+   - Unattempted operations following a failure (`outcome: "unprocessed"`) provide `loan_id`, `error_code: "PROCESSING_INTERRUPTED"`, and clear explanatory guidance.
+   - Uncertain outcomes resulting from transport/connection failures during transaction commit (`outcome: "unknown"`) provide `loan_id`, `error_code: "OUTCOME_UNKNOWN"`, and explicit advice to refresh state before retrying.
+2. **Stable Machine-Readable Error Codes:**
+   - `LOAN_NOT_FOUND`: Nonexistent loan records.
+   - `INVALID_LOAN_STATUS`: Loans in `requested` or `lost` status (only `issued` loans are eligible for return).
+   - `LOAN_ALREADY_RETURNED`: Loans that have already reached terminal `returned` status.
+   - `RETURN_CONFLICT`: Concurrent update conflicts or row-level deadlock prevention.
+   - `RETURN_FAILED`: Generic database or operation failures during loan return.
+   - `PROCESSING_INTERRUPTED`: Operations bypassed due to a preceding database failure.
+   - `OUTCOME_UNKNOWN`: Connection loss or socket reset during transaction finalization.
+3. **Reconciled Overall Outcome Categories & HTTP Status Semantics:**
+   - `success`: All requested loans were successfully returned (`returned_count == total_requested`). HTTP 200.
+   - `partial_success`: Some loans succeeded and others encountered confirmed individual failures (`returned_count > 0` and `(failed_count > 0 or unprocessed_count > 0)`). HTTP 200.
+   - `failed`: All attempted loans encountered confirmed individual failures (`returned_count == 0` and `failed_count == total_requested`). HTTP 200.
+   - `interrupted`: Unexpected database or network infrastructure failures stopped execution (`unprocessed_count > 0` or `unknown_count > 0`). Returns HTTP 500 with the structured summary and an advisory message advising the client to refresh affected loan states before retrying.
+   - Counts strictly reconcile: `returned_count + failed_count + unprocessed_count + unknown_count == total_requested`.
+4. **Information Hiding and Exception Logging:**
+   - Internal database exception messages, driver stack traces, and SQL queries are strictly withheld from client responses.
+   - System failures are logged on the server using standard `logging.getLogger(__name__)`.
+5. **Repeated Request Idempotency & Audit Preservation:**
+   - Repeating a bulk return request with previously returned loans does not overwrite original `returned_at` timestamps, does not modify responsible Librarian attribution, and does not create duplicate `LoanEvent` audit records.
+   - Previously returned loans report `outcome: "failed"` with `error_code: "LOAN_ALREADY_RETURNED"`, while any accompanying eligible issued loans continue processing normally.
+6. **Backward Compatibility:**
+   - Preserves convenience fields `returned_loans`, `failed_loans`, and `unprocessed_loans` alongside the standardized `results` array, ensuring complete compatibility with existing consumers.
+
+**Rejected alternatives:**
+- **Returning HTTP 200 on interrupted processing:** Hides server/infrastructure crashes from API monitoring and treats unexpected database disconnections as routine business logic failures.
+- **Exposing raw database error messages in API responses:** Leaks internal database schema and connection details, creating security vulnerabilities.
+- **Reordering results by outcome:** Breaks client-side array index correlation between submitted inputs and server outputs.
+
+**Trade-offs:** Preserving request order and legacy convenience fields slightly increases response payload size, but eliminates client-side sorting overhead and guarantees zero breakage for existing API clients.
+
 ---
 
 *Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*

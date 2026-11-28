@@ -299,6 +299,40 @@ The CSV import pipeline provides high-throughput, memory-bounded parsing and val
 5. **Decoupled Validation & Deferred Persistence:**
    - Batch 10.1 executes read-only validation, returning structured `{total_rows, valid_count, invalid_count, valid_rows, invalid_rows}` dictionaries with zero database insertions. Item persistence and endpoint routing are implemented in Batch 10.2.
 
+### Bulk Loan Returns (Module 11 - Batches 11.1 & 11.2)
+
+The bulk loan return pipeline provides transactional, high-concurrency check-in for multiple items in a single operation:
+1. **Endpoint & Access Control:**
+   - `POST /api/loans/bulk-return`: Restricted strictly to Librarians (`@librarian_required`) with Flask-WTF CSRF verification.
+   - Unauthenticated requests return HTTP 401; Members return HTTP 403 Forbidden.
+2. **Pre-Processing Request Sanitization:**
+   - Validates JSON body against a strict allowlist (`loan_ids`, `notes`).
+   - Enforces array of positive integers (`isinstance(x, int) and not isinstance(x, bool) and x > 0`) without duplicates, floats, booleans, or nulls.
+   - Imposes a maximum batch limit of 100 loans (`MAX_BULK_RETURN_LIMIT = 100`).
+   - Validates optional `notes` (max 1000 characters).
+3. **Shared Return Execution & Locking Order:**
+   - Reuses centralized `_execute_loan_return_step(loan_id, librarian_id, notes)` shared with individual returns.
+   - Follows strict item-first pessimistic row locking (`Item` then `Loan` with `with_for_update()`) to eliminate deadlock risks.
+   - Validates loan lifecycle status (`issued` required). Overdue and alert-dismissed loans remain eligible.
+   - Transitions status to `returned`, records UTC `returned_at`, and appends immutable `LoanEvent` with `event_type="returned"`.
+4. **Independent Per-Loan Transaction Isolation & Standardized Outcomes:**
+   - Each loan executes within an isolated transaction. Valid returns commit immediately (`db.session.commit()`), releasing row locks in sub-millisecond time.
+   - Domain validation failures roll back uncommitted changes (`db.session.rollback()`) and append structured failure outcomes.
+   - Individual outcomes in the `results` array strictly preserve original request submission order:
+     - `success`: `{"loan_id": ID, "outcome": "success", "status": "returned", "returned_at": ISO8601}`
+     - `failed`: `{"loan_id": ID, "outcome": "failed", "error_code": CODE, "message": MSG, "status": STATUS}`
+     - `unprocessed`: `{"loan_id": ID, "outcome": "unprocessed", "error_code": "PROCESSING_INTERRUPTED", "message": MSG}`
+     - `unknown`: `{"loan_id": ID, "outcome": "unknown", "error_code": "OUTCOME_UNKNOWN", "message": MSG}`
+   - Standardized machine-readable error codes: `LOAN_NOT_FOUND`, `INVALID_LOAN_STATUS`, `LOAN_ALREADY_RETURNED`, `RETURN_CONFLICT`, `RETURN_FAILED`, `PROCESSING_INTERRUPTED`, `OUTCOME_UNKNOWN`.
+5. **Reconciled Overall Outcomes & Interrupted Processing Semantics:**
+   - Completed processing (`outcome: "success"`, `"partial_success"`, or `"failed"`) returns HTTP 200.
+   - Interrupted processing resulting from unexpected infrastructure/database failures returns HTTP 500 with `outcome: "interrupted"`, preserving earlier commits, reporting unattempted loans as `unprocessed`, withholding raw database stack traces, logging internal errors, and providing explicit advisory guidance to refresh state.
+6. **Repeated Request Behavior & Idempotency Invariants:**
+   - Re-submitting previously returned loans reports `outcome: "failed"` with `LOAN_ALREADY_RETURNED` without modifying historical `returned_at` timestamps, responsible librarian IDs, or creating duplicate audit events.
+7. **Automatic Notification & Availability Synchronization:**
+   - Transitioning loans to `returned` status automatically excludes them from active overdue alert queries (`GET /api/alerts/overdue` and count) via SQL status conditions.
+   - Items with 0 remaining open loans become immediately available for new lending requests.
+
 ## Deliberately Excluded
 
 The following are explicitly out of scope unless authorized:

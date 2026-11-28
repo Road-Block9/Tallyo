@@ -150,6 +150,24 @@ def create_direct_loan():
     )
 
 
+@loans_bp.route("/bulk-return", methods=["POST"])
+@librarian_required
+def bulk_return_loans():
+    """Bulk return multiple issued equipment loans (Librarian-only)."""
+    data = request.get_json(silent=True)
+    if data is None:
+        return jsonify({"error": "Bad Request", "message": "JSON body must be an object."}), 400
+
+    result, error_resp, status_code = LoanService.bulk_return_loans(
+        librarian_id=current_user.id,
+        data=data,
+    )
+    if error_resp:
+        return jsonify(error_resp), status_code
+
+    return jsonify(result), status_code
+
+
 @loans_bp.route("", methods=["GET"])
 @login_required
 def list_loans():

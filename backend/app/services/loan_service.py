@@ -1,3 +1,4 @@
+import logging
 import math
 from datetime import UTC, datetime
 
@@ -7,11 +8,14 @@ from app.models.item import Item
 from app.models.loan import Loan
 from app.models.user import User
 from sqlalchemy import distinct, func, or_
-from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
 from sqlalchemy.orm import joinedload
+
+logger = logging.getLogger(__name__)
 
 MAX_NOTES_LENGTH = 1000
 MAX_SEARCH_LENGTH = 100
+MAX_BULK_RETURN_LIMIT = 100
 VALID_STATUS_FILTERS = {"requested", "issued", "returned", "lost", "overdue"}
 
 DEFAULT_PAGE = 1
@@ -559,6 +563,86 @@ class LoanService:
         return due < ref
 
     @staticmethod
+    def _execute_loan_return_step(
+        loan_id: int,
+        librarian_id: int,
+        notes: str | None = None,
+    ) -> tuple[Loan | None, str | None, int | None, str | None, str | None]:
+        """Core return execution step.
+
+        Acquires exclusive locks on Item first, then Loan.
+        Validates that loan exists and status == 'issued'.
+        Updates loan status to 'returned', sets returned_at to UTC now.
+        Records immutable 'returned' LoanEvent.
+        Does NOT commit or rollback transactions (caller manages transaction boundary).
+
+        Returns:
+            tuple[loan, error_message, error_status_code, error_code, current_status]
+        """
+        existing_loan = db.session.get(Loan, loan_id)
+        if not existing_loan:
+            return None, "Loan not found.", 404, "LOAN_NOT_FOUND", None
+
+        # Consistent lock order across catalogue & loans: Lock Item first, then Loan
+        item = (
+            db.session.query(Item)
+            .filter_by(id=existing_loan.item_id)
+            .with_for_update()
+            .first()
+        )
+        if not item:
+            return None, "Item not found.", 404, "LOAN_NOT_FOUND", None
+
+        locked_loan = (
+            db.session.query(Loan)
+            .filter_by(id=loan_id)
+            .with_for_update()
+            .first()
+        )
+        if not locked_loan:
+            return None, "Loan not found.", 404, "LOAN_NOT_FOUND", None
+
+        if locked_loan.status != "issued":
+            curr_status = locked_loan.status
+            if curr_status == "returned":
+                return (
+                    None,
+                    "Loan has already been returned.",
+                    409,
+                    "LOAN_ALREADY_RETURNED",
+                    curr_status,
+                )
+            if curr_status == "lost":
+                return (
+                    None,
+                    "Cannot return a loan marked as lost. Only issued loans can be returned.",
+                    400,
+                    "INVALID_LOAN_STATUS",
+                    curr_status,
+                )
+            return (
+                None,
+                f"Cannot return loan with status '{curr_status}'. Only issued loans can be returned.",
+                400,
+                "INVALID_LOAN_STATUS",
+                curr_status,
+            )
+
+        now = datetime.now(UTC)
+        locked_loan.status = "returned"
+        locked_loan.returned_at = now
+        locked_loan.updated_at = now
+
+        LoanService.record_event(
+            loan_id=loan_id,
+            actor_id=librarian_id,
+            event_type="returned",
+            notes=notes,
+            created_at=now,
+        )
+        return locked_loan, None, None, None, "returned"
+
+    @staticmethod
     def return_loan(
         loan_id: int,
         librarian_id: int,
@@ -585,65 +669,24 @@ class LoanService:
                 return None, {"error": "Bad Request", "message": notes_err}, 400
 
         try:
-            existing_loan = db.session.get(Loan, loan_id)
-            if not existing_loan:
-                return None, {"error": "Not Found", "message": "Loan not found."}, 404
-
-            # Consistent lock order across catalogue & loans: Lock Item first, then Loan
-            item = (
-                db.session.query(Item)
-                .filter_by(id=existing_loan.item_id)
-                .with_for_update()
-                .first()
-            )
-            if not item:
-                return None, {"error": "Not Found", "message": "Item not found."}, 404
-            locked_loan = (
-                db.session.query(Loan)
-                .filter_by(id=loan_id)
-                .with_for_update()
-                .first()
-            )
-
-            if not locked_loan:
-                return None, {"error": "Not Found", "message": "Loan not found."}, 404
-
-            if locked_loan.status != "issued":
-                if locked_loan.status == "returned":
-                    return (
-                        None,
-                        {"error": "Conflict", "message": "Loan has already been returned."},
-                        409,
-                    )
-                if locked_loan.status == "lost":
-                    return (
-                        None,
-                        {"error": "Bad Request", "message": "Cannot return a loan marked as lost."},
-                        400,
-                    )
-                return (
-                    None,
-                    {
-                        "error": "Bad Request",
-                        "message": f"Cannot return loan with status '{locked_loan.status}'.",
-                    },
-                    400,
-                )
-
-            now = datetime.now(UTC)
-            locked_loan.status = "returned"
-            locked_loan.returned_at = now
-            locked_loan.updated_at = now
-
-            LoanService.record_event(
+            step_result = LoanService._execute_loan_return_step(
                 loan_id=loan_id,
-                actor_id=librarian_id,
-                event_type="returned",
+                librarian_id=librarian_id,
                 notes=notes,
-                created_at=now,
             )
-            db.session.commit()
+            locked_loan, err_msg, status_code = step_result[0], step_result[1], step_result[2]
+            if err_msg:
+                error_type = (
+                    "Conflict"
+                    if status_code == 409
+                    else ("Not Found" if status_code == 404 else "Bad Request")
+                )
+                err_body = {"error": error_type, "message": err_msg}
+                if len(step_result) > 3 and step_result[3]:
+                    err_body["error_code"] = step_result[3]
+                return None, err_body, status_code
 
+            db.session.commit()
             return locked_loan.to_dict(), None, 200
 
         except SQLAlchemyError as exc:
@@ -653,6 +696,311 @@ class LoanService:
                 {"error": "Internal Server Error", "message": f"Failed to return loan: {exc}"},
                 500,
             )
+
+    @staticmethod
+    def bulk_return_loans(
+        librarian_id: int,
+        data: dict,
+    ) -> tuple[dict | None, dict | None, int]:
+        """Process bulk return of multiple issued equipment loans with independent transaction handling.
+
+        - Restricted strictly to Librarians.
+        - Validates request structure before modifying any database records:
+          - Body must be an object.
+          - Only allowed fields ('loan_ids', 'notes') are permitted.
+          - 'loan_ids' must be a nonempty list of positive integers.
+          - Duplicate loan IDs within the request are rejected.
+          - Maximum of 100 loans per request enforced.
+          - Optional shared notes are validated against maximum length.
+        - Processes each loan in an independent database transaction.
+        - Preserves previously committed returns if an unexpected database error occurs.
+        - Returns structured outcome reconciling all requested IDs with standardized results and error codes.
+        """
+        if not isinstance(data, dict):
+            return None, {"error": "Bad Request", "message": "JSON body must be an object."}, 400
+
+        allowed_fields = {"loan_ids", "notes"}
+        unexpected_fields = set(data.keys()) - allowed_fields
+        if unexpected_fields:
+            return (
+                None,
+                {
+                    "error": "Bad Request",
+                    "message": f"Unexpected field(s): {', '.join(sorted(unexpected_fields))}.",
+                },
+                400,
+            )
+
+        if "loan_ids" not in data:
+            return None, {"error": "Bad Request", "message": "Field 'loan_ids' is required."}, 400
+
+        raw_loan_ids = data["loan_ids"]
+        if not isinstance(raw_loan_ids, list):
+            return (
+                None,
+                {"error": "Bad Request", "message": "Field 'loan_ids' must be a list of integers."},
+                400,
+            )
+
+        if len(raw_loan_ids) == 0:
+            return (
+                None,
+                {"error": "Bad Request", "message": "Field 'loan_ids' cannot be empty."},
+                400,
+            )
+
+        if len(raw_loan_ids) > MAX_BULK_RETURN_LIMIT:
+            return (
+                None,
+                {
+                    "error": "Bad Request",
+                    "message": f"Cannot return more than {MAX_BULK_RETURN_LIMIT} loans in a single request.",
+                },
+                400,
+            )
+
+        seen_ids = set()
+        duplicate_ids = []
+        for lid in raw_loan_ids:
+            if isinstance(lid, bool) or not isinstance(lid, int) or lid <= 0:
+                return (
+                    None,
+                    {"error": "Bad Request", "message": "Each loan_id must be a positive integer."},
+                    400,
+                )
+            if lid in seen_ids:
+                duplicate_ids.append(lid)
+            seen_ids.add(lid)
+
+        if duplicate_ids:
+            return (
+                None,
+                {
+                    "error": "Bad Request",
+                    "message": f"Duplicate loan_ids detected: {sorted(set(duplicate_ids))}.",
+                },
+                400,
+            )
+
+        notes = None
+        if "notes" in data and data["notes"] is not None:
+            notes, notes_err = validate_notes(data.get("notes"))
+            if notes_err:
+                return None, {"error": "Bad Request", "message": notes_err}, 400
+
+        returned_loans: list[int] = []
+        failed_loans: list[dict] = []
+        unprocessed_loans: list[int] = []
+        results: list[dict] = []
+        interrupted = False
+        unknown_count = 0
+
+        for idx, loan_id in enumerate(raw_loan_ids):
+            try:
+                locked_loan, err_msg, _status_code, err_code, curr_status = (
+                    LoanService._execute_loan_return_step(
+                        loan_id=loan_id,
+                        librarian_id=librarian_id,
+                        notes=notes,
+                    )
+                )
+                if err_msg:
+                    db.session.rollback()
+                    fail_entry = {
+                        "loan_id": loan_id,
+                        "outcome": "failed",
+                        "error_code": err_code or "RETURN_FAILED",
+                        "message": err_msg,
+                    }
+                    if curr_status is not None:
+                        fail_entry["status"] = curr_status
+                    results.append(fail_entry)
+                    failed_loans.append(
+                        {
+                            "loan_id": loan_id,
+                            "reason": err_msg,
+                            "error_code": err_code or "RETURN_FAILED",
+                            "message": err_msg,
+                            **({"status": curr_status} if curr_status else {}),
+                        }
+                    )
+                else:
+                    db.session.commit()
+                    returned_loans.append(loan_id)
+                    ret_dt = (
+                        locked_loan.returned_at
+                        if locked_loan.returned_at.tzinfo is not None
+                        else locked_loan.returned_at.replace(tzinfo=UTC)
+                    )
+                    results.append(
+                        {
+                            "loan_id": loan_id,
+                            "outcome": "success",
+                            "status": "returned",
+                            "returned_at": ret_dt.isoformat(),
+                        }
+                    )
+            except IntegrityError as exc:
+                db.session.rollback()
+                interrupted = True
+                logger.error(
+                    "IntegrityError during bulk return for loan_id=%s: %s",
+                    loan_id,
+                    exc,
+                )
+                err_code = "RETURN_CONFLICT"
+                err_msg = "Concurrent update conflict encountered while returning loan."
+                results.append(
+                    {
+                        "loan_id": loan_id,
+                        "outcome": "failed",
+                        "error_code": err_code,
+                        "message": err_msg,
+                    }
+                )
+                failed_loans.append(
+                    {
+                        "loan_id": loan_id,
+                        "reason": err_msg,
+                        "error_code": err_code,
+                        "message": err_msg,
+                    }
+                )
+                remaining = raw_loan_ids[idx + 1 :]
+                unprocessed_loans.extend(remaining)
+                for unproc_id in remaining:
+                    results.append(
+                        {
+                            "loan_id": unproc_id,
+                            "outcome": "unprocessed",
+                            "error_code": "PROCESSING_INTERRUPTED",
+                            "message": "Processing was interrupted before this loan could be attempted.",
+                        }
+                    )
+                break
+            except OperationalError as exc:
+                db.session.rollback()
+                interrupted = True
+                logger.error(
+                    "OperationalError during bulk return for loan_id=%s: %s",
+                    loan_id,
+                    exc,
+                )
+                unknown_count += 1
+                err_code = "OUTCOME_UNKNOWN"
+                err_msg = "Transaction outcome could not be verified due to a database connection failure. Please refresh loan state before retrying."
+                results.append(
+                    {
+                        "loan_id": loan_id,
+                        "outcome": "unknown",
+                        "error_code": err_code,
+                        "message": err_msg,
+                    }
+                )
+                failed_loans.append(
+                    {
+                        "loan_id": loan_id,
+                        "reason": err_msg,
+                        "error_code": err_code,
+                        "message": err_msg,
+                    }
+                )
+                remaining = raw_loan_ids[idx + 1 :]
+                unprocessed_loans.extend(remaining)
+                for unproc_id in remaining:
+                    results.append(
+                        {
+                            "loan_id": unproc_id,
+                            "outcome": "unprocessed",
+                            "error_code": "PROCESSING_INTERRUPTED",
+                            "message": "Processing was interrupted before this loan could be attempted.",
+                        }
+                    )
+                break
+            except SQLAlchemyError as exc:
+                db.session.rollback()
+                interrupted = True
+                logger.error(
+                    "Database error during bulk return for loan_id=%s: %s",
+                    loan_id,
+                    exc,
+                )
+                err_code = "RETURN_FAILED"
+                err_msg = "Database error occurred while processing loan return."
+                results.append(
+                    {
+                        "loan_id": loan_id,
+                        "outcome": "failed",
+                        "error_code": err_code,
+                        "message": err_msg,
+                    }
+                )
+                failed_loans.append(
+                    {
+                        "loan_id": loan_id,
+                        "reason": err_msg,
+                        "error_code": err_code,
+                        "message": err_msg,
+                    }
+                )
+                remaining = raw_loan_ids[idx + 1 :]
+                unprocessed_loans.extend(remaining)
+                for unproc_id in remaining:
+                    results.append(
+                        {
+                            "loan_id": unproc_id,
+                            "outcome": "unprocessed",
+                            "error_code": "PROCESSING_INTERRUPTED",
+                            "message": "Processing was interrupted before this loan could be attempted.",
+                        }
+                    )
+                break
+
+        total_requested = len(raw_loan_ids)
+        returned_count = len(returned_loans)
+        failed_count = len(failed_loans) - unknown_count
+        unprocessed_count = len(unprocessed_loans)
+
+        if interrupted or unprocessed_count > 0 or unknown_count > 0:
+            outcome = "interrupted"
+            response_code = 500
+        elif returned_count == total_requested and total_requested > 0:
+            outcome = "success"
+            response_code = 200
+        elif returned_count > 0:
+            outcome = "partial_success"
+            response_code = 200
+        else:
+            outcome = "failed"
+            response_code = 200
+
+        result = {
+            "total_requested": total_requested,
+            "returned_count": returned_count,
+            "failed_count": failed_count,
+            "unprocessed_count": unprocessed_count,
+            "outcome": outcome,
+            "results": results,
+            # Backward-compatible convenience fields for existing consumers
+            "returned_loans": returned_loans,
+            "failed_loans": failed_loans,
+            "unprocessed_loans": unprocessed_loans,
+        }
+        if unknown_count > 0:
+            result["unknown_count"] = unknown_count
+            result["message"] = (
+                "Bulk return processing was interrupted due to a database connection failure. Please refresh affected loan states before retrying."
+            )
+            result["advisory"] = (
+                "Transaction outcomes for one or more loans could not be confirmed. Please refresh loan states before retrying."
+            )
+        elif outcome == "interrupted":
+            result["message"] = (
+                "Bulk return processing was interrupted due to an unexpected system error. Please refresh affected loan states before retrying."
+            )
+            result["advisory"] = "Please refresh loan states before retrying."
+
+        return result, None, response_code
 
     @staticmethod
     def mark_loan_lost(

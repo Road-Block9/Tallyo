@@ -405,6 +405,35 @@
 **Module 10 Total Duration:** ~60 minutes (~1 hour) vs. estimated 45–60 minutes.
 
 ### Module 11 — Bulk Loan Returns
+- **Scope:** High-concurrency bulk loan return API, request validation, item-first pessimistic row locking, independent per-loan transaction isolation, and structured result reporting.
+- **Status:** 🟢 Completed
+- **Estimated time:** 45–60 minutes
+- **Batch 11.1 Progress:**
+  - Implemented `MAX_BULK_RETURN_LIMIT = 100` and `_execute_loan_return_step` helper in `LoanService` to centralize return business rules and pessimistic locking (`Item` then `Loan`).
+  - Implemented `LoanService.bulk_return_loans` with strict input validation and per-loan transaction isolation (`commit()` on success, `rollback()` on failure, unexpected DB error isolation with `unprocessed_loans`).
+  - Implemented Librarian-only endpoint `POST /api/loans/bulk-return` with Flask-WTF CSRF protection.
+  - Authored dedicated test suite `backend/tests/test_bulk_return.py` with 16 comprehensive tests covering full success, partial success, validation rejections, auth/CSRF, DB crashes, and concurrency.
+  - Ruff linter clean, all 16 bulk return tests passed, full regression suite passing (357 passed, 17 skipped offline PostgreSQL tests).
+  - Duration: ~20 minutes.
+- **Batch 11.2 Progress:**
+  - Extended `POST /api/loans/bulk-return` and `LoanService.bulk_return_loans` with standardized outcome reporting.
+  - Formatted `results` array preserving original request order with exactly one outcome per submitted loan (`success`, `failed`, `unprocessed`, `unknown`).
+  - Implemented stable machine-readable error codes: `LOAN_NOT_FOUND`, `INVALID_LOAN_STATUS`, `LOAN_ALREADY_RETURNED`, `RETURN_CONFLICT`, `RETURN_FAILED`, `PROCESSING_INTERRUPTED`, `OUTCOME_UNKNOWN`.
+  - Reconciled overall processing outcomes: `success`, `partial_success`, `failed`, `interrupted`.
+  - Implemented HTTP 500 status on interrupted processing with structured summary, withheld raw stack traces, logged system exceptions with standard logger, and included client advisory to refresh loan states before retrying.
+  - Verified repeated request idempotency and audit preservation without duplicate `LoanEvent` creation or timestamp overwrites.
+  - Authored 3 new focused tests in `backend/tests/test_bulk_return.py` (now 19 tests total, all passing in 10.7s).
+  - Verified regression parity with 34 loan return tests in `backend/tests/test_loans.py` (53 tests passed in 24.34s).
+  - Duration: ~20 minutes.
+- **Batch 11.3 Progress:**
+  - Performed final verification of Module 11 bulk return operations.
+  - Verified end-to-end integration: equipment availability restoration, removal from currently issued CSV exports, immediate removal from active overdue notifications and badge counts, loan audit timeline integrity (`/api/loans/<id>/timeline`), historical loan inspection (`/api/items/<id>/loans`), and preservation of prior alert dismissals.
+  - Verified authorization restrictions (Librarian required, Member 403 Forbidden, unauthenticated 401 Unauthorized), CSRF enforcement, and payload boundaries.
+  - Targeted test suite: all 19 tests in `backend/tests/test_bulk_return.py` passing in 10.70s; Ruff clean.
+  - Duration: ~10 minutes.
+
+**Module 11 Total Duration:** ~50 minutes vs. estimated 45–60 minutes.
+
 ### Module 12 — Dashboard Analytics
 
 ## Session 5: Frontend Integration

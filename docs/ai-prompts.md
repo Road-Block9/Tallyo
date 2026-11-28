@@ -453,6 +453,87 @@ This document records actual AI-assisted development prompts in chronological or
   - `Pytest`: Executed focused verification tests (4 passed), full Module 10 suite (58 passed), and full repository regression suite (341 passed, 17 skipped offline PostgreSQL tests).
 - **Outcome:** Module 10 CSV import and export operations completely verified; zero regressions; Module 10 marked completed.
 
+## Prompt 40 — Module 11: Batch 11.1 - Bulk Return API and Transaction Handling
+
+- **Prompt Title:** Module 11: Batch 11.1 - Bulk Return API and Transaction Handling
+- **Context & Objective:** Implement Librarian-only bulk loan return endpoint (`POST /api/loans/bulk-return`), unifying return validation with existing single-loan return logic, enforcing strict request validation (max 100 loans), item-first pessimistic row locking, and independent per-loan transaction isolation for partial success.
+- **Key Technical Decisions & Implementations:**
+  - Extracted `_execute_loan_return_step(loan_id, librarian_id, notes)` helper in `LoanService` to centralize return business rules: locks `Item` first (`with_for_update()`), then `Loan` (`with_for_update()`), validates `issued` status (allowing overdue and dismissed loans), sets `returned_at` in UTC, and records immutable `LoanEvent`. Refactored `LoanService.return_loan` to reuse this step.
+  - Implemented `LoanService.bulk_return_loans(librarian_id, data)`:
+    - Pre-validates body keys (strict allowlist `{"loan_ids", "notes"}`).
+    - Validates `loan_ids` as non-empty list of positive integers (`isinstance(x, int) and not isinstance(x, bool) and x > 0`), rejecting floats, booleans, zero, negatives, and duplicates.
+    - Enforces batch limit: `MAX_BULK_RETURN_LIMIT = 100`.
+    - Validates optional `notes` (max 1000 characters).
+    - Processes each loan in an independent database transaction. Commits valid returns immediately (`db.session.commit()`), releasing locks. Domain failures trigger `db.session.rollback()` and append `{loan_id, reason}` to `failed_loans`.
+    - Unexpected database errors rollback the active loan, append it to `failed_loans`, preserve previously committed loans, and record remaining loans in `unprocessed_loans`.
+  - Exposed `POST /api/loans/bulk-return` in `backend/app/routes/loans.py` protected by `@librarian_required` and Flask-WTF CSRF.
+  - Authored dedicated test suite `backend/tests/test_bulk_return.py` with 16 comprehensive tests:
+    - Full success returning multiple issued, overdue, and dismissed loans.
+    - Partial success handling nonexistent, requested, already returned, and lost loans.
+    - Request validation rejections (missing body, invalid types, empty arrays, duplicate IDs, batch limit > 100, notes > 1000 chars).
+    - Unauthenticated (401), Member forbidden (403), and CSRF enforcement (400).
+    - Unexpected database crash isolation preserving committed loans and populating `unprocessed_loans`.
+    - Concurrency tests (bulk vs individual return; bulk vs mark lost).
+    - Regression test confirming individual return endpoint behavior is identical.
+  - Full test suite: 357 passed, 17 skipped offline PostgreSQL tests.
+- **Relevant Skills & Tools:**
+  - `Supabase Agent Skills`: Pessimistic row locking order (`Item` then `Loan`), transaction isolation per loan, immediate lock release, and concurrency serialization.
+  - `Superpowers`: Incremental implementation, shared domain logic refactoring without behavioral drift, and comprehensive verification before completion.
+  - `Cloudflare Security Audit`: Strict input allowlisting, payload size capping (max 100 loans), RBAC verification (`@librarian_required`), and CSRF protection.
+  - `Ruff`: Checked all modified and newly created Python files (All checks passed).
+  - `Pytest`: Executed focused bulk return tests (16 passed) and full regression suite (357 passed, 17 skipped offline PostgreSQL tests).
+- **Outcome:** Bulk loan return API and transaction handling fully implemented and verified; Decision 42 recorded; Batch 11.1 complete.
+
+## Prompt 41 — Module 11: Batch 11.2 - Individual Loan Outcomes and Error Reporting
+
+- **Prompt Title:** Module 11: Batch 11.2 - Individual Loan Outcomes and Error Reporting
+- **Context & Objective:** Standardize bulk loan return outcome reporting, introduce stable machine-readable error codes, enforce request-order preservation in results, implement robust interrupted-processing handling with HTTP 500 semantics, and verify repeated request idempotency without duplicate audit events.
+- **Key Technical Decisions & Implementations:**
+  - Standardized response payload contract: `total_requested`, `returned_count`, `failed_count`, `unprocessed_count`, `outcome`, and `results`, while preserving backward-compatible fields `returned_loans`, `failed_loans`, and `unprocessed_loans`.
+  - Preserved original request order in `results` array, ensuring exactly one outcome per submitted loan ID:
+    - `success`: `{"loan_id": ID, "outcome": "success", "status": "returned", "returned_at": ISO8601}`
+    - `failed`: `{"loan_id": ID, "outcome": "failed", "error_code": CODE, "message": MSG, "status": STATUS}`
+    - `unprocessed`: `{"loan_id": ID, "outcome": "unprocessed", "error_code": "PROCESSING_INTERRUPTED", "message": MSG}`
+    - `unknown`: `{"loan_id": ID, "outcome": "unknown", "error_code": "OUTCOME_UNKNOWN", "message": MSG}`
+  - Standardized error codes: `LOAN_NOT_FOUND`, `INVALID_LOAN_STATUS`, `LOAN_ALREADY_RETURNED`, `RETURN_CONFLICT`, `RETURN_FAILED`, `PROCESSING_INTERRUPTED`, `OUTCOME_UNKNOWN`.
+  - Reconciled overall processing outcomes:
+    - `success`: All loans returned (HTTP 200).
+    - `partial_success`: Some loans returned and others encountered business-rule failures (HTTP 200).
+    - `failed`: All attempted loans encountered confirmed failures (HTTP 200).
+    - `interrupted`: Unexpected database/network failure halted execution (HTTP 500).
+  - Exception sanitization & advisory: Raw database exceptions are not exposed to clients; server errors are logged via `logging.getLogger(__name__)`, and client is provided an explicit `advisory` to refresh loan state before retrying.
+  - Verified repeated request behavior: Repeating bulk returns with already returned loans reports `LOAN_ALREADY_RETURNED` without overwriting historical timestamps, librarian IDs, or creating duplicate `LoanEvent` records.
+  - Added 3 focused tests in `backend/tests/test_bulk_return.py` (`test_all_failed_bulk_return`, `test_uncertain_transaction_outcome_operational_error`, `test_repeated_bulk_return_idempotency_and_audit_preservation`).
+  - Targeted verification: All 19 bulk return tests passed in 10.70s; 53 targeted return tests passed in 24.34s; Ruff linter clean.
+- **Relevant Skills & Tools:**
+  - `Supabase Agent Skills`: Transaction failure isolation, exception categorization (`OperationalError` vs `IntegrityError` vs generic `SQLAlchemyError`), and committed record audit integrity.
+  - `Superpowers`: Incremental outcome reporting extension, error handling verification, and targeted regression testing.
+  - `Ruff`: Linted modified files (`backend/app/services/loan_service.py`, `backend/tests/test_bulk_return.py`).
+  - `Pytest`: Executed targeted test suite (`test_bulk_return.py` and return tests in `test_loans.py`).
+- **Outcome:** Bulk loan return individual outcome reporting and standardized error codes fully implemented and verified; Decision 43 recorded; Batch 11.2 complete.
+
+## Prompt 42 — Module 11: Batch 11.3 - Bulk Operations and Functional Verification
+
+- **Prompt Title:** Module 11: Batch 11.3 - Bulk Operations and Functional Verification
+- **Context & Objective:** Comprehensive verification of Module 11 bulk return operations, integration with equipment availability, overdue notification suppression, CSV export filtering, loan audit history, and security constraints.
+- **Key Technical Decisions & Implementations:**
+  - Extended `test_successful_bulk_return_multiple_issued_loans` in `backend/tests/test_bulk_return.py` to assert integration across:
+    - Catalogue equipment availability restoration without mutating archived flags.
+    - Omission from currently issued equipment CSV exports (`GET /api/loans/export`).
+    - Immediate removal from active overdue alerts (`GET /api/alerts/overdue`) and count badge (`GET /api/alerts/overdue/count`).
+    - Audit timeline accessibility (`GET /api/loans/<id>/timeline`), confirming `returned` event presence.
+    - Historical item loan history accessibility (`GET /api/items/<id>/loans`), confirming returned status.
+    - Preservation of previous alert dismissal records (`Loan.alert_dismissal`).
+  - Audited security posture: Librarian role restriction (`@librarian_required`), CSRF enforcement via Flask-WTF, server UTC timestamp derivation, actor identity derivation, and exception suppression.
+  - Targeted verification: All 19 tests in `test_bulk_return.py` passed in 10.70s; Ruff linter clean.
+- **Relevant Skills & Tools:**
+  - `Supabase Agent Skills`: Transaction isolation, locking, and relationship integrity verification.
+  - `Superpowers`: Systematic debugging and focused functional verification.
+  - `Cloudflare Security Audit`: Authorization, request validation, and CSRF protection review.
+  - `Ruff`: Checked modified Python files (`backend/tests/test_bulk_return.py`).
+  - `Pytest`: Executed targeted bulk return test suite (19 passed in 10.70s).
+- **Outcome:** Module 11 bulk return functionality verified across all integration touchpoints; Module 11 marked complete.
+
 ---
 
 *This document will be updated after each development prompt with the actual prompts used, their outcomes, and any AI-generated errors that were identified and corrected.*
