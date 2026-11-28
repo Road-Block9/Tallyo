@@ -909,6 +909,37 @@
 
 **Trade-offs:** Running three targeted SQL queries rather than one monolithic query slightly separates execution, but keeps query plans clean, fast, and completely free of cross-table join inflation.
 
+## Decision 46: Eight-Week Rolling Return Trends, Inclusive Display vs Exclusive DB Boundaries, and Single-Query Aggregation
+
+**Context:** Requirement 9 mandates weekly equipment return analytics for the last eight calendar weeks, including the current, potentially incomplete week. We must establish how calendar week intervals are calculated, how zero-return weeks are handled, how date boundaries are presented for user consumption versus queried in SQL, and how to query multiple rolling intervals efficiently without dialect-specific date math or separate queries per week.
+
+**Selected:**
+1. **Eight Consecutive Calendar Week Windows (UTC):**
+   - The reference timestamp (defaults to `datetime.now(timezone.utc)`) determines the current week start: Monday 00:00:00 UTC (`current_week_start = ref_time.date() - timedelta(days=ref_time.weekday())`).
+   - The eight-week window covers `[current_week_start - 7 weeks, current_week_start + 1 week)`.
+   - The array strictly contains 8 entries sorted chronologically from oldest (index 0) to current week (index 7).
+2. **Inclusive Display vs Exclusive Database Boundaries:**
+   - Display fields: `week_start` is formatted as Monday (`YYYY-MM-DD`), and `week_end` is formatted as inclusive Sunday (`YYYY-MM-DD`, computed as `w_start + timedelta(days=6)`). This matches natural human expectations for calendar weeks without ambiguous midnight timestamps.
+   - Database boundary: Filtering uses strict half-open intervals `returned_at >= :w_start AND returned_at < :w_end` (where `w_end` is the following Monday 00:00:00 UTC). This guarantees that every second of the week up to 23:59:59.999 UTC is captured without microsecond rounding anomalies.
+3. **Single SQL Aggregation Query with Zero Model Hydration:**
+   - Rather than executing 8 separate queries or relying on database-specific truncation functions (`date_trunc('week', ...)` in PostgreSQL vs `strftime('%W', ...)` in SQLite), the query constructs 8 conditional expressions in a single statement: `coalesce(sum(case((Loan.returned_at >= w_start) & (Loan.returned_at < w_end), else_=0)), 0)`.
+   - Filtered at the top level by `Loan.returned_at >= overall_start AND Loan.returned_at < overall_end`, taking full advantage of the index on `loans.returned_at`.
+   - The query returns a single row of 8 integer sums in $O(1)$ database trips with zero Python model hydration.
+4. **Current Week Parity with Dashboard KPI:**
+   - Evaluated at the same reference timestamp, the return count for week 7 (`weekly_returns[7]["return_count"]`) is identical to `returns_this_week` in `GET /api/dashboard/kpis`.
+5. **Zero-Return Weeks and Historical Equipment Integrity:**
+   - Weeks with zero equipment returns explicitly return `return_count: 0`.
+   - Counts include returns on active, archived, and lost equipment.
+6. **Role-Based Access Control:**
+   - Gated by `@librarian_required`. Unauthenticated requests return HTTP 401 Unauthorized; Member requests return HTTP 403 Forbidden.
+
+**Rejected alternatives:**
+- **Executing 8 sequential count queries (N=8 queries):** Incurs unnecessary network roundtrips to the database.
+- **Using SQL `date_trunc` / `GROUP BY`:** Incompatible across PostgreSQL and SQLite during local testing, and skips weeks with zero returns unless complex `generate_series` calendar joins are used.
+- **Frontend-only aggregation:** Requires transmitting raw loan records to clients, violating data minimality and leaking operational history.
+
+**Trade-offs:** Generating 8 `case()` expressions in SQLAlchemy produces a slightly wider SQL query, but executes in a single sub-millisecond database roundtrip and guarantees full cross-database compatibility with zero empty-bucket gaps.
+
 ---
 
 *Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*

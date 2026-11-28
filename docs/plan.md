@@ -458,6 +458,17 @@
   - Targeted verification: 7 passed in 4.83s (14 dashboard tests passed in 6.61s); Ruff clean.
   - Duration: ~15 minutes.
 
+- **Batch 12.3 Progress:**
+  - Implemented `DashboardService.get_return_trends` in `backend/app/services/dashboard_service.py` calculating 8 consecutive calendar week intervals in UTC.
+  - Implemented single-query aggregation via 8 conditional `coalesce(sum(case(...)), 0)` clauses filtered by `Loan.returned_at` range, executing in $O(1)$ database trips with zero model hydration.
+  - Formatted `weekly_returns` with Monday `week_start` and inclusive Sunday `week_end` (`YYYY-MM-DD`).
+  - Guaranteed exact numerical parity between week 7 count and `returns_this_week` KPI.
+  - Handled zero-return weeks with `return_count: 0` and included returns across active, archived, and lost items.
+  - Implemented Librarian-restricted endpoint `GET /api/dashboard/return-trends` in `backend/app/routes/dashboard.py`.
+  - Authored dedicated test suite `backend/tests/test_dashboard_return_trends.py` with 7 comprehensive tests (empty database zeros, auth/RBAC, 8-week bucket placement, exclusion outside 8-week window, current week parity with KPI, cross-year/month boundaries, and archived item returns).
+  - Targeted verification: All 7 tests passed in 3.00s; Ruff clean.
+  - Duration: ~15 minutes.
+
 ## Session 5: Frontend Integration
 
 ### Module 13 — Frontend Integration with APIs

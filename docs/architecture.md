@@ -369,6 +369,26 @@ Provides granular inventory and lifecycle distribution analytics:
 4. **Query Performance:**
    - Entire breakdown endpoint executes in exactly 3 targeted SQL queries.
 
+### Dashboard Weekly Return Trends (Module 12 - Batch 12.3)
+
+Provides chronological operational equipment return velocity over eight rolling calendar weeks:
+1. **Endpoint & Access Control:**
+   - `GET /api/dashboard/return-trends`: Protected by `@librarian_required`.
+   - Unauthenticated requests return HTTP 401; Members return HTTP 403 Forbidden.
+2. **Weekly Interval Calculation:**
+   - Evaluates exactly 8 calendar weeks ending in the current week (indexes 0 to 7).
+   - Week 7 represents the current, potentially incomplete week.
+   - Week 0 represents the calendar week 7 weeks prior to the current week.
+   - Monday 00:00:00 UTC marks the start of each weekly interval.
+   - Response payload represents `week_start` (Monday `YYYY-MM-DD`) and `week_end` (inclusive Sunday `YYYY-MM-DD`).
+3. **Database Query Efficiency & Cross-Dialect Portability:**
+   - Computes all 8 weekly counts in a single database roundtrip using 8 conditional `coalesce(sum(case(...)), 0)` aggregations on `Loan.returned_at`.
+   - Uses Python `timedelta` date boundaries to filter `returned_at >= overall_start AND returned_at < overall_end`, avoiding dialect-specific date truncation functions (`date_trunc` vs `strftime`).
+   - Guarantees zero-return weeks are populated with `return_count: 0`.
+   - Current week return count strictly matches `returns_this_week` in `GET /api/dashboard/kpis`.
+4. **Data Scope:**
+   - Returns on both active and archived items are included in historical trends.
+
 ## Deliberately Excluded
 
 The following are explicitly out of scope unless authorized:

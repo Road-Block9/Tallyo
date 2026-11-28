@@ -24,3 +24,13 @@ def get_dashboard_breakdowns():
     if error_resp:
         return jsonify(error_resp), status_code
     return jsonify(data), status_code
+
+
+@dashboard_bp.route("/return-trends", methods=["GET"])
+@librarian_required
+def get_dashboard_return_trends():
+    """Retrieve eight-week equipment return trends (Librarian-only)."""
+    data, error_resp, status_code = DashboardService.get_return_trends()
+    if error_resp:
+        return jsonify(error_resp), status_code
+    return jsonify(data), status_code

@@ -171,3 +171,84 @@ class DashboardService:
             "unassigned_items": int(unassigned_items),
         }
         return result, None, 200
+
+    @staticmethod
+    def get_return_trends(
+        reference_time: datetime | None = None,
+    ) -> tuple[dict | None, dict | None, int]:
+        """Calculate weekly equipment return counts for the last 8 calendar weeks dynamically from PostgreSQL.
+
+        Rules:
+        - UTC consistently.
+        - Monday is the beginning of each calendar week (inclusive 00:00:00).
+        - Includes the current week and 7 preceding weeks (exactly 8 weeks).
+        - Chronologically ordered from oldest week to newest (current week).
+        - Uses loan returned_at timestamp.
+        - Counts only loans with status == 'returned' (including individual, bulk, and archived equipment returns).
+        - Display week_end is inclusive Sunday date (YYYY-MM-DD); database boundary is exclusive next Monday.
+        - Weeks with zero returns are included with return_count: 0.
+
+        Returns:
+            tuple[data, error_dict, status_code]
+        """
+        ref = reference_time or datetime.now(UTC)
+        if ref.tzinfo is None:
+            ref = ref.replace(tzinfo=UTC)
+
+        # Current week's Monday at 00:00:00 UTC
+        current_week_start = (ref - timedelta(days=ref.weekday())).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
+
+        # Build 8 weekly intervals from oldest (7 weeks ago) to newest (current week)
+        week_windows: list[tuple[datetime, datetime]] = []
+        for i in range(7, -1, -1):
+            w_start = current_week_start - timedelta(weeks=i)
+            w_end = w_start + timedelta(days=7)
+            week_windows.append((w_start, w_end))
+
+        overall_start = week_windows[0][0]
+        overall_end = week_windows[-1][1]
+
+        # Single combined aggregate query for all 8 weekly buckets
+        case_cols = [
+            func.coalesce(
+                func.sum(
+                    case(
+                        (
+                            (Loan.status == "returned")
+                            & (Loan.returned_at >= w_start)
+                            & (Loan.returned_at < w_end),
+                            1,
+                        ),
+                        else_=0,
+                    )
+                ),
+                0,
+            ).label(f"w_{idx}")
+            for idx, (w_start, w_end) in enumerate(week_windows)
+        ]
+
+        row = (
+            db.session.query(*case_cols)
+            .filter(
+                Loan.status == "returned",
+                Loan.returned_at >= overall_start,
+                Loan.returned_at < overall_end,
+            )
+            .one()
+        )
+
+        weekly_returns = []
+        for idx, (w_start, _w_end) in enumerate(week_windows):
+            count_val = int(getattr(row, f"w_{idx}"))
+            week_end_date = w_start + timedelta(days=6)
+            weekly_returns.append(
+                {
+                    "week_start": w_start.strftime("%Y-%m-%d"),
+                    "week_end": week_end_date.strftime("%Y-%m-%d"),
+                    "return_count": count_val,
+                }
+            )
+
+        return {"weekly_returns": weekly_returns}, None, 200

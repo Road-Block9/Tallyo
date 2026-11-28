@@ -577,6 +577,28 @@ This document records actual AI-assisted development prompts in chronological or
   - `Pytest`: Executed targeted test suite (7 passed in 4.83s).
 - **Outcome:** Dashboard breakdown analytics fully implemented and verified; Decision 45 recorded; Batch 12.2 complete.
 
+## Prompt 45 — Module 12: Batch 12.3 - Weekly Return Trends
+
+- **Prompt Title:** Module 12: Batch 12.3 - Weekly Return Trends
+- **Context & Objective:** Implement Librarian-only weekly equipment return trends endpoint (`GET /api/dashboard/return-trends`), computing return counts dynamically for the last eight calendar weeks in UTC (including the current week) using a single optimized SQL query without stored counters, table scans, or client-side aggregation.
+- **Key Technical Decisions & Implementations:**
+  - Implemented `DashboardService.get_return_trends(reference_time=None)` in `backend/app/services/dashboard_service.py`:
+    - Evaluated 8 consecutive calendar week intervals spanning `[current_week_start - 7 weeks, current_week_start + 1 week)` where Monday 00:00:00 UTC is week start.
+    - Single SQL aggregate query using 8 conditional `coalesce(sum(case(...)), 0)` expressions on `Loan.returned_at`, filtered by `overall_start` and `overall_end` index bounds.
+    - Formatted `weekly_returns` chronologically (index 0 oldest to index 7 current), reporting `week_start` (Monday `YYYY-MM-DD`), `week_end` (inclusive Sunday `YYYY-MM-DD`), and `return_count` (integer >= 0).
+    - Verified strict numerical parity between week 7 count and `returns_this_week` from `GET /api/dashboard/kpis`.
+    - Included returns on active, archived, and lost items; zero-return weeks return count 0.
+  - Implemented `GET /api/dashboard/return-trends` in `backend/app/routes/dashboard.py` gated by `@librarian_required` (401 unauthenticated, 403 Member).
+  - Authored dedicated test suite `backend/tests/test_dashboard_return_trends.py` with 7 comprehensive tests.
+  - Targeted verification: All 7 tests passed in 3.00s; Ruff clean.
+- **Relevant Skills & Tools:**
+  - `Supabase Agent Skills`: PostgreSQL date-based aggregation, range index filtering, and multi-bucket single-query optimization.
+  - `Superpowers`: Incremental implementation, error handling, and focused verification.
+  - `Cloudflare Security Audit`: RBAC verification (`@librarian_required`) and data exposure prevention.
+  - `Ruff`: Checked modified Python files (`dashboard_service.py`, `dashboard.py`, `test_dashboard_return_trends.py`).
+  - `Pytest`: Executed targeted test suite (7 passed in 3.00s).
+- **Outcome:** Weekly return trends endpoint fully implemented and verified; Decision 46 recorded; Batch 12.3 complete.
+
 ---
 
 *This document will be updated after each development prompt with the actual prompts used, their outcomes, and any AI-generated errors that were identified and corrected.*
