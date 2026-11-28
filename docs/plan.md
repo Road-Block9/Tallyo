@@ -51,12 +51,18 @@
 
 ### Module 2 — Database Schema and Models
 - **Scope:** PostgreSQL database design, SQLAlchemy models, relationships, foreign keys, check constraints, partial unique index for single-open-loan, database-level audit immutability, Alembic migrations.
-- **Status:** 🟡 In Progress (Batch 2.1 database configuration established; awaiting PostgreSQL host setup)
+- **Status:** 🟡 In Progress (Batches 2.1 and 2.2 complete; Batch 2.3 loan/audit models up next)
 - **Estimated time:** 45–60 minutes
 - **Batch 2.1 Progress:**
   - Configured Flask-SQLAlchemy and Flask-Migrate integration.
   - Enforced development (`tallyo_dev`) and testing (`tallyo_test`) database isolation with automated tests.
   - Created `flask check-db` command executing `SELECT 1`.
+  - Duration: ~15 minutes.
+- **Batch 2.2 Progress:**
+  - Implemented `User` model with `BigInteger` PK, unique email, role check constraint, and Flask-Login compatibility.
+  - Implemented `Item` model with dual archive tracking (`is_archived` + `archived_at`), globally unique code, and free-text category.
+  - Implemented `item_custodians` association table with composite PK and foreign key indexing.
+  - Consulted Supabase PostgreSQL best practices; verified with Ruff and 11 Pytest tests.
   - Duration: ~15 minutes.
 
 ### Module 3 — Authentication and Role Permissions

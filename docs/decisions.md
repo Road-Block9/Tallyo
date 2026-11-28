@@ -120,6 +120,22 @@
 
 **Trade-offs:** Requires an explicit route guard in Flask (`serve_frontend` checks `path.startswith('api')` and `app.errorhandler(404)` checks `request.path.startswith('/api')`), but completely eliminates accidental HTML leakage to API consumers.
 
+## Decision 11: Dual Archive Tracking Pattern and BigInteger Primary Keys
+
+**Context:** Requirement 2 dictates that catalogue items can be archived and restored, and excluded from default views without deleting associated loan history.
+
+**Selected:**
+1. **Dual archive tracking:** An indexed boolean `is_archived` (default `False`) paired with a nullable timestamp `archived_at` (`TIMESTAMPTZ`).
+2. **BigInteger primary keys:** Standardizing on 64-bit integer identifiers across `users` and `items` in accordance with Supabase PostgreSQL best practices.
+3. **Explicit foreign key indexing:** Adding an index on `item_custodians.user_id` to complement the composite primary key `(item_id, user_id)`.
+
+**Rejected alternatives:**
+- **Soft deletion via `deleted_at` only:** While common, querying `WHERE deleted_at IS NULL` performs poorer than boolean filtering on partial/B-tree indexes, and "archived" has distinct domain meaning from "deleted".
+- **Separate archived items table:** Moving archived items to an archive table breaks foreign keys from historical loans and adds unnecessary schema duplication.
+- **Standard 32-bit Integer PKs:** Prone to eventual sequence exhaustion in relational systems; modern Postgres best practices recommend `BigInteger`.
+
+**Trade-offs:** Stores both a boolean flag and a timestamp (minor storage overhead), but optimizes read query speed for the dominant query pattern (active catalogue browsing) while preserving full auditability of when archival occurred.
+
 ---
 
 *Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*

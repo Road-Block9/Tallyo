@@ -66,6 +66,14 @@ This document records actual AI-assisted development prompts in chronological or
 - **Scope restrictions:** No models, no tables, no migrations, no auth, no frontend changes.
 - **Outcome:** Flask-SQLAlchemy and Flask-Migrate integrated into app factory. Configuration isolation tests added and verified in Pytest. `flask check-db` CLI command implemented. Inspected system and identified that PostgreSQL 16 server is not currently running/installed on port 5432. Stopped to report prerequisite as instructed.
 
+### Prompt 11: Module 2 Batch 2.2 — User, Item and Custodian Models
+- **Purpose:** Implement `User`, `Item`, and `item_custodians` models following PostgreSQL best practices, Flask-Login requirements, and established business rules.
+- **Skills Invoked:**
+  - `supabase-postgres-best-practices`: Applied rules from `schema-constraints.md`, `schema-data-types.md`, and `schema-foreign-key-indexes.md` (BigInteger PKs, TIMESTAMPTZ, explicit foreign key index on `item_custodians.user_id`, check constraint for user roles).
+  - `superpowers`: Followed focused incremental design and unit-level model verification.
+  - `Ruff`: Checked and formatted modified Python files; resolved import sorting, alias modernizations, and shadowing quirks.
+- **Outcome:** Models implemented in `backend/app/models/` (`user.py`, `item.py`, `custodian.py`), registered in application factory, verified with Ruff linter, and tested with 5 new model unit tests in Pytest (11 total passing).
+
 ## AI Errors and Corrections
 
 - **Sandbox Network Restriction During Package Installation:** The initial execution of `pip install` in the default sandbox failed with `Errno 11001 getaddrinfo failed` because the sandbox blocks external network calls. Identified as standard sandbox security behavior; resolved by running the dependency installation with network access enabled as per development environment guidelines.

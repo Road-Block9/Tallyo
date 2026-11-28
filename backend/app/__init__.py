@@ -1,10 +1,11 @@
 import os
 from pathlib import Path
+
 import click
 from flask import Flask, jsonify, request, send_from_directory
-from flask_sqlalchemy import SQLAlchemy
-from flask_migrate import Migrate
 from flask_login import LoginManager
+from flask_migrate import Migrate
+from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
 
 from app.config import config_by_name
@@ -34,6 +35,9 @@ def create_app(config_name=None):
     migrate.init_app(app, db)
     login_manager.init_app(app)
     csrf.init_app(app)
+
+    # Import models so SQLAlchemy metadata is registered for migrations and queries
+    from app import models as _models  # noqa: F401
 
     # Register CLI commands for database connectivity verification
     @app.cli.command("check-db")

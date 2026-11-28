@@ -1,4 +1,6 @@
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+
 from app import db
 
 
@@ -14,5 +16,7 @@ def check_db_connection():
             if result == 1:
                 return True, "Database connection successful (SELECT 1 returned 1)."
             return False, f"Unexpected query result: {result}"
-    except Exception as exc:
+    except SQLAlchemyError as exc:
         return False, f"Database connection failed: {exc}"
+    except OSError as exc:
+        return False, f"Database network error: {exc}"

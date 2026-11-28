@@ -1,3 +1,2 @@
-from flask import Blueprint
+"""Routes package for Tallyo backend blueprints."""
 
-# Routes package

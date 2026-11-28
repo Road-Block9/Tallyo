@@ -21,64 +21,58 @@ Tallyo uses PostgreSQL 16 with six tables. All timestamps are stored in UTC. Ove
 
 ### users
 
-Stores user accounts and authentication credentials.
+Stores user accounts, credentials, and role assignments.
 
-| Column | Type | Constraints | Notes |
-|--------|------|-------------|-------|
-| *To be defined in Batch 1.2* | | | |
+| Column | Type | Nullable | Constraints & Indexes | Description |
+|---|---|---|---|---|
+| `id` | `BIGINT` | No | Primary Key, Autoincrement | Unique account identifier |
+| `email` | `VARCHAR(255)` | No | Unique, Index | Normalized user email address |
+| `password_hash` | `VARCHAR(255)` | No | | Secure password hash (Werkzeug) |
+| `role` | `VARCHAR(20)` | No | Check: `role IN ('librarian', 'member')` | Single role restriction |
+| `created_at` | `TIMESTAMPTZ` | No | Default: `now()` (UTC) | Account creation timestamp |
 
-**Planned columns:** id, email, password hash, role, timestamps.
+**Integrity & Rules:**
+- **Database-enforced:** Primary key, unique email, non-nullable credentials, check constraint restricting role to `librarian` or `member`.
+- **Application-enforced (future):** Case-insensitive email normalization on input, password hashing prior to persistence, self-registration restricted exclusively to the `member` role.
 
-**Key rules:**
-- Email must be unique.
-- Role is either `librarian` or `member` (enforced by CHECK constraint).
-- Public registration always creates members. Librarians are provisioned via CLI.
+---
 
 ### items
 
-Stores catalogue equipment entries.
+Stores catalogue equipment items.
 
-| Column | Type | Constraints | Notes |
-|--------|------|-------------|-------|
-| *To be defined in Batch 1.2* | | | |
+| Column | Type | Nullable | Constraints & Indexes | Description |
+|---|---|---|---|---|
+| `id` | `BIGINT` | No | Primary Key, Autoincrement | Unique item identifier |
+| `title` | `VARCHAR(255)` | No | Index | Equipment name/title (duplicates allowed) |
+| `category` | `VARCHAR(100)` | No | Index | Free-text category (duplicates allowed) |
+| `code` | `VARCHAR(50)` | No | Unique, Index | Globally unique identifying code |
+| `is_archived` | `BOOLEAN` | No | Default: `false`, Index | Fast boolean filter for active catalogue |
+| `archived_at` | `TIMESTAMPTZ` | Yes | | Exact UTC timestamp of item archival |
+| `created_at` | `TIMESTAMPTZ` | No | Default: `now()` (UTC) | Record creation timestamp |
+| `updated_at` | `TIMESTAMPTZ` | No | Default: `now()`, on-update `now()` | Last record update timestamp |
 
-**Planned columns:** id, title, category, code, archived status, timestamps.
+**Integrity & Rules:**
+- **Database-enforced:** Primary key, globally unique code across all items (active and archived), non-nullable required fields.
+- **Application-enforced (future):** Excluding archived items from default catalogue listings (`WHERE is_archived = false`), preserving loan history upon archival, automatic archival when a loan transitions to `Lost`. Availability is explicitly computed from loan records, not persisted as a redundant column.
 
-**Key rules:**
-- Identifying code must be globally unique, including archived items.
-- Multiple items may share the same title or category.
-- Categories are free-text (no separate categories table).
-- Archiving preserves all associated loan history.
-
-### loans
-
-Stores loan records and lifecycle state.
-
-| Column | Type | Constraints | Notes |
-|--------|------|-------------|-------|
-| *To be defined in Batch 1.2* | | | |
-
-**Planned columns:** id, item reference, borrower reference, status, requested date, due date, lifecycle timestamps.
-
-**Key rules:**
-- Status persists only: `requested`, `issued`, `returned`, `lost`.
-- Overdue is computed from `status = 'issued'` and `due_date < NOW()`.
-- Maximum one open loan (`requested` or `issued`) per item, enforced by partial unique index.
-- Due date is set at issuance, nullable for requested loans.
-- Requested date is server-generated.
+---
 
 ### item_custodians
 
-Association table for the many-to-many relationship between items and librarian users.
+Association table implementing the many-to-many relationship between catalogue items and librarian custodians.
 
-| Column | Type | Constraints | Notes |
-|--------|------|-------------|-------|
-| *To be defined in Batch 1.2* | | | |
+| Column | Type | Nullable | Constraints & Indexes | Description |
+|---|---|---|---|---|
+| `item_id` | `BIGINT` | No | FK → `items.id` ON DELETE CASCADE, Composite PK | Reference to catalogue item |
+| `user_id` | `BIGINT` | No | FK → `users.id` ON DELETE CASCADE, Composite PK, Index | Reference to librarian user |
+| `assigned_at` | `TIMESTAMPTZ` | No | Default: `now()` (UTC) | Custodianship assignment timestamp |
 
-**Key rules:**
-- No duplicate assignments (composite unique constraint).
-- Only librarians can be custodians (application-level validation).
-- Custodianship is informational; does not restrict permissions.
+**Integrity & Rules:**
+- **Database-enforced:** Composite primary key `(item_id, user_id)` preventing duplicate custodian assignments; foreign keys with cascading deletions; explicit B-tree index on `user_id` for fast reverse queries (Supabase FK indexing best practice).
+- **Application-enforced (future):** Validating that any user assigned as a custodian holds the `librarian` role before persisting the assignment.
+
+---
 
 ### loan_events
 
