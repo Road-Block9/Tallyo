@@ -292,6 +292,55 @@
 
 **Trade-offs:** Checking open loans adds a fast indexed query (`item_id` index on `loans`) prior to archival, but guarantees business process integrity.
 
+## Decision 22: Item-Level Row Locking and Concurrency Protection for Mutations
+
+**Context:** Batch 4.3 reviews catalogue endpoints in preparation for Module 5 (Loan Management). When multiple users or background operations concurrently attempt to request loans, issue loans, or archive items, race conditions (check-then-act) can cause inconsistencies (e.g., an item being archived while simultaneously being issued on loan, or double-booking an item).
+
+**Selected:**
+1. Apply explicit row-level locking (`SELECT ... FOR UPDATE` via `with_for_update()`) on all mutating operations in `ItemService` (`update_item`, `archive_item`, `restore_item`).
+2. Establish the requirement that future loan services (Module 5) will acquire row-level locks on target `Item` records before checking availability or altering status.
+3. Keep read-only queries (`get_item_by_id`, `list_items`) non-blocking (`db.session.get(Item, item_id)`), ensuring reads do not block on concurrent writes and writes do not lock read-only catalog browsing.
+
+**Rejected alternatives:**
+- **Relying solely on application-level checks without database locks:** Vulnerable to race conditions under concurrent requests where two requests check open loans before either commits.
+- **Table-level locking (`LOCK TABLE items IN EXCLUSIVE MODE`):** Severe performance bottleneck that blocks all readers and writes across the entire catalogue.
+- **External distributed locks (e.g., Redis Redlock):** Adds unnecessary architectural complexity and external dependencies violating technical constraints.
+
+**Trade-offs:** `with_for_update()` introduces brief serialized locks on specific item rows during active transactions, but guarantees atomicity and consistency in PostgreSQL (and is fully compatible with SQLite in-memory tests).
+
+## Decision 23: Pessimistic Row-Level Locking and Atomic Audit Trail for Loan Creation
+
+**Context:** Batch 5.1 implements Member loan requests (`POST /api/loans`). The system must enforce that an item can never have more than one open loan (`requested` or `issued`), prevent race conditions (such as concurrent requests for the same item or requesting an item while it is being archived), and create an audit event.
+
+**Selected:**
+1. **Pessimistic Row-Level Locking:** In `LoanService.request_loan`, acquire an exclusive row lock on the target `Item` row using `db.session.query(Item).filter_by(id=item_id).with_for_update().first()` within the transaction prior to inspecting archive status or open loans.
+2. **Dual-Layer Concurrency Defense:** Pair the row-level lock with PostgreSQL's partial unique index `uq_loans_one_open_per_item` on `(item_id) WHERE status IN ('requested', 'issued')`. If two concurrent requests race, the first locks the row and completes, while the second either reads the updated open loan and returns HTTP 409 Conflict gracefully, or trips the database partial unique index on commit and returns HTTP 409 Conflict without unhandled exceptions.
+3. **Atomic Audit Trail Recording:** The initial `Loan` record (status: `requested`) and its corresponding `LoanEvent` (type: `requested`, actor: `current_user.id`) are inserted in the exact same database transaction. If audit event creation fails, the entire transaction is rolled back, guaranteeing zero partial or orphaned records.
+4. **Anti-Enumeration Ownership Protection:** On `GET /api/loans/<loan_id>`, if an authenticated Member requests a loan belonging to another Member, return HTTP 404 Not Found instead of HTTP 403 Forbidden. This prevents malicious members from probing for the existence of other users' loans.
+
+**Rejected alternatives:**
+- **Application-only check without row locking:** Vulnerable to classic check-then-act race conditions where two simultaneous requests check availability and both proceed to insert.
+- **Optimistic concurrency control with version column:** Excessive rollback and retry churn on high-demand catalogue items.
+- **Returning HTTP 403 on cross-member loan access:** Leaks whether a given loan ID exists.
+
+**Trade-offs:** Brief transaction serialization on the specific `Item` row under contention, but guarantees absolute integrity with zero external infrastructure.
+
+## Decision 24: Dynamic Catalogue Availability Derived from Open Loan Records
+
+**Context:** The catalogue retrieval endpoints (`GET /api/items` and `GET /api/items/<id>`) must inform users whether an equipment item is available for borrowing. Requirement 2 and Requirement 4 mandate that availability must not be stored as a redundant column on the `items` table, while Requirement 8 dictates avoiding N+1 queries and exposing borrower information.
+
+**Selected:**
+1. **Single-Query Availability Lookup in Listings:** In `ItemService.get_items`, retrieve all item IDs with active open loans (`requested` or `issued`) using a single indexed query (`db.session.query(Loan.item_id).filter(Loan.status.in_(["requested", "issued"])).all()`). Availability is computed in-memory per item: `is_available = (not item.is_archived) and (item.id not in open_loan_item_ids)`.
+2. **Individual Item Availability:** In `ItemService.get_item_by_id`, execute a single fast `EXISTS` check on open loans for that item ID.
+3. **Zero Data Desynchronization:** Eliminates the possibility of state drift between a persisted item flag and actual loan records.
+4. **Privacy Preservation:** Catalogue responses expose only boolean `is_available: true/false`, never leaking borrower identities or active loan details to browsing members.
+
+**Rejected alternatives:**
+- **Persisting an `is_available` boolean column on `items`:** Vulnerable to desynchronization when loans are requested, issued, returned, or marked lost across concurrent transactions.
+- **Querying open loans in a loop per item:** Creates an N+1 query performance bottleneck.
+
+**Trade-offs:** Adds one lightweight index query on catalogue listings, but ensures 100% data consistency and eliminates N+1 latency.
+
 ---
 
 *Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*

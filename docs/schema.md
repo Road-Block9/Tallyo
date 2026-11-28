@@ -95,12 +95,13 @@ Stores equipment loan lifecycle records.
 **Integrity & Rules:**
 - **Database-enforced:**
   - Check constraint: `ck_loans_status` restricting status to `requested`, `issued`, `returned`, `lost`.
-  - **Partial Unique Index:** `uq_loans_one_open_per_item` on `(item_id) WHERE status IN ('requested', 'issued')`. Guarantees that at most one open loan can exist per catalogue item at any time, even under concurrent requests.
+  - **Partial Unique Index:** `uq_loans_one_open_per_item` on `(item_id) WHERE status IN ('requested', 'issued')`. Guarantees that at most one open loan can exist per catalogue item at any time, even under concurrent requests. Configured with both `postgresql_where` and `sqlite_where` to enforce this rule in both production PostgreSQL and test SQLite environments.
   - Foreign keys protect historical loan integrity with `ON DELETE RESTRICT`.
   - B-tree indexes on `borrower_id` and `item_id` for fast user loan views and item loan history lookups.
 - **Computed (not persisted):**
   - `is_overdue`: `status == 'issued' AND due_date < now()`. An overdue flag is never stored in the database to prevent synchronization anomalies.
-- **Application-enforced (future):** Enforcing valid state transitions (`requested → issued → returned | lost`), validating future due date at issuance, and automatically archiving the associated catalogue item when transitioning to `lost`.
+  - `is_available` (Catalogue Items): `(NOT item.is_archived) AND (item.id NOT IN open_loans)`. Evaluated dynamically during catalogue retrieval using an indexed lookup of open loans (`status IN ('requested', 'issued')`), eliminating N+1 queries without redundant persisted flags.
+- **Application-enforced (Batch 5.1+):** Enforcing valid state transitions (`requested → issued → returned | lost`), pessimistic row locking on `Item` before loan creation, validating future due date at issuance, and automatically archiving the associated catalogue item when transitioning to `lost`.
 
 ---
 

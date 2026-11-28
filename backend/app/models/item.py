@@ -58,14 +58,15 @@ class Item(db.Model):
         self.archived_at = None
         self.updated_at = datetime.now(UTC)
 
-    def to_dict(self):
-        """Serialize catalogue item to dictionary."""
+    def to_dict(self, is_available: bool | None = None):
+        """Serialize catalogue item to dictionary with derived lending availability."""
         return {
             "id": self.id,
             "title": self.title,
             "category": self.category,
             "code": self.code,
             "is_archived": self.is_archived,
+            "is_available": is_available if is_available is not None else not self.is_archived,
             "archived_at": self.archived_at.isoformat() if self.archived_at else None,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,

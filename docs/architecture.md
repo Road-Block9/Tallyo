@@ -160,6 +160,22 @@ Tallyo is a **Layered Modular Monolith** — a full-stack web application consis
 - **Session Cookies:**
   - Configured per environment (`SESSION_COOKIE_HTTPONLY=True`, `SESSION_COOKIE_SAMESITE="Lax"`, `SESSION_COOKIE_SECURE=True` in production).
 
+## Concurrency and Row-Level Locking Strategy
+
+To safeguard transactional integrity across concurrent catalogue and loan operations without external distributed locks or queue systems, Tallyo utilizes PostgreSQL pessimistic row-level locking:
+1. **Mutating Catalogue Operations:**
+   - In `ItemService.update_item`, `archive_item`, and `restore_item`, the target item record is fetched using `db.session.query(Item).filter_by(id=item_id).with_for_update().first()`.
+   - This places an exclusive row lock (`SELECT ... FOR UPDATE`) inside the database transaction, preventing concurrent race conditions between item archival/modification and loan transactions (Module 5).
+2. **Item-Level Locking for Loan Services (Module 5):**
+   - Loan creation (`POST /api/loans`) and subsequent loan transitions (`POST /api/loans/<id>/issue`, `return`, `lost`) acquire row-level locks on the target `Item` (`with_for_update()`) before validating availability or active loan constraints.
+   - This eliminates the classic double-booking / check-then-act race window without locking whole tables.
+   - Dual-layer protection: The row lock serializes operations in application transactions, and the database partial unique index (`uq_loans_one_open_per_item`) guarantees storage-level constraint enforcement.
+3. **Atomic Audit Trail Recording:**
+   - Loan creation and its corresponding initial `LoanEvent` (type: `requested`) are recorded within the same database transaction.
+   - If event recording fails, the transaction is rolled back completely, leaving no orphan loan records.
+4. **Non-Blocking Read Operations:**
+   - Read operations (`GET /api/items`, `GET /api/items/<id>`, `GET /api/loans`, `GET /api/loans/<id>`) execute standard non-locking `SELECT` statements (`db.session.get()`, `joinedload()`), maintaining high throughput and avoiding unnecessary lock contention.
+
 ## Deliberately Excluded
 
 The following are explicitly out of scope unless authorized:

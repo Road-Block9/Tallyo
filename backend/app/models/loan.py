@@ -59,12 +59,13 @@ class Loan(db.Model):
             "status IN ('requested', 'issued', 'returned', 'lost')",
             name="ck_loans_status",
         ),
-        # Partial unique index enforcing max 1 open loan per item in PostgreSQL
+        # Partial unique index enforcing max 1 open loan per item in PostgreSQL and SQLite
         Index(
             "uq_loans_one_open_per_item",
             "item_id",
             unique=True,
             postgresql_where=text("status IN ('requested', 'issued')"),
+            sqlite_where=text("status IN ('requested', 'issued')"),
         ),
     )
 
@@ -98,6 +99,39 @@ class Loan(db.Model):
     def is_open(self):
         """True if the loan is in an active non-terminal state (requested or issued)."""
         return self.status in ("requested", "issued")
+
+    def to_dict(self):
+        """Serialize loan record to dictionary."""
+        borrower_info = {"id": self.borrower_id}
+        if self.borrower:
+            borrower_info["email"] = self.borrower.email
+
+        item_info = None
+        if self.item:
+            item_info = {
+                "id": self.item.id,
+                "title": self.item.title,
+                "code": self.item.code,
+                "category": self.item.category,
+                "is_archived": self.item.is_archived,
+            }
+
+        return {
+            "id": self.id,
+            "item_id": self.item_id,
+            "item": item_info,
+            "borrower_id": self.borrower_id,
+            "borrower": borrower_info,
+            "status": self.status,
+            "is_overdue": self.is_overdue,
+            "requested_at": self.requested_at.isoformat() if self.requested_at else None,
+            "issued_at": self.issued_at.isoformat() if self.issued_at else None,
+            "due_date": self.due_date.isoformat() if self.due_date else None,
+            "returned_at": self.returned_at.isoformat() if self.returned_at else None,
+            "lost_at": self.lost_at.isoformat() if self.lost_at else None,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
 
     def __repr__(self):
         return f"<Loan {self.id}: Item {self.item_id} -> User {self.borrower_id} ({self.status})>"

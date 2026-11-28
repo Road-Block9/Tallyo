@@ -102,7 +102,7 @@ class ItemService:
         try:
             db.session.add(item)
             db.session.commit()
-            return item.to_dict(), None, 201
+            return item.to_dict(is_available=True), None, 201
         except IntegrityError:
             db.session.rollback()
             return (
@@ -145,7 +145,21 @@ class ItemService:
 
         # Deterministic ordering by ID ascending
         items = query.order_by(Item.id.asc()).all()
-        return [item.to_dict() for item in items], None, 200
+
+        # Efficient single query to identify all items currently on open loan (avoids N+1)
+        open_loan_item_ids = {
+            row[0]
+            for row in db.session.query(Loan.item_id)
+            .filter(Loan.status.in_(["requested", "issued"]))
+            .all()
+        }
+        items_data = [
+            item.to_dict(
+                is_available=(not item.is_archived and item.id not in open_loan_item_ids)
+            )
+            for item in items
+        ]
+        return items_data, None, 200
 
     @staticmethod
     def get_item_by_id(
@@ -160,7 +174,13 @@ class ItemService:
         if item.is_archived and user_role != "librarian":
             return None, {"error": "Not Found", "message": "Item not found."}, 404
 
-        return item.to_dict(), None, 200
+        has_open_loan = (
+            db.session.query(Loan.id)
+            .filter(Loan.item_id == item.id, Loan.status.in_(["requested", "issued"]))
+            .first()
+            is not None
+        )
+        return item.to_dict(is_available=(not item.is_archived and not has_open_loan)), None, 200
 
     @staticmethod
     def update_item(item_id: int, data: dict) -> tuple[dict | None, dict | None, int]:
@@ -168,7 +188,12 @@ class ItemService:
         if not isinstance(data, dict):
             return None, {"error": "Bad Request", "message": "JSON body required."}, 400
 
-        item = db.session.get(Item, item_id)
+        item = (
+            db.session.query(Item)
+            .filter_by(id=item_id)
+            .with_for_update()
+            .first()
+        )
         if not item:
             return None, {"error": "Not Found", "message": "Item not found."}, 404
 
@@ -279,7 +304,13 @@ class ItemService:
 
         try:
             db.session.commit()
-            return item.to_dict(), None, 200
+            has_open_loan = (
+                db.session.query(Loan.id)
+                .filter(Loan.item_id == item.id, Loan.status.in_(["requested", "issued"]))
+                .first()
+                is not None
+            )
+            return item.to_dict(is_available=(not item.is_archived and not has_open_loan)), None, 200
         except IntegrityError:
             db.session.rollback()
             return (
@@ -298,12 +329,17 @@ class ItemService:
     @staticmethod
     def archive_item(item_id: int) -> tuple[dict | None, dict | None, int, str | None]:
         """Archive a catalogue item if it has no active or requested loans."""
-        item = db.session.get(Item, item_id)
+        item = (
+            db.session.query(Item)
+            .filter_by(id=item_id)
+            .with_for_update()
+            .first()
+        )
         if not item:
             return None, {"error": "Not Found", "message": "Item not found."}, 404, None
 
         if item.is_archived:
-            return item.to_dict(), None, 200, "Item is already archived."
+            return item.to_dict(is_available=False), None, 200, "Item is already archived."
 
         # Check for open loans (requested or issued)
         open_loan = Loan.query.filter(
@@ -325,7 +361,13 @@ class ItemService:
 
         try:
             db.session.commit()
-            return item.to_dict(), None, 200, "Item archived successfully."
+            has_open_loan = (
+                db.session.query(Loan.id)
+                .filter(Loan.item_id == item.id, Loan.status.in_(["requested", "issued"]))
+                .first()
+                is not None
+            )
+            return item.to_dict(is_available=(not item.is_archived and not has_open_loan)), None, 200, "Item archived successfully."
         except SQLAlchemyError as exc:
             db.session.rollback()
             return (
@@ -338,18 +380,29 @@ class ItemService:
     @staticmethod
     def restore_item(item_id: int) -> tuple[dict | None, dict | None, int, str | None]:
         """Restore an archived catalogue item to active status."""
-        item = db.session.get(Item, item_id)
+        item = (
+            db.session.query(Item)
+            .filter_by(id=item_id)
+            .with_for_update()
+            .first()
+        )
         if not item:
             return None, {"error": "Not Found", "message": "Item not found."}, 404, None
 
         if not item.is_archived:
-            return item.to_dict(), None, 200, "Item is already active."
+            return item.to_dict(is_available=True), None, 200, "Item is already active."
 
         item.restore()
 
         try:
             db.session.commit()
-            return item.to_dict(), None, 200, "Item restored successfully."
+            has_open_loan = (
+                db.session.query(Loan.id)
+                .filter(Loan.item_id == item.id, Loan.status.in_(["requested", "issued"]))
+                .first()
+                is not None
+            )
+            return item.to_dict(is_available=(not item.is_archived and not has_open_loan)), None, 200, "Item restored successfully."
         except SQLAlchemyError as exc:
             db.session.rollback()
             return (

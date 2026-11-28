@@ -137,6 +137,26 @@ This document records actual AI-assisted development prompts in chronological or
   - `Pytest`: Ran 90 total tests (80 passed, 10 live PostgreSQL tests skipped cleanly when offline).
 - **Outcome:** Implemented `update_item()`, `archive_item()`, and `restore_item()` in `backend/app/services/item_service.py`, added routes in `backend/app/routes/items.py`, updated `archive()` and `restore()` on `Item` model, and added 17 new tests in `backend/tests/test_items.py`. All tests passing.
 
+### Prompt 19: Module 4 Batch 4.3 — Catalogue Verification and Permission Checks
+- **Purpose:** Perform comprehensive verification and permission checks for all catalogue endpoints (`POST /api/items`, `GET /api/items`, `GET /api/items/<item_id>`, `PATCH /api/items/<item_id>`, `POST /api/items/<item_id>/archive`, `POST /api/items/<item_id>/restore`). Enforce concurrency defense via row-level locking, verify non-blocking reads, review RBAC and security headers, and complete Module 4.
+- **Skills Invoked:**
+  - `superpowers`: Guided systematic verification, testing coverage, and completion verification before commit.
+  - `security-audit`: Verified input validation bounds, role authorization, 403 vs 404 masking for archived items, and CSRF protection.
+  - `supabase-postgres-best-practices`: Implemented row-level locking (`with_for_update()`) for mutating operations to prevent race conditions with loan lifecycle in Module 5.
+  - `Ruff`: Checked all modified Python files (All checks passed).
+  - `Pytest`: Ran full regression test suite (90 tests: 80 passed, 10 live PostgreSQL tests skipped cleanly when offline).
+- **Outcome:** Added `with_for_update()` on `update_item`, `archive_item`, and `restore_item` in `ItemService`; confirmed clean separation of concerns; verified Flask WSGI startup and `/api/health` endpoint; updated documentation (`docs/plan.md`, `docs/architecture.md`, `docs/decisions.md`, `docs/ai-prompts.md`).
+
+### Prompt 20: Module 5 Batch 5.1 — Member Loan Requests and Loan Retrieval APIs
+- **Purpose:** Implement member loan request API (`POST /api/loans`), loan listing API (`GET /api/loans`), and individual loan retrieval API (`GET /api/loans/<id>`). Enforce pessimistic item-level locking (`SELECT FOR UPDATE`), partial unique index defense, atomic `LoanEvent` audit recording, role-based resource ownership filtering in SQL, 404 anti-enumeration masking for inaccessible loans, and dynamic catalogue availability derivation without N+1 queries.
+- **Skills Invoked:**
+  - `superpowers`: Structured incremental implementation, test-driven development, and comprehensive functional verification.
+  - `supabase-postgres-best-practices`: Applied row-level locking, partial unique index optimization, eager loading (`joinedload`) to eliminate N+1 queries, and transactional integrity with rollback handling.
+  - `security-audit`: Verified member-only restriction on requests, server-side borrower identity binding (ignoring client overrides), CSRF enforcement, and 404 masking on single loan lookups.
+  - `Ruff`: Linted all backend files (All checks passed).
+  - `Pytest`: Created 20 comprehensive unit and integration tests; executed full 110-test suite (100 passed, 10 live PostgreSQL tests skipped cleanly when offline).
+- **Outcome:** Created `backend/app/services/loan_service.py` and `backend/app/routes/loans.py`; added `to_dict()` on `Loan` model; integrated derived `is_available` in `ItemService` and `Item.to_dict()`; registered `loans_bp` in application factory; created `backend/tests/test_loans.py`; updated documentation.
+
 ## AI Errors and Corrections
 
 - **Sandbox Network Restriction During Package Installation:** The initial execution of `pip install` in the default sandbox failed with `Errno 11001 getaddrinfo failed` because the sandbox blocks external network calls. Identified as standard sandbox security behavior; resolved by running the dependency installation with network access enabled as per development environment guidelines.
@@ -144,6 +164,9 @@ This document records actual AI-assisted development prompts in chronological or
 - **Flask-WTF CSRF Token Request Cache Invalidation on Session Clear:** When `session.clear()` was executed during `POST /api/auth/login` to prevent session fixation, subsequent calls to `generate_csrf()` returned the cached token from Flask's request context `g.csrf_token` without repopulating `session['csrf_token']`. This caused subsequent authenticated requests to fail with `The CSRF session token is missing`. Corrected by calling `g.pop('csrf_token', None)` immediately after `session.clear()` in login and logout handlers to force a complete re-generation and session synchronization of the CSRF token.
 - **Typing Import Modernization (Ruff UP035):** In `backend/app/utils/rbac.py`, `Callable` was initially imported from `typing`. Python 3.9+ and Ruff rule `UP035` recommend importing `Callable` directly from `collections.abc`. Corrected immediately.
 - **Login User Enumeration via Timing Side-Channel:** Code review during Batch 3.4 identified that `authenticate_user()` returned immediately upon failing to find an email without computing a cryptographic hash, creating a ~50ms timing disparity compared to an incorrect password on a real account. Resolved by executing `verify_password(password, _DUMMY_PASSWORD_HASH)` on nonexistent user queries to equalize CPU execution time.
+- **AuthService.register_member Signature Discrepancy in Tests:** In `backend/tests/test_loans.py`, `AuthService.register_member` was initially called with two positional arguments `("email", "password")` rather than the single expected dictionary argument `{"email": "...", "password": "..."}`. Corrected immediately.
+- **DetachedInstanceError on Test Assertion:** In `test_catalogue_availability_reflects_open_loans_without_n_plus_one`, accessing `item3.id` after exiting the `loan_app.app_context()` block raised `DetachedInstanceError` because SQLite session was closed. Corrected by capturing primitive integer `item3_id = item3.id` within the session context prior to assertion.
+- **SQLite Partial Unique Index Dialect Clause:** In `backend/app/models/loan.py`, `Index("uq_loans_one_open_per_item")` originally specified only `postgresql_where`. When building in-memory SQLite schema for tests, SQLite ignored the PostgreSQL-specific clause and generated an unconditional unique index on `item_id`, incorrectly blocking new loans on previously returned equipment. Corrected by specifying `sqlite_where=text("status IN ('requested', 'issued')")` alongside `postgresql_where`.
 
 ---
 

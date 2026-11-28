@@ -126,7 +126,7 @@
 
 ### Module 4 — Catalogue Management
 - **Scope:** CRUD operations for items, archiving/restoring, code uniqueness validation.
-- **Status:** 🟡 In Progress
+- **Status:** 🟢 Completed
 - **Estimated time:** 45–60 minutes
 - **Batch 4.1 Progress:**
   - Implemented `ItemService` in `backend/app/services/item_service.py` with whitespace normalization, input type validation, length bounds, code uniqueness conflict handling, and safe transaction rollbacks.
@@ -146,11 +146,35 @@
   - Added 17 unit and integration tests in `backend/tests/test_items.py` (35 total item tests, 90 total test suite tests: 80 passed, 10 live PostgreSQL tests skipped cleanly).
   - Ruff linter clean.
   - Duration: ~20 minutes.
-- **Batch 4.3 (Next Up):**
-  - Catalogue Management Verification, Edge Cases, and Documentation Review (or Module 4 final review).
+- **Batch 4.3 Progress:**
+  - Conducted full catalogue API review, permission verification, and edge-case audit.
+  - Implemented row-level locking (`with_for_update()`) on mutating operations (`update_item`, `archive_item`, `restore_item`) for concurrency protection against race conditions with upcoming loan services.
+  - Verified non-blocking read-only lookups on `get_item_by_id`.
+  - Verified Flask WSGI start and health check route.
+  - Ran full test suite (90 tests: 80 passed, 10 live PostgreSQL tests skipped cleanly).
+  - Ruff linter clean.
+  - Duration: ~15 minutes.
+
+**Module 4 Total Duration:** ~55 minutes vs. estimated 45–60 minutes.
+
+---
 
 ### Module 5 — Loan Management
 - **Scope:** Loan lifecycle (request → issue → return/lost), availability enforcement, concurrency protection, auto-archive on lost.
+- **Status:** 🟡 In Progress
+- **Estimated time:** 45–60 minutes
+- **Batch 5.1 Progress:**
+  - Implemented `LoanService` (`request_loan`, `get_loans`, `get_loan_by_id`, `record_event`) in `backend/app/services/loan_service.py`.
+  - Implemented routes in `backend/app/routes/loans.py` (`POST /api/loans`, `GET /api/loans`, `GET /api/loans/<id>`) and registered `loans_bp` in application factory.
+  - Added `Loan.to_dict()` serialization and enhanced `Item.to_dict()` and `ItemService` with derived `is_available` lending status (computed dynamically without N+1 queries or persisted redundant columns).
+  - Applied pessimistic row-level locking (`SELECT ... FOR UPDATE` on `Item`) to serialize loan requests with item archival, backed by database partial unique index `uq_loans_one_open_per_item`.
+  - Atomic audit event creation: `LoanEvent` with type `requested` recorded in the exact same transaction as the loan.
+  - Resource ownership enforcement: Members restricted to own loans (filtered in SQL); 404 Not Found returned for cross-member loan access to prevent resource ID enumeration.
+  - Created 20 comprehensive unit and integration tests in `backend/tests/test_loans.py` (110 total tests: 100 passed, 10 skipped live PostgreSQL tests when offline).
+  - Ruff linter clean.
+  - Duration: ~25 minutes.
+- **Batch 5.2 (Next Up):**
+  - Loan Issuance and Due Date Management.
 
 ### Module 6 — Audit History
 - **Scope:** Complete audit trail integration, timeline retrieval endpoints, verification of immutability.
