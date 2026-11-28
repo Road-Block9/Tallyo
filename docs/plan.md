@@ -278,7 +278,7 @@
 
 ### Module 8 — Loan Search, Filters, Sorting, Pagination
 - **Scope:** Server-side search, filtering, multi-field sorting, and pagination for loans.
-- **Status:** 🟡 In Progress
+- **Status:** 🟢 Completed
 - **Estimated time:** 45–60 minutes
 - **Batch 8.1 Progress:**
   - Implemented reusable query builder `LoanService.build_loans_query` with macro-authorization, parameter validation, eager loading (`joinedload`), and composite search/filters.
@@ -298,12 +298,20 @@
   - Full test suite: 261 tests (244 passed, 17 skipped live PostgreSQL tests offline).
   - Ruff linter clean.
   - Duration: ~20 minutes.
-- **Batch 8.3 Progress (Next Up):**
-  - Edge cases, combined search/filter/sort/pagination verification, index review, and full regression testing.
-- **Batch 8.3 Progress (Planned):**
-  - Edge cases, combined search/filter/sort/pagination verification, and full regression testing.
+- **Batch 8.3 Progress:**
+  - Verified security invariants: confirmed SQL AND-chaining strictly bounds OR-search conditions so members can never access other members' loans.
+  - Verified SQL injection immunity: injection payloads are safely parameterized and evaluated as literal search strings without syntax errors or data disclosure.
+  - Verified query efficiency: confirmed via SQLAlchemy engine instrumentation that `LoanService.get_loans` executes exactly 2 queries ($O(1)$) across varying page sizes with zero N+1 queries.
+  - Verified dynamic overdue timestamp boundaries: loans due exactly at reference time are not overdue; loans due 1s earlier are overdue.
+  - Verified out-of-range pagination: extreme page numbers (e.g. `page = 1000000`) return HTTP 200 with empty collections and accurate metadata without numeric overflow or database errors.
+  - Verified Flask startup and health check (`GET /api/health` returns HTTP 200 `status: ok`).
+  - Created dedicated verification test suite `backend/tests/test_loan_discovery_verification.py` (5 tests passed).
+  - Full test suite: 266 tests (249 passed, 17 skipped live PostgreSQL tests offline).
+  - Ruff linter clean.
+  - Duration: ~15 minutes.
+  - **Module 8 Completed.**
 
-### Module 9 — Overdue Alerts and Dismissals
+### Module 9 — Overdue Alerts and Dismissals (Next Up)
 
 ## Session 4: Operations and Analytics
 

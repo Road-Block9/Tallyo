@@ -571,6 +571,29 @@
 
 **Trade-offs:** Offset-based pagination experiences latency degradation at extreme offsets ($N > 100,000$), but provides straightforward random-access navigation and simple client integration at Tallyo's target operating scale.
 
+## Decision 36: Loan Discovery Security Invariants, Constant-Query Relational Serialization, and 100x Scalability Mitigations
+
+**Context:** Batch 8.3 completes Module 8 by conducting query efficiency, security, and functional verification across loan discovery APIs. We must verify that multi-field OR-search cannot bypass member ownership scoping, verify SQL injection immunity, confirm that paginated responses avoid N+1 queries, and document database scalability mitigations at 100x scale.
+
+**Selected:**
+1. **Parenthesized Macro-Authorization Precedence:**
+   - In `LoanService.build_loans_query`, ownership scoping (`Loan.borrower_id == user_id`) for non-librarians is applied as a distinct filter before search predicates.
+   - SQLAlchemy compiles this into `WHERE loans.borrower_id = :user_id AND (Item.title ILIKE ... OR User.email ILIKE ...)`. The explicit parenthesization guarantees that OR-search conditions can never breach tenant isolation or allow members to discover another member's loans.
+2. **Parameterized Search Literal Immunity:**
+   - Client-provided search inputs are escaped using `escape_like_string()` and passed as bound parameters to SQLAlchemy's `.ilike(pattern, escape="\\")`.
+   - Injection payloads (such as `' OR 1=1 --` or SQL statement terminators) are safely treated as literal characters, preventing SQL injection and unexpected table-wide sequence scans.
+3. **Constant Query Count ($O(1)$ Database Trips):**
+   - Verified via SQLAlchemy engine event listeners that `LoanService.get_loans` executes exactly 2 queries (1 count query + 1 slice query) regardless of whether `page_size` is 5, 20, or 100.
+   - Eager relationship joins (`joinedload(Loan.item)`, `joinedload(Loan.borrower)`) hydrate parent entities in the initial query, eliminating N+1 roundtrips during `.to_dict()` serialization.
+4. **100x Scalability Mitigations:**
+   - Evaluated query execution plans at 100x volume (~100,000 historical loans). Identified that while existing B-tree indexes (`ix_loans_borrower_id`, `ix_loans_item_id`, `ix_loans_status`, `ix_loans_due_date`) optimize filtered range lookups, substring matching (`ILIKE '%...%'`) will trigger sequential table scans at large volumes. Recommended introducing PostgreSQL `pg_trgm` GIN indexes if search latency increases at scale, while keeping the current schema unchanged for the target small-organization workload.
+
+**Rejected alternatives:**
+- **Prematurely adding `pg_trgm` GIN indexes in this batch:** Adds index maintenance overhead and disk consumption without justification at current dataset sizes.
+- **Switching to keyset pagination prematurely:** Keyset pagination prevents arbitrary page jumps (e.g. jumping directly to page 5 in an administrative table), which is required by the UI specification.
+
+**Trade-offs:** Retaining B-tree indexes and offset pagination keeps schema complexity low and satisfies all current performance requirements, while establishing clear mitigation pathways for future scale.
+
 ---
 
 *Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*

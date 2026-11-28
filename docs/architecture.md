@@ -226,6 +226,10 @@ The loan listing endpoint (`GET /api/loans`) provides server-side discovery with
    - Non-positive or malformed numeric parameters return HTTP 400 Bad Request.
    - Total matching records are calculated directly in PostgreSQL before LIMIT/OFFSET using `db.session.scalar(query.order_by(None).statement.with_only_columns(func.count(distinct(Loan.id))))`. This avoids counting duplicated rows from joins, suppresses eager loading overhead, and guarantees that total counts never expose unauthorized records.
    - Returns a structured envelope containing the `loans` collection and complete `pagination` metadata: `page`, `page_size`, `total`, `total_pages`, `has_next`, and `has_previous`. Pages requested beyond the available result set return an empty collection with accurate total metadata.
+6. **Query Verification & Security Invariants (Batch 8.3):**
+   - **SQL AND-Precedence over Search OR:** The macro-authorization filter `Loan.borrower_id == user_id` is applied as an independent `.filter()` call preceding the search condition. SQLAlchemy compiles multiple `.filter()` statements into `WHERE Loan.borrower_id = :id AND (Item.title ILIKE ... OR User.email ILIKE ...)`. The parenthesis grouping guarantees that OR-search conditions can never breach member ownership boundaries.
+   - **SQL Injection Defense:** All search inputs, status filters, and IDs are strictly validated or parameterized. Client wildcards are escaped with backslashes (`\%`, `\_`), and search string injection attempts (e.g. `' OR 1=1 --`) are bound as literal string literals without dynamic query string interpolation.
+   - **Constant-Query Scalability ($O(1)$ Database Trips):** Because related `Item` and `Borrower` entities are loaded via `joinedload`, serializing paginated loans executes exactly 2 queries (1 count query + 1 slice query) regardless of page size, eliminating N+1 queries.
 
 ## Deliberately Excluded
 

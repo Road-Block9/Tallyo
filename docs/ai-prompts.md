@@ -263,6 +263,16 @@ This document records actual AI-assisted development prompts in chronological or
   - `Pytest`: Created dedicated test suite `backend/tests/test_loan_pagination.py` (17 tests passed); executed full 261-test backend regression suite (244 passed, 17 skipped live PostgreSQL tests offline).
 - **Outcome:** Implemented sorting and pagination in `LoanService.get_loans` and `loans_bp.list_loans`; returned structured pagination envelope; verified all 17 pagination and sorting tests; recorded Decision 35; updated all 5 documentation files.
 
+### Prompt 32: Module 8 Batch 8.3 — Query Efficiency and Functional Verification
+- **Purpose:** Complete Module 8 by conducting comprehensive security, query efficiency, and regression verification across loan discovery APIs. Verify that SQL AND-chaining strictly bounds OR-search conditions so members can never access other members' loans, verify SQL injection immunity on literal search inputs, verify via SQLAlchemy engine listeners that `LoanService.get_loans` executes exactly 2 queries ($O(1)$) with zero N+1 queries regardless of page size, verify exact overdue timestamp boundaries, verify safe handling of extreme page numbers, verify Flask startup and health check, and document database scalability mitigations at 100x scale.
+- **Skills Invoked:**
+  - `supabase-postgres-best-practices`: SQL compilation review, index utilization review, constant-query verification, and 100x scale bottleneck analysis.
+  - `security-audit`: Macro-authorization boundary verification, tenant isolation under OR search predicates, SQL injection parameterization testing, and resource anti-enumeration review.
+  - `superpowers`: Systematic boundary testing, pre-completion verification, and regression auditing.
+  - `Ruff`: Checked all Python files (All checks passed).
+  - `Pytest`: Authored dedicated test suite `backend/tests/test_loan_discovery_verification.py` (5 tests passed); executed full 266-test backend regression suite (249 passed, 17 skipped live PostgreSQL tests offline).
+- **Outcome:** Verified all discovery security and efficiency invariants; confirmed zero N+1 queries; verified health check; recorded Decision 36; updated all five documentation files; marked Module 8 completed.
+
 ## AI Errors and Corrections
 
 - **Sandbox Network Restriction During Package Installation:** The initial execution of `pip install` in the default sandbox failed with `Errno 11001 getaddrinfo failed` because the sandbox blocks external network calls. Identified as standard sandbox security behavior; resolved by running the dependency installation with network access enabled as per development environment guidelines.
@@ -280,6 +290,7 @@ This document records actual AI-assisted development prompts in chronological or
 - **Regex Email Validation Disallowing Percent Character in Test Fixture:** In `backend/tests/test_loan_search.py`, the initial test fixture attempted to seed an email containing `%` (`special_user%test@tallyo.dev`) to test SQL wildcard escaping in borrower searches. However, `validate_email()` strictly enforces RFC-compliant alphanumeric/dot/plus/hyphen characters and rejected `%`, causing user registration to fail silently. Corrected by validating `%` wildcard escaping on `Item.title` (`100% Special_Kit [Rare]`) and validating `_` wildcard escaping on `User.email` (`special_user@tallyo.dev`).
 - **Fixture String Discrepancy in Combined Search Test:** In `backend/tests/test_loan_search.py`, `test_combined_search_and_status` initially queried `?search=Camera` expecting to match the Canon camera fixture. However, the fixture title was seeded as `"Canon EOS R5"` without the substring `"Camera"`. Corrected by searching for the exact fixture substring `"Canon"`.
 - **Standard Library Import Order (Ruff I001):** In `backend/app/services/loan_service.py`, `import math` was initially placed below `from datetime import UTC, datetime`. Caught immediately by Ruff linter rule `I001` and corrected by placing `import math` first to maintain standard library alphabetical sorting.
+- **Unused Unpacked Variables in Verification Tests (Ruff RUF059):** In `backend/tests/test_loan_discovery_verification.py`, return tuples `res5, err5, code5 = LoanService.get_loans(...)` unpacked `err5` without an explicit assertion. Caught immediately by Ruff linter rule `RUF059` and corrected by adding explicit `assert err5 is None` assertions to validate error-free service execution.
 
 ---
 
