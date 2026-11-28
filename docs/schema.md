@@ -55,6 +55,7 @@ Stores catalogue equipment items.
 **Integrity & Rules:**
 - **Database-enforced:** Primary key, globally unique code across all items (active and archived), non-nullable required fields.
 - **Application-enforced (future):** Excluding archived items from default catalogue listings (`WHERE is_archived = false`), preserving loan history upon archival, automatic archival when a loan transitions to `Lost`. Availability is explicitly computed from loan records, not persisted as a redundant column.
+- **Bulk Import Integration (Module 10):** Bulk CSV imports insert directly into `items` using savepoint-isolated transactions. Every imported item receives default active state (`is_archived = False`, `archived_at = None`). Initial lending availability is dynamically derived (starts as available since no open loans exist). No initial custodians are assigned. Codes are enforced globally unique across both active and archived records.
 
 ---
 
@@ -114,6 +115,7 @@ Stores equipment loan lifecycle records.
   - Sorting leverages existing indexes on `Loan.requested_at` and `Loan.due_date` with `NULLS LAST` expressions (`Loan.due_date.asc().nulls_last()`, `Loan.due_date.desc().nulls_last()`) and `Loan.id DESC` secondary tie-breaker.
   - Total count queries execute `SELECT count(DISTINCT loans.id) FROM loans ...` stripped of `ORDER BY` clauses and eager joins, preventing row multiplication and eliminating serialization overhead.
   - **Offset-Based Pagination Scalability & Limitations:** Windowed pagination uses PostgreSQL `LIMIT` and `OFFSET` (`offset((page - 1) * page_size).limit(page_size)`). While optimal for the target organization scale (sub-5ms on typical page requests), at extreme data volumes (100x scale, 100,000+ historical rows), deep offsets require PostgreSQL to sequentially scan and discard $N$ rows before returning $M$ rows. Furthermore, concurrent record insertions or deletions between page requests can cause items to shift across page boundaries. Cursor-based (keyset) pagination will be considered if dataset growth warrants it.
+- **CSV Export Integration (Module 10):** The export endpoint (`GET /api/loans/export`) queries `loans WHERE status = 'issued'` ordered by `due_date ASC, id ASC`. It utilizes `joinedload` across `item_id` and `borrower_id` to retrieve item details (`title`, `category`, `code`) and borrower email in a single SQL operation, fully leveraging composite indexes on `loans.status` and `loans.due_date`. Overdue evaluation uses dynamic UTC comparison against the single export timestamp.
 
 ---
 
@@ -184,6 +186,7 @@ Tracks global dismissal of overdue alerts for individual loans.
 1. **Computed Overdue vs. Persisted Flag:** The overdue condition is strictly computed (`status == 'issued' AND due_date < now()`) rather than stored as a boolean column. Persisting `is_overdue` would require asynchronous cron jobs or event listeners to update rows as time passes, introducing synchronization lag and edge-case anomalies.
 2. **Computed Item Availability vs. Stored Flag:** Item availability is dynamically determined by the existence of an open loan record (`WHERE item_id = :id AND status IN ('requested', 'issued')`). No availability boolean is persisted on `items`, preventing split-brain states where an item flag indicates "available" while an active loan is checked out.
 3. **Dual Archive Tracking (`is_archived` + `archived_at`):** Stores both an indexed boolean for fast catalogue browsing queries and an exact `TIMESTAMPTZ` indicating when archival occurred.
+4. **Batch Identifying Code Uniqueness Verification for CSV Imports (Module 10):** The global uniqueness constraint `uq_items_code` spans both active and archived items. To avoid issuing N individual database queries during bulk CSV validation, `ItemImportService` collects candidate codes from valid rows and issues a single parameterized `IN` query (`SELECT code FROM items WHERE code IN (...)`), checking conflicts against the entire active and archived catalogue in a single seek.
 
 ### Analysis of Potential Bottlenecks at 100x Scale
 At 100x data volume (~100,000+ historical loans, ~500,000 audit events, ~5,000 catalogue items):

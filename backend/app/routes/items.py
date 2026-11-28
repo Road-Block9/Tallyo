@@ -2,6 +2,7 @@ from flask import Blueprint, jsonify, request
 from flask_login import current_user, login_required
 
 from app.services.custodian_service import CustodianService
+from app.services.item_import_service import ItemImportService
 from app.services.item_service import ItemService
 from app.utils.rbac import librarian_required
 
@@ -29,6 +30,42 @@ def create_item():
         ),
         201,
     )
+
+
+@items_bp.route("/import", methods=["POST"])
+@librarian_required
+def import_items():
+    """Bulk import catalogue equipment items from a CSV file (Librarian-only)."""
+    if "file" not in request.files:
+        return (
+            jsonify(
+                {
+                    "error": "Bad Request",
+                    "message": "No file uploaded. Form field 'file' is required.",
+                }
+            ),
+            400,
+        )
+
+    file = request.files["file"]
+    if not file or file.filename == "":
+        return (
+            jsonify(
+                {
+                    "error": "Bad Request",
+                    "message": "No file selected for upload.",
+                }
+            ),
+            400,
+        )
+
+    result, error_resp, status_code = ItemImportService.import_items(
+        file, filename=file.filename
+    )
+    if error_resp:
+        return jsonify(error_resp), status_code
+
+    return jsonify(result), 200
 
 
 @items_bp.route("", methods=["GET"])

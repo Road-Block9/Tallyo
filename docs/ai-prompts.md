@@ -357,6 +357,102 @@ This document records actual AI-assisted development prompts in chronological or
   - `Pytest`: Executed focused verification tests (7 passed) and full backend regression suite (283 passed, 17 skipped offline PostgreSQL tests).
 - **Outcome:** Overdue notification functionality and all Session 3 modules completely verified; zero regressions; Session 3 marked completed.
 
+## Prompt 36 — Module 10: Batch 10.1 - CSV Item Import, Parsing and Validation
+
+- **Prompt Title:** Module 10: Batch 10.1 - CSV Item Import, Parsing and Validation
+- **Context & Objective:** Implement internal parsing, validation, and duplicate detection for bulk CSV catalogue item imports.
+- **Key Technical Decisions & Implementations:**
+  - Implemented `ItemImportService.parse_and_validate` in `backend/app/services/item_import_service.py` using standard `csv.reader` in memory.
+  - Enforced 2 MB file size limit (HTTP 413) and 5,000 data row limit (HTTP 400).
+  - Supported UTF-8 and UTF-8 Byte Order Mark (`utf-8-sig`), multiline quoted records, and arbitrary column ordering.
+  - Enforced strict header contract (`title`, `category`, `identifying_code`) rejecting missing, duplicate, or unexpected columns.
+  - Implemented two-tiered error architecture: file-level defects (400/413) vs. row-level validation (200 with structured valid/invalid rows).
+  - Implemented batch database conflict check (`Item.code.in_(candidate_codes)`) against active and archived catalogue items.
+  - Implemented in-file duplicate detection ensuring first occurrence is valid and invalid earlier rows do not reserve codes.
+  - Authored dedicated test suite `backend/tests/test_item_import.py` with 25 comprehensive tests.
+  - Separated validation from persistence: deferred database mutations and public import endpoint to Batch 10.2.
+- **Relevant Skills & Tools:**
+  - `Supabase Agent Skills`: Single-batch query duplicate detection, unique constraint alignment across active/archived rows, and bulk operation preparation.
+  - `Superpowers`: Incremental TDD, two-tiered validation separation, and edge case coverage.
+  - `Ruff`: Linted all modified files (All checks passed).
+  - `Pytest`: Executed 25 focused import tests (25 passed) and full regression suite (308 passed, 17 skipped offline PostgreSQL tests).
+- **Outcome:** CSV item import parsing and validation service completed and verified; Decision 39 recorded; all documentation updated.
+
+## Prompt 37 — Module 10: Batch 10.2 - Partial Import Success and Row-level Error Reporting
+
+- **Prompt Title:** Module 10: Batch 10.2 - Partial Import Success and Row-level Error Reporting
+- **Context & Objective:** Implement partial-success database persistence for CSV catalogue imports and expose the public `POST /api/items/import` endpoint.
+- **Key Technical Decisions & Implementations:**
+  - Implemented `ItemImportService.import_items` with savepoint-isolated transactions (`db.session.begin_nested()`) and single atomic batch commit.
+  - Concurrency collision defense: any runtime uniqueness collision on `Item.code` during flush is caught, rolling back only that savepoint without aborting other valid rows.
+  - Handled SQLite and PostgreSQL savepoint nesting behavior by ensuring active outermost transaction before savepoint initialization.
+  - Exposed `POST /api/items/import` in `backend/app/routes/items.py` with `@librarian_required` and Flask-WTF CSRF protection.
+  - Implemented two-tiered HTTP response semantics: 200 for processed CSV files (including 0 items imported due to row validation errors), 400/413 for file-level rejections, 401 unauthenticated, 403 member forbidden.
+  - Returns structured response contract: `total_rows`, `imported_count`, `failed_count`, `imported` (`row`, `item_id`, `identifying_code`), `errors` (`row`, `identifying_code`, `errors`).
+  - Authored dedicated test suite `backend/tests/test_item_import_persistence.py` with 18 tests.
+  - Total import test coverage: 43 tests passed across `test_item_import.py` and `test_item_import_persistence.py`. Full regression suite: 326 passed, 17 skipped offline PostgreSQL tests.
+- **Relevant Skills & Tools:**
+  - `Supabase Agent Skills`: PostgreSQL savepoint isolation patterns, bulk insertion efficiency, uniqueness conflict recovery, and partial failure isolation.
+  - `Superpowers`: Systematic debugging of SQLite savepoint commit behavior, transactional correctness verification, and TDD.
+  - `Cloudflare Security Audit`: File upload validation, CSRF enforcement, RBAC authorization, and resource limit hardening.
+  - `Ruff`: Checked all modified and newly created Python files (All checks passed).
+  - `Pytest`: Executed focused import persistence tests (18 passed, 43 total import tests) and full regression suite (326 passed, 17 skipped offline PostgreSQL tests).
+- **Outcome:** Partial-success item import and error reporting fully implemented and verified; Decision 40 recorded; Batch 10.2 complete.
+
+## Prompt 38 — Module 10: Batch 10.3 - CSV Export of Currently Issued Equipment
+
+- **Prompt Title:** Module 10: Batch 10.3 - CSV Export of Currently Issued Equipment
+- **Context & Objective:** Implement secure, spreadsheet-compatible CSV export of currently issued equipment loans with formula injection protection and single-query efficiency.
+- **Key Technical Decisions & Implementations:**
+  - Implemented `LoanExportService` in `backend/app/services/loan_export_service.py` with reusable formula injection defense (`sanitize_cell`).
+  - Sanitized potentially dangerous prefixes (`=`, `+`, `-`, `@`, `\t`, `\r`, `\n`, including leading spaces) across user-controlled fields (`item_title`, `item_category`, `identifying_code`, `borrower_email`) by prefixing with a single apostrophe (`'`), preserving original database records.
+  - Exposed read-only endpoint `GET /api/loans/export` in `backend/app/routes/loans.py` gated by `@librarian_required`.
+  - Excluded requested, returned, and lost loans; included all currently issued loans (overdue, non-overdue, and dismissed) across all custodians.
+  - Implemented single SQL query execution using `joinedload(Loan.item)` and `joinedload(Loan.borrower)`, avoiding N+1 queries.
+  - Ordered deterministically by `due_date ASC`, then `id ASC`.
+  - Formatted ISO 8601 UTC timestamps and calculated dynamic `is_overdue` (`true` / `false`) against a single UTC reference time (`reference_time > due_date`).
+  - Returned downloadable attachment with UTF-8 BOM (`\ufeff`), server-generated safe filename (`currently_issued_equipment_<YYYY-MM-DD>.csv`), `Content-Type: text/csv; charset=utf-8`, `Cache-Control: no-store`, and `X-Content-Type-Options: nosniff`.
+  - Empty export returns HTTP 200 with the valid CSV header row only.
+  - Authored dedicated test suite `backend/tests/test_loan_export.py` with 11 comprehensive tests.
+  - Full test suite: 337 passed, 17 skipped offline PostgreSQL tests.
+- **Relevant Skills & Tools:**
+  - `Supabase Agent Skills`: Relational query construction, avoiding N+1 queries with eager joins (`joinedload`), and index alignment on `loans.status` and `loans.due_date`.
+  - `Superpowers`: Incremental TDD, edge-case boundary verification (exact due date non-overdue), and RFC 4180 parsing verification.
+  - `Cloudflare Security Audit`: CSV formula injection mitigation, response header security (`no-store`, `nosniff`), and RBAC enforcement.
+  - `Ruff`: Checked all modified and newly created Python files (All checks passed).
+  - `Pytest`: Executed focused export tests (11 passed) and full backend regression suite (337 passed, 17 skipped offline PostgreSQL tests).
+- **Outcome:** CSV export for currently issued equipment fully implemented and verified; Decision 41 recorded; Module 10 complete.
+
+## Prompt 39 — Module 10: Batch 10.4 - CSV Operations and Functional Verification
+
+- **Prompt Title:** Module 10: Batch 10.4 - CSV Operations and Functional Verification
+- **Context & Objective:** Comprehensive verification of CSV import, export, and partial persistence across the full system lifecycle, auditing transactional boundaries, concurrency collisions, error handling, and regression integrity.
+- **Key Technical Decisions & Implementations:**
+  - Authored dedicated end-to-end verification test suite `backend/tests/test_csv_verification.py` with 4 comprehensive verification tests.
+  - Verified 12-step complete backend lifecycle workflow:
+    1. Authenticate as Librarian.
+    2. Import CSV with valid and invalid rows.
+    3. Confirm partial import results (valid items persisted, invalid rows reported with source row numbers and error details).
+    4. Retrieve imported items through catalogue API (`GET /api/items`), confirming availability and active state.
+    5. Assign custodian to imported item (`POST /api/items/<id>/custodians`).
+    6. Issue direct loan for imported item (`POST /api/loans/direct`).
+    7. Export currently issued equipment (`GET /api/loans/export`), verifying item, borrower, and due date appear in CSV.
+    8. Return loan (`POST /api/loans/<id>/return`).
+    9. Re-export currently issued equipment, verifying returned item is omitted while header structure is preserved.
+    10. Confirm loan history (`GET /api/items/<id>/loans`) and immutable audit timeline (`GET /api/loans/<id>/timeline`) remain intact.
+    11. Verified imported item editing, archival, and restoration operations.
+  - Verified repeated import lifecycle: duplicate rejection on re-upload of identical CSV, followed by row correction and re-upload, successfully committing newly valid rows without corrupting earlier catalogue records.
+  - Verified concurrent insertion collision isolation: savepoint catches `IntegrityError`, records row-level error, commits other valid rows, and leaves session active.
+  - Verified health-check endpoint (`GET /api/health` returns HTTP 200 `{"status": "ok", "service": "tallyo-backend"}`).
+  - Total Module 10 test suite: 58 passed in 20.92s. Full regression suite: 341 passed, 17 skipped offline PostgreSQL tests in 132.37s.
+- **Relevant Skills & Tools:**
+  - `Supabase Agent Skills`: Transaction savepoints (`begin_nested`), uniqueness constraint enforcement, and query plan evaluation.
+  - `Superpowers`: End-to-end integration verification, regression testing, and verification before completion.
+  - `Cloudflare Security Audit`: File upload security review, formula injection verification, RBAC enforcement, and response header hardening.
+  - `Ruff`: Checked all modified and newly created Python files (All checks passed).
+  - `Pytest`: Executed focused verification tests (4 passed), full Module 10 suite (58 passed), and full repository regression suite (341 passed, 17 skipped offline PostgreSQL tests).
+- **Outcome:** Module 10 CSV import and export operations completely verified; zero regressions; Module 10 marked completed.
+
 ---
 
 *This document will be updated after each development prompt with the actual prompts used, their outcomes, and any AI-generated errors that were identified and corrected.*

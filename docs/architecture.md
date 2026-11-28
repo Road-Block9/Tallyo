@@ -69,9 +69,22 @@ Tallyo is a **Layered Modular Monolith** — a full-stack web application consis
   - `POST /api/items/<item_id>/archive`: Restricted to Librarians (`@librarian_required`). Checks for active or requested loans (`status IN ('requested', 'issued')`); if present, rejects with HTTP 409 Conflict. Performs soft-archiving (`is_archived = True`, `archived_at = now()`) while preserving all historical loans, events, and custodian relationships. Idempotent on repeated calls.
   - `POST /api/items/<item_id>/restore`: Restricted to Librarians (`@librarian_required`). Restores archived item to active status (`is_archived = False`, `archived_at = None`), re-enabling default catalogue visibility. Idempotent on repeated calls.
   - **Decoupled Lending Availability:** Item archival is strictly decoupled from lending availability. Item models contain no persisted `is_available` column; lending availability is dynamically evaluated from open loan records.
+- **Bulk Item CSV Import Flow (`ItemImportService`):**
+  - `POST /api/items/import`: Restricted strictly to Librarians (`@librarian_required`) with Flask-WTF CSRF protection. Accepts `multipart/form-data` with file payload under form key `file`.
+  - **File-Level Validation:** Rejects non-.csv files (HTTP 400), missing file field (HTTP 400), empty filename (HTTP 400), empty files (HTTP 400), missing/duplicate/unexpected headers (HTTP 400), rows exceeding 5,000 (HTTP 400), and payload sizes exceeding 2 MB (HTTP 413) prior to database mutation.
+  - **Savepoint-Isolated Partial Success:** Processes rows in sequential order. Each valid row is inserted inside a nested savepoint (`db.session.begin_nested()`). Unforeseen uniqueness collisions (e.g. concurrent code insertion) roll back only the individual savepoint and append to `errors`.
+  - **Atomic Batch Commit:** All valid rows are persisted in a single outer database commit (`db.session.commit()`).
+  - **Structured Import Response:** Always returns HTTP 200 for structurally valid files with `{total_rows, imported_count, failed_count, imported, errors}` sorted ascending by 1-based source CSV row numbers.
+  - **Immediate Availability:** Imported items are created active (`is_archived = False`), unassigned (0 custodians), and immediately available in catalogue and lending endpoints.
 - **Audit History & Loan Timeline Flow (`LoanService`, `ItemService`):**
   - `GET /api/loans/<loan_id>/timeline`: Authenticated endpoint (`@login_required`). Returns chronological event history (`ORDER BY created_at ASC, id ASC`). Librarians receive full audit history with actor email, actor role, and recorded librarian notes. Members receive event history only for their own loans (`borrower_id == current_user.id`), with staff contact information and internal notes redacted (`notes = None`, actor email omitted). Unowned loans return HTTP 404 Not Found to Members to eliminate resource existence enumeration.
   - `GET /api/items/<item_id>/loans`: Authenticated endpoint (`@login_required`). Returns item lending history ordered reverse-chronologically (`ORDER BY requested_at DESC, id DESC`). Librarians receive complete historical records across active and archived items. Members receive only their own borrowing history on active items (or archived items they previously borrowed). If an item is archived and a Member never borrowed it, HTTP 404 Not Found is returned to prevent catalogue enumeration.
+- **Loan Export Flow (`LoanExportService`):**
+  - `GET /api/loans/export`: Restricted strictly to Librarians (`@librarian_required`). Dynamically streams all currently issued loans (`status == 'issued'`) across active and archived items and all custodians.
+  - **Relational Query:** Eagerly loads item and borrower in a single query via `joinedload(Loan.item)` and `joinedload(Loan.borrower)`, avoiding N+1 roundtrips.
+  - **Deterministic Ordering:** Ordered by `due_date ASC`, then `id ASC`.
+  - **Formula Injection Mitigation:** User-controlled text fields (`item_title`, `item_category`, `identifying_code`, `borrower_email`) starting with `=`, `+`, `-`, `@`, `\t`, `\r`, `\n` are prefixed with an apostrophe (`'`) for safe spreadsheet rendering.
+  - **Download Delivery:** Returned with UTF-8 BOM, `Content-Disposition: attachment; filename="currently_issued_equipment_<date>.csv"`, and `Cache-Control: no-store`. Empty exports return HTTP 200 with headers only.
 - **Custodian Management Flow (`CustodianService`):**
   - `POST /api/items/<item_id>/custodians`: Restricted to Librarians (`@librarian_required`). Assigns an eligible Librarian user as custodian for an equipment item. Validates item existence (active or archived) and user existence. Enforces role eligibility: only users with `role == 'librarian'` can be assigned (Member assignments are rejected with HTTP 400 Bad Request). Enforces composite uniqueness: duplicate assignments are rejected with HTTP 409 Conflict. Mutating operations acquire an exclusive row lock on the target item (`with_for_update()`).
   - `DELETE /api/items/<item_id>/custodians/<custodian_id>`: Restricted to Librarians (`@librarian_required`). Removes a specific custodian association. Validates item existence and association existence (returns HTTP 404 Not Found if the assignment does not exist). Deletes strictly the `item_custodians` association row; preserves the catalogue item, user account, loans, and audit records. Items may have zero custodians. Returns HTTP 204 No Content.
@@ -263,6 +276,28 @@ The alert retrieval API provides real-time notification endpoints for administra
    - **Domain State Independence:** Dismissal only affects notification visibility (`alert_dismissals` table); it never mutates loan status, due date, overdue calculations, item availability, or audit events (`loan_events`).
 8. **Zero Heavy Infrastructure:**
    - Evaluated dynamically in real-time. No background workers, Celery, cron jobs, WebSockets, or stored overdue status flags are utilized.
+
+## Operations and Analytics Architecture (Session 4)
+
+### CSV Item Import, Parsing and Validation (Module 10 - Batch 10.1)
+
+The CSV import pipeline provides high-throughput, memory-bounded parsing and validation for bulk catalogue creation:
+1. **In-Memory Streaming & Safety Boundaries:**
+   - Content is processed in memory via Python's standard `csv.reader` over `io.StringIO` without writing files to local disk, mitigating path traversal and storage exhaustion vulnerabilities.
+   - Resource limits: Maximum 2 MB upload size (`MAX_CSV_FILE_SIZE = 2 * 1024 * 1024`, returning HTTP 413) and maximum 5,000 data rows (`MAX_CSV_DATA_ROWS = 5000`, returning HTTP 400).
+   - Encoding: Decodes transparently using `utf-8-sig`, automatically stripping UTF-8 Byte Order Marks (BOM) while supporting standard UTF-8. Null bytes (`\0`) and non-UTF-8 encodings fail fast.
+2. **Column Contract & Order-Independence:**
+   - Required headers are strictly allowlisted: `title`, `category`, and `identifying_code`.
+   - Headers are normalized (whitespace stripped, lowercased). The pipeline maps columns dynamically via index lookup, permitting columns in any order.
+   - Fails fast on file-level defects: missing headers, duplicate headers, or unexpected additional columns.
+3. **Two-Tiered Error Architecture:**
+   - **File-Level Errors:** Reject the file prior to row processing with HTTP 400 or HTTP 413 (empty file, invalid encoding, header defects, size/row limit breaches).
+   - **Row-Level Errors:** Validate non-blank data rows independently, preserving exact 1-based source line numbers (`row: N`) and collecting all validation failures per row. Completely blank rows are ignored.
+4. **Duplicate Identifying Code Detection:**
+   - **Database Lookups:** Gathers all candidate codes from field-valid rows and performs a single batch query (`Item.code.in_(candidate_codes)`), checking both active and archived equipment simultaneously without N+1 roundtrips.
+   - **In-File Duplicates:** Accepts the first otherwise-valid occurrence and rejects subsequent duplicate codes. An invalid earlier row does not reserve an identifying code against a later valid row.
+5. **Decoupled Validation & Deferred Persistence:**
+   - Batch 10.1 executes read-only validation, returning structured `{total_rows, valid_count, invalid_count, valid_rows, invalid_rows}` dictionaries with zero database insertions. Item persistence and endpoint routing are implemented in Batch 10.2.
 
 ## Deliberately Excluded
 

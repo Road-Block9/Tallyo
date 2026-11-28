@@ -356,6 +356,54 @@
 ## Session 4: Operations and Analytics
 
 ### Module 10 — CSV Import and Export
+
+- **Scope:** CSV item bulk import (validation and persistence) and CSV loan history export with formula injection defense.
+- **Status:** 🟢 Completed
+- **Estimated time:** 45–60 minutes
+- **Actual time:** ~50 minutes
+- **Batch 10.1 Progress:**
+  - Implemented `ItemImportService.parse_and_validate` in `backend/app/services/item_import_service.py`.
+  - Standard library `csv.reader` in-memory streaming with zero temporary disk usage.
+  - Enforced resource limits: 2 MB file size (`MAX_CSV_FILE_SIZE`, HTTP 413) and 5,000 data rows (`MAX_CSV_DATA_ROWS`, HTTP 400).
+  - Supported UTF-8 and UTF-8 Byte Order Mark (`utf-8-sig`), multiline quoted records, and case/whitespace-insensitive header normalization.
+  - Implemented strict header contract (`title`, `category`, `identifying_code`) in any order with rejection of missing, duplicate, or unexpected columns.
+  - Implemented single-batch database duplicate checking (`Item.code.in_(candidate_codes)`) against both active and archived items.
+  - Implemented in-file duplicate detection with invalid row non-reservation.
+  - Created dedicated test suite `backend/tests/test_item_import.py` with 25 comprehensive tests.
+  - Ruff linter clean.
+  - Duration: ~15 minutes.
+- **Batch 10.2 Progress:**
+  - Implemented `ItemImportService.import_items` with savepoint-isolated transaction recovery (`begin_nested`) and single outer commit.
+  - Implemented Librarian-only endpoint `POST /api/items/import` with CSRF protection and multipart/form-data upload handling.
+  - Handled partial import success: valid rows are committed, invalid rows return detailed row-level errors (`row`, `identifying_code`, `errors`).
+  - Supported two-tiered HTTP status codes: 200 for processed CSVs (even if 0 imported), 400/413 for file-level rejections, 401 unauthenticated, 403 member forbidden.
+  - Handled runtime SQLite / PostgreSQL savepoint isolation consistency.
+  - Created dedicated test suite `backend/tests/test_item_import_persistence.py` with 18 comprehensive tests covering full success, partial success, all invalid, concurrency collisions, file rejections, CSRF, auth, catalogue integration, and unexpected DB rollbacks.
+  - Ruff linter clean, 43 focused import tests passed, full regression suite passing (326 passed, 17 skipped offline PostgreSQL tests).
+  - Duration: ~20 minutes.
+- **Batch 10.3 Progress:**
+  - Implemented `LoanExportService` in `backend/app/services/loan_export_service.py` with formula injection defense (mitigating `=`, `+`, `-`, `@`, `\t`, `\r`, `\n`).
+  - Implemented Librarian-only endpoint `GET /api/loans/export` in `backend/app/routes/loans.py` returning downloadable CSV attachments with UTF-8 BOM.
+  - Configured response headers: `Content-Type: text/csv; charset=utf-8`, `Content-Disposition`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`.
+  - Exported all currently Issued loans regardless of overdue status, alert dismissal, or custodian assignment; excluded requested, returned, and lost loans.
+  - Sorted deterministically by `due_date ASC`, `loan_id ASC`.
+  - Implemented single-query retrieval via `joinedload(Loan.item)` and `joinedload(Loan.borrower)`, avoiding N+1 queries.
+  - Empty export returns HTTP 200 with valid CSV header row only.
+  - Authored dedicated test suite `backend/tests/test_loan_export.py` with 11 comprehensive tests.
+  - Full test suite: 337 passed, 17 skipped offline PostgreSQL tests.
+  - Duration: ~15 minutes.
+- **Batch 10.4 Progress:**
+  - Authored dedicated end-to-end verification test suite `backend/tests/test_csv_verification.py` (4 tests).
+  - Verified 12-step complete integration lifecycle (import with partial success -> catalogue discovery -> custodian assignment -> direct loan issuance -> CSV export -> return -> re-export -> audit timeline and loan history preservation -> item editing, archival, and restoration).
+  - Verified repeated import workflow (partial import -> duplicate rejection on identical re-upload -> correction of invalid rows -> subsequent re-upload persisting newly valid items while preserving previously imported records).
+  - Verified concurrent collision isolation with savepoint rollback leaving the database session clean and operational.
+  - Verified health check endpoint (`GET /api/health`) remains operational.
+  - Ruff linter clean across all backend files.
+  - All 58 Module 10 tests passed in 20.92s. Full regression suite: 341 passed, 17 skipped offline PostgreSQL tests in 132s. Zero regressions.
+  - Duration: ~10 minutes.
+
+**Module 10 Total Duration:** ~60 minutes (~1 hour) vs. estimated 45–60 minutes.
+
 ### Module 11 — Bulk Loan Returns
 ### Module 12 — Dashboard Analytics
 

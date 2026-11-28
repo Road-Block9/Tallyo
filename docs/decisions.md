@@ -656,6 +656,108 @@
 
 **Trade-offs:** Storing dismissals in a separate `alert_dismissals` table requires an anti-join query for active alerts, but cleanly decouples notification tracking from physical lending operations and avoids database row bloat on `loans`.
 
+## Decision 39: In-Memory CSV Streaming, Two-Tiered Validation Boundary, and In-File Duplicate Non-Reservation Strategy
+
+**Context:** Requirement 8 and Batch 10.1 mandate bulk CSV item import capability with strict validation rules. We must establish the parsing engine, memory and file upload boundaries, encoding support, error differentiation (file-level vs row-level), and duplicate detection mechanics across database and intra-file scopes.
+
+**Selected:**
+1. **Standard Library In-Memory Stream Processing:**
+   - Utilizes Python's standard `csv.reader` over `io.StringIO` in memory.
+   - Prohibits heavy analytical dependencies (e.g. Pandas) and avoids writing uploaded files permanently to the server disk, mitigating path traversal and residual data leakage.
+   - Enforces configurable resource bounds: maximum 2 MB file size (HTTP 413 Payload Too Large) and maximum 5,000 data rows (HTTP 400 Bad Request).
+2. **Transparent UTF-8 and BOM Normalization:**
+   - Decodes bytes using `utf-8-sig`, cleanly stripping UTF-8 Byte Order Marks (`\ufeff`) if present while supporting standard UTF-8. Non-UTF-8 encodings fail fast with HTTP 400 Bad Request. Rejects null bytes (`\0`) to prevent C-parser truncation vulnerabilities.
+3. **Strict Column Contract and Order-Independent Mapping:**
+   - Required headers are strictly allowlisted: `title`, `category`, and `identifying_code`.
+   - Headers are normalized (whitespace stripped, lowercase). Columns are resolved dynamically via index mapping, allowing headers in arbitrary order.
+   - Fails fast on file-level defects: missing headers, duplicate headers, or unexpected additional columns.
+4. **Two-Tiered Error Architecture (File-Level vs Row-Level):**
+   - File-level errors (empty file, invalid encoding, missing/extra headers, size/row limit breaches) reject the file immediately with HTTP 400/413 before any database queries.
+   - Row-level errors validate rows independently, recording exact 1-based source line numbers (`row: N`) and collecting all validation failures per row without failing the entire batch. Completely blank rows are ignored.
+5. **Single-Batch Database Conflict Lookup & In-File Non-Reservation:**
+   - Candidate codes from valid rows are queried against PostgreSQL in a single batch lookup (`Item.code.in_(candidate_codes)`), checking both active and archived items simultaneously without $N$ database roundtrips.
+   - In-file duplicate detection accepts the first otherwise-valid occurrence and rejects subsequent duplicates.
+   - Crucially, an earlier row that is invalid for field errors (e.g. empty title) does *not* reserve its identifying code, allowing a subsequent valid row with the same code to be accepted.
+6. **Separation of Validation from Persistence:**
+   - Batch 10.1 performs read-only parsing and validation, returning structured `{total_rows, valid_count, invalid_count, valid_rows, invalid_rows}` dictionaries with zero database insertions or mutations. Persistence is deferred to Batch 10.2.
+
+**Rejected alternatives:**
+- **Third-party Pandas or Polars libraries:** Introduces multi-megabyte binary wheels and excessive memory overhead for standard CSV operations.
+- **Temporary disk spooling (`tempfile`):** Requires disk cleanup hooks, file permission management, and introduces disk exhaustion / path traversal attack vectors.
+- **Row-by-row database uniqueness queries ($N+1$ lookups):** Degrades latency as CSV row counts increase.
+
+**Trade-offs:** In-memory parsing consumes process memory proportional to file size, but bounding file sizes at 2 MB ensures peak memory consumption stays well under 10 MB per import.
+
+## Decision 40: CSV Item Import Partial Success and Savepoint Transaction Isolation
+
+**Context:** Requirement 8 mandates bulk CSV item import with partial-success policy where valid items are committed even if other rows fail validation or concurrent collision. We must define the transaction strategy, error boundary, recovery model, and API response contract.
+
+**Selected:**
+1. **Outer Transaction with Row-Level Savepoint Isolation (`begin_nested`):**
+   - Import executes within an outer database transaction. Each valid row is inserted inside a nested savepoint (`db.session.begin_nested()`) and immediately flushed (`db.session.flush()`).
+   - If an unexpected concurrency collision occurs on `code` (triggering `IntegrityError`), the context manager automatically rolls back only that row's savepoint, leaving the outer transaction active and uncorrupted. The failed row is appended to the `errors` collection.
+   - All successfully flushed items are committed in a single final atomic commit (`db.session.commit()`).
+   - If a catastrophic database failure occurs during the final commit, the entire transaction is rolled back (`db.session.rollback()`) and HTTP 500 Internal Server Error is returned.
+2. **Two-Tiered HTTP Status Code Semantics:**
+   - **File-Level Rejections (HTTP 400 / 413):** Structural defects (empty file, invalid headers, unexpected columns, encoding errors, data rows > 5,000) return HTTP 400. Payloads exceeding 2 MB return HTTP 413. Zero database writes or transactions are attempted.
+   - **Batch Processing Success / Partial Success (HTTP 200):** If the CSV structure is valid, the endpoint always returns HTTP 200, even if 0 items were imported due to row-level validation or conflict errors (`imported_count: 0`).
+   - **Authentication & Authorization (HTTP 401 / 403):** Strictly restricted to Librarians (`@librarian_required`). Unauthenticated requests receive HTTP 401; Members receive HTTP 403 Forbidden.
+   - **CSRF Protection (HTTP 400):** Protected by Flask-WTF; requests without a valid CSRF token in `X-CSRFToken` or form body are rejected.
+3. **Structured Batch Import Response Contract:**
+   - Returns a structured JSON payload:
+     - `total_rows`: Total processed nonblank data rows.
+     - `imported_count`: Number of successfully committed items.
+     - `failed_count`: Number of failed rows.
+     - `imported`: List of `{"row": N, "item_id": ID, "identifying_code": CODE}` ordered ascending by row number.
+     - `errors`: List of `{"row": N, "identifying_code": CODE, "errors": [...]}` ordered ascending by row number.
+4. **Catalogue Default State & Lifecycle Decoupling:**
+   - Imported items are inserted with `is_archived = False`, `archived_at = None`, 0 initial custodians, and 0 loans.
+   - Newly imported items are immediately queryable via catalogue APIs (`GET /api/items`) and available for immediate lending (`POST /api/loans`).
+
+**Rejected alternatives:**
+- **All-or-nothing atomic rollback on row validation error:** Directly contradicts Requirement 8's explicit mandate for partial import success.
+- **Auto-committing on each row ($N$ commits):** High disk I/O overhead and risks leaving partial data in unrecoverable states if the server crashes mid-import.
+- **Returning HTTP 400 when `imported_count == 0` on a structurally valid CSV:** Conflates HTTP transport/parsing failures with domain-level data validation results.
+
+**Trade-offs:** Savepoints incur minor database catalog overhead in PostgreSQL, but ensure total transactional isolation for recoverable row failures while allowing a single commit for all valid rows.
+
+## Decision 41: CSV Export of Currently Issued Equipment, Formula Injection Defense, and In-Memory Streaming
+
+**Context:** Requirement 8 mandates CSV export of currently issued equipment loans with borrower and due date information. We must establish the export scope, filtering conditions, CSV schema, formula injection sanitization, ordering semantics, and streaming architecture.
+
+**Selected:**
+1. **Scope and Eligibility Determination:**
+   - Eligibility is determined strictly by lifecycle status: `loans.status == 'issued'`.
+   - Includes all currently issued equipment: both overdue and non-overdue loans.
+   - Includes loans with dismissed overdue alerts; dismissal is an alert suppression mechanism that does not alter lending status.
+   - Includes all equipment across all custodians; all Librarians have global operational oversight to export all issued equipment.
+   - Excludes requested, returned, and lost loans.
+2. **Fixed Column Contract and Deterministic Ordering:**
+   - 8 columns: `loan_id`, `item_title`, `item_category`, `identifying_code`, `borrower_email`, `issued_at`, `due_date`, `is_overdue`.
+   - UTC ISO 8601 timestamps (`YYYY-MM-DDTHH:MM:SSZ`).
+   - Dynamic overdue flag (`true` or `false`) computed against a single UTC reference timestamp for the entire export run (`reference_time > due_date`).
+   - Deterministically ordered by `due_date ASC`, then `loan_id ASC` (earliest due dates first for immediate visibility into overdue and approaching deadlines).
+3. **CSV Formula Injection (CSV Injection) Mitigation:**
+   - User-controlled text fields (`item_title`, `item_category`, `identifying_code`, `borrower_email`) are inspected for dangerous formula prefixes (`=`, `+`, `-`, `@`) and whitespace control characters (`\t`, `\r`, `\n`), including leading spaces.
+   - Potentially dangerous strings are prefixed with a single apostrophe (`'`). In spreadsheet applications (Excel, LibreOffice Calc, Google Sheets), this instructs the parser to treat the cell as a text literal rather than executing DDE formulas or macro payloads.
+   - Original database records are never modified.
+   - Server-generated numeric, timestamp, and boolean fields are not apostrophe-prefixed.
+   - *Limitations:* An apostrophe prefix is a client-side spreadsheet convention. While effective for spreadsheet software, downstream analytical parsers (e.g. data science scripts) will read the apostrophe literally; it does not replace input validation or parameterized queries elsewhere in the system.
+4. **Transparent Encoding and Response Hardening:**
+   - Prepends a UTF-8 Byte Order Mark (`\ufeff`) so spreadsheet applications on Windows and macOS automatically open the CSV in UTF-8 without character corruption.
+   - Response headers: `Content-Type: text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="currently_issued_equipment_<YYYY-MM-DD>.csv"`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`.
+   - Empty exports (0 issued loans) return HTTP 200 with the valid CSV header row only.
+5. **In-Memory Generation:**
+   - Generated using standard library `csv.writer` over `io.StringIO` without writing to server disk.
+   - *Memory Considerations:* For small-to-medium organizations (hundreds to thousands of concurrent active loans), in-memory generation consumes under 2 MB RAM. For millions of rows, generator-based HTTP chunked streaming would be required, but is unnecessary for Tallyo's scale.
+
+**Rejected alternatives:**
+- **Filtering by overdue status:** The assignment requires exporting all currently issued equipment, not only overdue loans.
+- **Exporting returned/historical loans:** Historical audit timeline is accessible via `/api/loans/<id>/timeline` and `/api/items/<id>/loans`; the operational export focuses strictly on issued equipment currently out with borrowers.
+- **Third-party spreadsheet generators (e.g. openpyxl, pandas):** Incurs heavy binary dependencies when standard CSV is universally supported and lightweight.
+
+**Trade-offs:** In-memory generation buffers the complete CSV before transmission, but simplifies testing, avoids temporary disk management, and comfortably accommodates the entire organizational inventory.
+
 ---
 
 *Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*

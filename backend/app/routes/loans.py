@@ -1,6 +1,7 @@
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, Response, jsonify, request
 from flask_login import current_user, login_required
 
+from app.services.loan_export_service import LoanExportService
 from app.services.loan_service import (
     DEFAULT_PAGE,
     DEFAULT_PAGE_SIZE,
@@ -246,6 +247,20 @@ def list_loans():
         return jsonify(error_resp), status_code
 
     return jsonify(result_data), 200
+
+
+@loans_bp.route("/export", methods=["GET"])
+@librarian_required
+def export_issued_loans():
+    """Export currently issued equipment loans to a CSV spreadsheet (Librarian-only)."""
+    csv_content, filename = LoanExportService.export_issued_loans_csv()
+
+    response = Response(csv_content, mimetype="text/csv")
+    response.headers["Content-Type"] = "text/csv; charset=utf-8"
+    response.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response, 200
 
 
 @loans_bp.route("/<int:loan_id>", methods=["GET"])
