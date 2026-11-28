@@ -163,6 +163,37 @@
 
 **Trade-offs:** Custom trigger DDL must be manually maintained inside migration scripts since Alembic's autogenerate detects tables and columns but not database triggers. This is documented and cleanly separated in revision `001_initial_schema.py`.
 
+## Decision 14: Session-Based Cookie Authentication with Flask-Login and CSRF Cache Management
+
+**Context:** Batch 3.2 requires implementing authentication APIs (`/register`, `/login`, `/logout`, `/me`, `/csrf`). The architecture specifies session-based cookies via Flask-Login rather than JWT or OAuth. State-changing requests must be protected against CSRF via Flask-WTF.
+
+**Selected:**
+1. Standard Flask session cookies with `HttpOnly` and `SameSite="Lax"`.
+2. Session fixation defense: Explicitly clearing the session dict (`session.clear()`) on login and logout.
+3. Explicitly invalidating Flask's request-cached CSRF token (`g.pop("csrf_token", None)`) when clearing the session before invoking `generate_csrf()`. This ensures that a new secret token is written into the fresh session rather than returning a stale token bound to the wiped session.
+4. Returning the fresh CSRF token in both `/api/auth/csrf` and the JSON response of `login` and `logout`, allowing the frontend client to seamlessly sync its header state.
+
+**Rejected alternatives:**
+- **JWT (JSON Web Tokens):** Adds unnecessary complexity (token rotation, refresh tokens, blacklisting/revocation storage) for a monolithic single-origin architecture. Cookies handled by the browser are simpler and less prone to XSS credential theft when configured with `HttpOnly`.
+- **Stateless Bearer Tokens:** Requires explicit client-side token storage (e.g. `localStorage`), creating vulnerabilities to cross-site scripting.
+
+**Trade-offs:** Server-side sessions require session cookie maintenance and careful CSRF header handling (`X-CSRFToken`) on all mutating requests, but align with security best practices and project architecture.
+
+## Decision 15: Strict Member-Only Public Registration and Role Isolation
+
+**Context:** Requirement 1 dictates that only two roles exist (`member` and `librarian`). Public registration is intended only for borrowing members, while librarian accounts have privileged administrative powers.
+
+**Selected:**
+1. Public registration (`POST /api/auth/register`) strictly sets `user.role = "member"`.
+2. Any client payload attempting to specify a different role (e.g., `{"role": "librarian"}`) is immediately rejected with `403 Forbidden` rather than silently ignored or accepted.
+3. Librarian accounts can only be provisioned via an administrative CLI command (`flask create-librarian`).
+
+**Rejected alternatives:**
+- **Silently ignoring the `role` field on registration:** Masking an explicit privilege escalation attempt obscures malicious or misconfigured client requests. Explicitly rejecting unauthorized roles enforces security transparency.
+- **Admin registration token/secret in payload:** Exposing an admin registration passcode in client-facing requests risks accidental leakage in frontend code or network traces. Administrative account creation belongs strictly out-of-band on the server CLI.
+
+**Trade-offs:** Administrative onboarding requires CLI access to the server, which is the standard security model for single-organization operational tools.
+
 ---
 
 *Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*

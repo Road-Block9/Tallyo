@@ -17,7 +17,7 @@ login_manager = LoginManager()
 csrf = CSRFProtect()
 
 
-def create_app(config_name=None):
+def create_app(config_name=None, config_override=None):
     """Application factory for Tallyo backend."""
     if config_name is None:
         config_name = os.environ.get("FLASK_CONFIG", "development")
@@ -29,6 +29,8 @@ def create_app(config_name=None):
 
     app = Flask(__name__)
     app.config.from_object(config_by_name.get(config_name, config_by_name["default"]))
+    if config_override:
+        app.config.update(config_override)
 
     # Initialize extensions with application instance
     db.init_app(app)
@@ -37,7 +39,39 @@ def create_app(config_name=None):
     csrf.init_app(app)
 
     # Import models so SQLAlchemy metadata is registered for migrations and queries
+    from flask_wtf.csrf import CSRFError
+
     from app import models as _models  # noqa: F401
+    from app.models.user import User
+
+    # Flask-Login user loader
+    @login_manager.user_loader
+    def load_user(user_id):
+        try:
+            return db.session.get(User, int(user_id))
+        except (ValueError, TypeError):
+            return None
+
+    # Flask-Login unauthorized handler returning structured JSON 401
+    @login_manager.unauthorized_handler
+    def unauthorized_handler():
+        return (
+            jsonify({"error": "Unauthorized", "message": "Authentication required."}),
+            401,
+        )
+
+    # CSRF error handler ensuring CSRF errors return structured JSON 400
+    @app.errorhandler(CSRFError)
+    def handle_csrf_error(e):
+        return (
+            jsonify(
+                {
+                    "error": "Bad Request",
+                    "message": f"CSRF validation failed: {e.description}",
+                }
+            ),
+            400,
+        )
 
     # Register CLI commands for database connectivity verification
     @app.cli.command("check-db")
@@ -53,9 +87,11 @@ def create_app(config_name=None):
             raise SystemExit(1)
 
     # Register API blueprints
+    from app.routes.auth import auth_bp
     from app.routes.health import health_bp
 
     app.register_blueprint(health_bp)
+    app.register_blueprint(auth_bp)
 
     # 404 handler ensuring /api routes always return JSON errors
     @app.errorhandler(404)

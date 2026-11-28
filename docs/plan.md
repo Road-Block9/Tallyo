@@ -82,16 +82,25 @@
 
 ### Module 3 — Authentication and Role Permissions
 - **Scope:** Flask-Login setup, member registration, login/logout, CLI librarian provisioning, role-based decorators, CSRF token handling.
-- **Status:** ⬜ Next Up
+- **Status:** 🟡 In Progress
 - **Estimated time:** 45–60 minutes
-- **Scope:** Flask-Login setup, member registration, login/logout, CLI librarian provisioning, role-based decorators, CSRF token handling.
-- **Status:** ⬜ Not Started
-- **Estimated time:** 45–60 minutes
-
-### Batch 1.3 — Authentication and Role Permissions
-- **Scope:** Flask-Login setup, registration, login/logout, CLI librarian provisioning, role-based decorators, CSRF.
-- **Status:** ⬜ Not Started
-- **Estimated time:** 45–60 minutes
+- **Batch 3.1 Progress:**
+  - Configured Flask-Login and Flask-WTF CSRF protection in application factory.
+  - User model password hashing and verification methods implemented.
+  - Duration: ~15 minutes.
+- **Batch 3.2 Progress:**
+  - Implemented public member registration API (`POST /api/auth/register`) strictly enforcing `member` role and rejecting privilege escalation with 403 Forbidden.
+  - Implemented session login API (`POST /api/auth/login`) with session fixation protection (`session.clear()`), timing-safe password verification, and generic error messages preventing user enumeration.
+  - Implemented session logout API (`POST /api/auth/logout`) clearing session and rotating CSRF tokens.
+  - Implemented current authenticated user profile endpoint (`GET /api/auth/me`) protected by `@login_required`.
+  - Implemented CSRF token distribution endpoint (`GET /api/auth/csrf`) with cache-control headers preventing downstream caching.
+  - Configured structured JSON error handlers for unauthorized access (401) and CSRF validation failures (400).
+  - Implemented comprehensive security utilities (`backend/app/utils/security.py`) and business services (`backend/app/services/auth_service.py`).
+  - Added 12 unit and integration tests in `backend/tests/test_auth.py` covering registration, login, logout, session persistence, credential enumeration defense, and CSRF enforcement.
+  - Verification: 36 tests passed, 10 live PostgreSQL tests skipped cleanly, 0 failures. Ruff clean.
+  - Duration: ~25 minutes.
+- **Batch 3.3 (Next Up):**
+  - CLI Librarian Provisioning (`flask create-librarian`) and role-based access decorators (`@librarian_required`, `@member_required`).
 
 ## Session 2: Core Lending System
 

@@ -9,7 +9,11 @@ class Item(db.Model):
 
     __tablename__ = "items"
 
-    id = db.Column(db.BigInteger, primary_key=True, autoincrement=True)
+    id = db.Column(
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    )
     title = db.Column(db.String(255), nullable=False, index=True)
     category = db.Column(db.String(100), nullable=False, index=True)
     code = db.Column(db.String(50), unique=True, nullable=False, index=True)

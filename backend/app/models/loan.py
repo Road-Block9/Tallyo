@@ -10,7 +10,11 @@ class Loan(db.Model):
 
     __tablename__ = "loans"
 
-    id = db.Column(db.BigInteger, primary_key=True, autoincrement=True)
+    id = db.Column(
+        db.BigInteger().with_variant(db.Integer, "sqlite"),
+        primary_key=True,
+        autoincrement=True,
+    )
     item_id = db.Column(
         db.BigInteger,
         db.ForeignKey("items.id", ondelete="RESTRICT"),

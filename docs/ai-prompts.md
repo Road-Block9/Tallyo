@@ -91,9 +91,20 @@ This document records actual AI-assisted development prompts in chronological or
   - `Pytest`: Ran 34 tests (24 passed, 10 live database tests structured).
 - **Outcome:** Migration initialized in `backend/migrations/versions/001_initial_schema.py`. Validated static SQL generation for both upgrade and downgrade. Added `backend/tests/test_constraints.py`. Completed Module 2.
 
+### Prompt 14: Module 3 Batch 3.2 — Authentication APIs and Session Management
+- **Purpose:** Implement member registration, login, logout, current user profile, and CSRF token endpoints. Enforce member-only public registration, session fixation defense, password validation, and generic error messages.
+- **Skills Invoked:**
+  - `superpowers`: Structured incremental implementation (security utilities -> service layer -> blueprint routes -> test coverage).
+  - `security-audit`: Applied authentication and session management security best practices: timing-safe password checks, generic failure responses, rejection of privilege escalation, session rotation on login/logout, and strict CSRF protection.
+  - `Ruff`: Linted and verified all new and modified Python files (0 errors).
+  - `Pytest`: Executed full backend test suite (46 tests: 36 passed, 10 live PostgreSQL tests skipped cleanly).
+- **Outcome:** Implemented `backend/app/utils/security.py`, `backend/app/services/auth_service.py`, `backend/app/routes/auth.py`, and `backend/tests/test_auth.py`. Configured Flask-Login user loader, JSON unauthorized handler (401), and CSRF error handler (400) in `app/__init__.py`. All 12 authentication tests passing.
+
 ## AI Errors and Corrections
 
 - **Sandbox Network Restriction During Package Installation:** The initial execution of `pip install` in the default sandbox failed with `Errno 11001 getaddrinfo failed` because the sandbox blocks external network calls. Identified as standard sandbox security behavior; resolved by running the dependency installation with network access enabled as per development environment guidelines.
+- **SQLite In-Memory Autoincrement with BigInteger:** In SQLite (used for fast in-memory test isolation), primary key columns declared as `db.BigInteger` do not automatically autoincrement like `db.Integer PRIMARY KEY`, causing `NOT NULL constraint failed: users.id` when inserting model instances without explicit IDs. Corrected by adding `.with_variant(db.Integer, "sqlite")` to all model primary key declarations, preserving true PostgreSQL `BIGINT` in migrations while ensuring SQLite compatibility in tests.
+- **Flask-WTF CSRF Token Request Cache Invalidation on Session Clear:** When `session.clear()` was executed during `POST /api/auth/login` to prevent session fixation, subsequent calls to `generate_csrf()` returned the cached token from Flask's request context `g.csrf_token` without repopulating `session['csrf_token']`. This caused subsequent authenticated requests to fail with `The CSRF session token is missing`. Corrected by calling `g.pop('csrf_token', None)` immediately after `session.clear()` in login and logout handlers to force a complete re-generation and session synchronization of the CSRF token.
 
 ---
 

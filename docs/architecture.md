@@ -106,10 +106,26 @@ Tallyo is a **Layered Modular Monolith** — a full-stack web application consis
 
 ## Security Architecture
 
-- **Authentication:** Flask-Login with session-based auth. Werkzeug password hashing.
-- **CSRF:** Flask-WTF provides CSRF tokens. The React SPA fetches a token and includes it with state-changing requests.
-- **Authorization:** Server-side role checks on every protected endpoint. Members cannot access librarian operations regardless of frontend state.
-- **Session cookies:** Configured per environment (Secure, HttpOnly, SameSite).
+- **Authentication Architecture:**
+  - Standard session-based authentication managed by Flask-Login with secure HTTP-only cookies.
+  - **Password Security:** Scrypt / PBKDF2 with SHA-256 via Werkzeug (`werkzeug.security.generate_password_hash` / `check_password_hash`). Passwords must be at least 8 characters. Password hashes are never exposed in JSON responses or API serialized models.
+  - **Account Enumeration Defense:** Login endpoints return generic `401 Unauthorized: Invalid email or password.` for non-existent users, incorrect passwords, or unauthenticated requests.
+  - **Session Fixation Defense:** Active sessions are explicitly cleared (`session.clear()`) and CSRF tokens rotated upon login and logout.
+  - **Public Registration Isolation:** Public registration (`POST /api/auth/register`) strictly allows creation of `member` role accounts. Any attempt to supply an unauthorized role is rejected with `403 Forbidden`. Librarian accounts can only be provisioned via the administrative CLI (`flask create-librarian`).
+
+- **CSRF Protection Architecture:**
+  - Global CSRF protection provided by Flask-WTF (`CSRFProtect`).
+  - Dedicated endpoint `GET /api/auth/csrf` provides a signed token with cache-busting headers (`Cache-Control: no-store, no-cache, must-revalidate`).
+  - Tokens are also rotated and returned upon `login` and `logout`.
+  - State-changing API operations (`POST`, `PUT`, `PATCH`, `DELETE`) require the token via the `X-CSRFToken` request header.
+  - Missing or invalid CSRF tokens trigger an application-level `CSRFError` handler returning a structured `400 Bad Request` JSON error.
+
+- **Authorization & Role Separation:**
+  - Server-side role enforcement on every protected endpoint via Flask-Login and role-specific decorators.
+  - Members are strictly barred from librarian-only endpoints (catalogue management, issuing loans, viewing system-wide overdue alerts).
+
+- **Session Cookies:**
+  - Configured per environment (`SESSION_COOKIE_HTTPONLY=True`, `SESSION_COOKIE_SAMESITE="Lax"`, `SESSION_COOKIE_SECURE=True` in production).
 
 ## Deliberately Excluded
 
