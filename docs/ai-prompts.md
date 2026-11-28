@@ -47,6 +47,10 @@ This document records actual AI-assisted development prompts in chronological or
 - **Scope restrictions:** No database models, no migrations, no auth, no frontend changes.
 - **Outcome:** Virtual environment configured with pinned dependencies (`Flask`, `Flask-SQLAlchemy`, `Flask-Migrate`, `Flask-Login`, `Flask-WTF`, `psycopg[binary]`, `python-dotenv`, `pytest`). Application factory `create_app` implemented with environment-driven configs. Health check route implemented and tested with pytest.
 
+### Prompt 7: GitHub Remote Configuration and Initial Push
+- **Purpose:** Connect local repository to GitHub (`https://github.com/Road-Block9/Tallyo.git`) and push `main` branch.
+- **Outcome:** Remote `origin` configured and branch `main` pushed with two reviewable commits (`fe8fe1b` and `ec376cc`).
+
 ## AI Errors and Corrections
 
 - **Sandbox Network Restriction During Package Installation:** The initial execution of `pip install` in the default sandbox failed with `Errno 11001 getaddrinfo failed` because the sandbox blocks external network calls. Identified as standard sandbox security behavior; resolved by running the dependency installation with network access enabled as per development environment guidelines.
