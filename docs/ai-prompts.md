@@ -56,6 +56,11 @@ This document records actual AI-assisted development prompts in chronological or
 - **Scope restrictions:** No business functionality, no auth, no database models, no final UI, no unnecessary dependencies.
 - **Outcome:** Frontend initialized with React 18, Vite 6, Tailwind CSS 3, React Router 6. Native Fetch API client created with credentials inclusion. Vite development proxy configured (`/api` -> `http://127.0.0.1:5000`). Production build verified (`dist/` generated and git-ignored). Dev proxy communication with Flask backend verified.
 
+### Prompt 9: Module 1 Batch 1.4 — Foundation Integration and Documentation
+- **Purpose:** Implement Flask production static serving with SPA fallback, ensure strict API 404 error isolation (no HTML leakage on `/api/*`), provide a comprehensive README with local setup instructions, audit configuration consistency, and finalize all 5 documentation files for Module 1.
+- **Scope restrictions:** No database models, no auth, no business logic, no frontend redesign, no Docker.
+- **Outcome:** Flask `create_app` configured to serve `frontend/dist` with SPA fallback and strict `/api` JSON 404 guard. Automated integration tests added (`backend/tests/test_serving.py`). README.md updated with complete local setup guide. All 5 documentation files reviewed and updated.
+
 ## AI Errors and Corrections
 
 - **Sandbox Network Restriction During Package Installation:** The initial execution of `pip install` in the default sandbox failed with `Errno 11001 getaddrinfo failed` because the sandbox blocks external network calls. Identified as standard sandbox security behavior; resolved by running the dependency installation with network access enabled as per development environment guidelines.

@@ -20,23 +20,44 @@
 - **Status:** 🟢 Completed
 - **Estimated time:** 20–30 minutes
 - **Actual time:** ~20 minutes
+- **Verification:** Git initialized, clean directory structure, exclusion rules tested via `git check-ignore`.
 
-### Batch 1.2 — Database Schema and Models
-- **Scope:** Database design, SQLAlchemy models, constraints, migrations, partial unique index, audit immutability.
-- **Status:** ⬜ Not Started
-- **Estimated time:** 45–60 minutes
-
-### Backend Foundation (Batch 1.2 interim)
+### Batch 1.2 — Backend Foundation
 - **Scope:** Flask app factory, config classes, dependencies, WSGI entry point, health-check endpoint (`GET /api/health`), pytest suite.
 - **Status:** 🟢 Completed
 - **Estimated time:** 20–30 minutes
 - **Actual time:** ~20 minutes
+- **Verification:** Virtualenv created, dependencies installed, test suite passed (`test_health_check`).
 
-### Frontend Foundation (Batch 1.3 interim)
+### Batch 1.3 — Frontend Foundation
 - **Scope:** React 18 + Vite 6 setup, Tailwind CSS, React Router, native fetch API client, Vite dev proxy (`/api → :5000`), health-check verification screen, production build validation.
 - **Status:** 🟢 Completed
 - **Estimated time:** 20–30 minutes
 - **Actual time:** ~20 minutes
+- **Verification:** `npm run build` passed in 1.5s, dev proxy tested with live Flask backend, backend-down fallback verified.
+
+### Batch 1.4 — Foundation Integration & Documentation
+- **Scope:** Flask production static serving with SPA fallback, unknown API 404 isolation, comprehensive README setup instructions, configuration consistency audit, documentation updates across all 5 files.
+- **Status:** 🟢 Completed
+- **Estimated time:** 20–30 minutes
+- **Actual time:** ~20 minutes
+- **Verification:** All 4 automated Pytest tests passed (`test_health`, `test_serving` covering SPA fallback & API 404 isolation).
+
+**Module 1 Total Duration:** ~80 minutes (~1 hour 20 minutes) vs. estimated 2 hours.
+
+---
+
+## Session 1 (Continued): Database & Authentication
+
+### Module 2 — Database Schema and Models
+- **Scope:** PostgreSQL database design, SQLAlchemy models, relationships, foreign keys, check constraints, partial unique index for single-open-loan, database-level audit immutability, Alembic migrations.
+- **Status:** ⬜ Next Up
+- **Estimated time:** 45–60 minutes
+
+### Module 3 — Authentication and Role Permissions
+- **Scope:** Flask-Login setup, member registration, login/logout, CLI librarian provisioning, role-based decorators, CSRF token handling.
+- **Status:** ⬜ Not Started
+- **Estimated time:** 45–60 minutes
 
 ### Batch 1.3 — Authentication and Role Permissions
 - **Scope:** Flask-Login setup, registration, login/logout, CLI librarian provisioning, role-based decorators, CSRF.

@@ -84,8 +84,17 @@ Tallyo is a **Layered Modular Monolith** — a full-stack web application consis
 
 ## Serving Strategy
 
-- **Production:** Flask serves the compiled Vite build as static files. Single origin, no CORS needed.
-- **Development:** Vite dev server proxies `/api` requests to Flask. Separate processes, same-origin semantics via proxy.
+### Production Serving (Single Origin)
+- Flask serves the compiled React application directly from `frontend/dist`.
+- Static files (JS, CSS, images under `frontend/dist/assets/`) are served directly.
+- Non-API routes fallback to `frontend/dist/index.html` to support client-side React Router navigation and page reloads.
+- **Strict API Isolation:** Unmatched routes starting with `/api` return a JSON 404 error and are never intercepted by the frontend HTML fallback.
+- If the frontend has not been compiled, Flask returns a descriptive JSON 404 error informing the operator to run `npm run build`.
+
+### Development Serving (Proxy Architecture)
+- The Vite development server runs on `http://127.0.0.1:5173`.
+- Vite's built-in development proxy forwards all `/api/*` traffic to the Flask backend running at `http://127.0.0.1:5000`.
+- React components use relative API paths (e.g., `/api/health`), ensuring identical communication code across development and production environments without requiring CORS configuration.
 
 ## Security Architecture
 

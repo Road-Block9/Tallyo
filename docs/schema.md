@@ -4,6 +4,9 @@
 
 Tallyo uses PostgreSQL 16 with six tables. All timestamps are stored in UTC. Overdue status is computed, not persisted.
 
+> [!NOTE]
+> Database models, Alembic migrations, constraints, and triggers will be implemented in **Module 2: Database Schema and Models**. The schema documented below represents the confirmed logical design and requirements-derived rules.
+
 ## Tables
 
 ### users

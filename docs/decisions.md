@@ -108,6 +108,18 @@
 
 **Trade-offs:** Relative paths (`/api/...`) work consistently in development via Vite proxy and in production via Flask static serving without cross-origin configuration. Custom error class handles network vs HTTP error differentiation cleanly.
 
+## Decision 10: Flask Single-Origin Static Serving with Strict API 404 Isolation
+
+**Context:** Production deployments and final submission require serving the frontend SPA and backend API from a single origin, while supporting client-side routing (React Router) without corrupting API errors.
+
+**Selected:** Flask serves `frontend/dist` static assets and falls back to `index.html` for non-API routes, but explicitly intercepts all unmatched `/api/*` routes and returns structured JSON 404 responses.
+
+**Rejected alternatives:**
+- **Catch-all returning `index.html` indiscriminately:** A common mistake in SPA backends where typos in API calls (e.g. `GET /api/helath`) return HTTP 200 with HTML text, causing JSON parse errors in API clients that are notoriously hard to debug.
+- **Separate web server (Nginx/Caddy) reverse proxy:** Adds additional deployment and process management complexity contrary to the simple monolithic architecture.
+
+**Trade-offs:** Requires an explicit route guard in Flask (`serve_frontend` checks `path.startswith('api')` and `app.errorhandler(404)` checks `request.path.startswith('/api')`), but completely eliminates accidental HTML leakage to API consumers.
+
 ---
 
 *Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*
