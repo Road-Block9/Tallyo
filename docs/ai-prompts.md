@@ -788,6 +788,47 @@ This document records actual AI-assisted development prompts in chronological or
   - `Node/Vite`: Production build verification.
 - **Outcome:** Loan history and audit timeline interfaces fully integrated and verified; Batch 13.8 complete.
 
+## Prompt 55 — Module 13: Batch 13.9 - Custodian Management Interfaces
+
+- **Prompt Title:** Module 13: Batch 13.9 - Custodian Management Interfaces
+- **Context & Objective:** Implement the dedicated Custodian Management page (`/custodians`), Custodian Detail interface (`/custodians/:custodianId`), and equipment custodian assignment/removal workflows on Equipment Detail (`/items/:itemId`) using the Technical Archive design system, strict role-based permissions, and end-to-end verification.
+- **Key Technical Decisions & Implementations:**
+  - Extended `apiClient` with `getCustodians`, `getCustodianItems`, `getItemCustodians`, `assignItemCustodian`, and `removeItemCustodian`.
+  - Implemented `CustodianList.jsx` (`/custodians`) displaying all eligible Librarians, total/active/archived equipment counts from backend aggregation, real-time client-side search by email, and deep-link navigation.
+  - Implemented `CustodianDetail.jsx` (`/custodians/:custodianId`) displaying all equipment assets assigned to a specific Librarian, active and archived visibility, derived availability status badges, and asset specification links.
+  - Implemented `AssignCustodianModal.jsx` on `EquipmentDetail.jsx`, automatically loading eligible librarians, pre-filtering already assigned staff, providing real-time search, and handling 409 duplicate assignment conflicts.
+  - Integrated custodian removal workflow with confirmation modal (`ConfirmDialog`) calling `DELETE /api/items/<item_id>/custodians/<custodian_id>`, clearly clarifying association-only removal without deleting users or assets.
+  - Enforced RBAC: only Librarians can access custodian views or be assigned as custodians; Members are rejected with 403 Forbidden.
+  - Verified compilation via production build (`vite build`: 0 errors in 3.54s).
+  - Authored and executed automated integration verification script asserting 18 checks across Librarian and Member sessions.
+- **Relevant Skills & Tools:**
+  - `UI/UX Pro Max`: Administrative tables, assignment controls, and management interfaces.
+  - `Impeccable`: Visual hierarchy, information density, and anti-AI-slop guidance.
+  - `Vercel React Best Practices`: API mutations, component composition, and state synchronization.
+  - `Node/Vite`: Production build verification.
+- **Outcome:** Custodian management and assignment interfaces completely implemented and verified; Batch 13.9 complete.
+
+## Prompt 56 — Module 13: Batch 13.10 - CSV Import, Export and Bulk Return Interfaces
+
+- **Prompt Title:** Module 13: Batch 13.10 - CSV Import, Export and Bulk Return Interfaces
+- **Context & Objective:** Implement the CSV Import modal (`POST /api/items/import`) on Equipment Catalogue (`/items`), CSV Export (`GET /api/loans/export`) on Loan Management (`/loans`), and Bulk Return workflow (`POST /api/loans/bulk-return`) using the Technical Archive design system, strict role-based gating, and end-to-end verification.
+- **Key Technical Decisions & Implementations:**
+  - Extended `apiClient` with `importItemsCsv(formData)`, `exportLoansCsv()`, and `bulkReturnLoans(data)`.
+  - Created `CsvImportModal.jsx` with client-side extension and size (2 MB) checks, downloadable header template (`title,category,identifying_code`), indeterminate upload progress, and distinct outcomes for complete success, partial success, complete failure, and file-level rejection with scrollable row-level error breakdown.
+  - Integrated CSV Export into `LoanList.jsx` toolbar with automated Blob download, `Content-Disposition` filename preservation, and object URL revocation.
+  - Implemented bulk loan selection checkboxes in `LoanList.jsx` restricted to eligible `issued` loans on the current page, with select-all, 100-loan batch limit enforcement, and automatic selection clearing on filter or pagination changes.
+  - Created `BulkReturnModal.jsx` presenting selected loan summaries, optional librarian return notes, and comprehensive per-loan outcome reporting (`success`, `failed`, `unprocessed`, `unknown`) with clear guidance on interrupted operations.
+  - Enforced RBAC: CSV import, export, and bulk return actions restricted to Librarians; Members receive 403 Forbidden.
+  - Verified compilation via production build (`vite build`: 0 errors in 3.47s).
+  - Authored and executed automated integration verification script asserting 18 checks across Librarian and Member sessions.
+- **Relevant Skills & Tools:**
+  - `UI/UX Pro Max`: File upload interfaces, bulk selection controls, and operation result displays.
+  - `Impeccable`: Visual consistency, interaction clarity, and anti-AI-slop guidance.
+  - `Vercel React Best Practices`: File handling, API mutations, and state synchronization.
+  - `Cloudflare Security Audit`: File upload security, authorization, and CSRF protection.
+  - `Node/Vite`: Production build verification.
+- **Outcome:** CSV import, export, and bulk return interfaces completely implemented and verified; Batch 13.10 complete.
+
 ---
 
 *This document will be updated after each development prompt with the actual prompts used, their outcomes, and any AI-generated errors that were identified and corrected.*

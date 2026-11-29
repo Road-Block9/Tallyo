@@ -11,9 +11,10 @@ import { EquipmentDetail } from "./pages/EquipmentDetail";
 import { LoanList } from "./pages/LoanList";
 import { LoanDetail } from "./pages/LoanDetail";
 import { MyLoans } from "./pages/MyLoans";
+import { CustodianList } from "./pages/CustodianList";
+import { CustodianDetail } from "./pages/CustodianDetail";
 import {
   DashboardPlaceholder,
-  CustodiansPlaceholder,
   AlertsPlaceholder,
 } from "./pages/Placeholders";
 
@@ -119,7 +120,15 @@ export default function App() {
             path="/custodians"
             element={
               <ProtectedRoute allowedRoles={["librarian"]}>
-                <CustodiansPlaceholder />
+                <CustodianList />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/custodians/:custodianId"
+            element={
+              <ProtectedRoute allowedRoles={["librarian"]}>
+                <CustodianDetail />
               </ProtectedRoute>
             }
           />

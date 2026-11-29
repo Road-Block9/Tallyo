@@ -15,6 +15,7 @@ import {
   TableCell,
 } from "../components/ui/Table";
 import { ItemFormModal } from "../components/items/ItemFormModal";
+import { AssignCustodianModal } from "../components/items/AssignCustodianModal";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import {
   ArrowLeft,
@@ -33,6 +34,10 @@ import {
   X,
   Send,
   History,
+  UserPlus,
+  UserMinus,
+  Plus,
+  Trash2,
 } from "lucide-react";
 
 export function EquipmentDetail() {
@@ -59,6 +64,12 @@ export function EquipmentDetail() {
   const [isRequestDialogOpen, setIsRequestDialogOpen] = useState(false);
   const [dialogLoading, setDialogLoading] = useState(false);
   const [dialogError, setDialogError] = useState(null);
+
+  // Custodian management state
+  const [isAssignCustodianOpen, setIsAssignCustodianOpen] = useState(false);
+  const [custodianToRemove, setCustodianToRemove] = useState(null);
+  const [removeLoading, setRemoveLoading] = useState(false);
+  const [removeError, setRemoveError] = useState(null);
 
   const fetchLoanHistory = useCallback(async () => {
     setHistoryLoading(true);
@@ -224,6 +235,52 @@ export function EquipmentDetail() {
       }
     } finally {
       setDialogLoading(false);
+    }
+  };
+
+  // Custodian assignment and removal handlers
+  const handleAssignCustodianConfirm = async (userId) => {
+    const data = await apiClient.assignItemCustodian(item.id, userId);
+    try {
+      const custodiansRes = await apiClient.getItemCustodians(item.id);
+      setItem((prev) => ({
+        ...prev,
+        custodians: custodiansRes.custodians || [],
+      }));
+    } catch {
+      await fetchItemDetail();
+    }
+    setNotification({
+      type: "success",
+      message: `Librarian '${data.custodian?.email || "Staff"}' successfully assigned as custodian.`,
+    });
+  };
+
+  const handleRemoveCustodianConfirm = async () => {
+    if (!custodianToRemove || !item) return;
+    setRemoveLoading(true);
+    setRemoveError(null);
+    try {
+      await apiClient.removeItemCustodian(item.id, custodianToRemove.id);
+      const removedEmail = custodianToRemove.email;
+      setCustodianToRemove(null);
+      try {
+        const custodiansRes = await apiClient.getItemCustodians(item.id);
+        setItem((prev) => ({
+          ...prev,
+          custodians: custodiansRes.custodians || [],
+        }));
+      } catch {
+        await fetchItemDetail();
+      }
+      setNotification({
+        type: "success",
+        message: `Custodian '${removedEmail}' removed from '${item.code}'.`,
+      });
+    } catch (err) {
+      setRemoveError(err.message || "Failed to remove custodian assignment.");
+    } finally {
+      setRemoveLoading(false);
     }
   };
 
@@ -537,31 +594,74 @@ export function EquipmentDetail() {
           <div className="space-y-5">
             <Card>
               <CardHeader>
-                <div className="flex items-center gap-2">
-                  <Users className="h-4 w-4 text-slate-500" aria-hidden="true" />
-                  <CardTitle>Assigned Custodians</CardTitle>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Users className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                    <div>
+                      <CardTitle>Assigned Custodians</CardTitle>
+                      <CardDescription>
+                        Librarians responsible for asset stewardship.
+                      </CardDescription>
+                    </div>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon={Plus}
+                    onClick={() => setIsAssignCustodianOpen(true)}
+                    className="h-7 px-2 text-[11px]"
+                    title="Assign another custodian"
+                  >
+                    Assign
+                  </Button>
                 </div>
-                <CardDescription>
-                  Librarians responsible for stewardship and maintenance.
-                </CardDescription>
               </CardHeader>
               <CardContent>
                 {item.custodians && item.custodians.length > 0 ? (
                   <ul className="divide-y divide-slate-100 text-xs">
                     {item.custodians.map((custodian) => (
-                      <li key={custodian.id} className="py-2 flex items-center justify-between">
-                        <span className="font-medium text-slate-800 truncate" title={custodian.email}>
-                          {custodian.email}
-                        </span>
-                        <span className="text-[10px] uppercase font-semibold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">
-                          Staff
-                        </span>
+                      <li key={custodian.id} className="py-2.5 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="font-semibold text-slate-800 truncate block text-xs" title={custodian.email}>
+                            {custodian.email}
+                          </span>
+                          <span className="text-[10px] text-slate-400">
+                            ID #{custodian.id}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="text-[10px] uppercase font-semibold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
+                            Staff
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setCustodianToRemove(custodian)}
+                            className="text-slate-400 hover:text-red-600 p-1 rounded hover:bg-red-50 transition-colors"
+                            title={`Remove ${custodian.email} as custodian`}
+                            aria-label={`Remove custodian ${custodian.email}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <div className="text-center py-4 text-xs text-slate-500">
-                    <p>No custodians currently assigned to this asset.</p>
+                  <div className="text-center py-5 text-xs text-slate-500 space-y-2">
+                    <Users className="h-6 w-6 text-slate-300 mx-auto" aria-hidden="true" />
+                    <p className="font-medium text-slate-700">No custodians assigned</p>
+                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                      Librarians can be assigned to manage maintenance and asset stewardship.
+                    </p>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon={UserPlus}
+                      onClick={() => setIsAssignCustodianOpen(true)}
+                      className="text-xs"
+                    >
+                      Assign Custodian
+                    </Button>
                   </div>
                 )}
               </CardContent>
@@ -768,6 +868,35 @@ export function EquipmentDetail() {
         confirmIcon={Send}
         isLoading={dialogLoading}
         error={dialogError}
+      />
+
+      {/* Assign Custodian Modal */}
+      <AssignCustodianModal
+        isOpen={isAssignCustodianOpen}
+        onClose={() => setIsAssignCustodianOpen(false)}
+        item={item}
+        currentCustodians={item?.custodians || []}
+        onConfirm={handleAssignCustodianConfirm}
+      />
+
+      {/* Remove Custodian Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={Boolean(custodianToRemove)}
+        onClose={() => {
+          if (!removeLoading) {
+            setCustodianToRemove(null);
+            setRemoveError(null);
+          }
+        }}
+        onConfirm={handleRemoveCustodianConfirm}
+        title="Remove Custodian Assignment"
+        description={`Remove ${custodianToRemove?.email} from the custodians of "${item?.title}" (${item?.code})?`}
+        warningText="Removing a custodian deletes only the stewardship association record. The librarian user account, equipment item, and loan records remain completely unaffected."
+        confirmText="Remove custodian"
+        confirmVariant="destructive"
+        confirmIcon={UserMinus}
+        isLoading={removeLoading}
+        error={removeError}
       />
     </div>
   );

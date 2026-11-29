@@ -1100,6 +1100,49 @@
 
 **Trade-offs:** Rendering the equipment lending history table at full width requires scrolling on long histories, but provides clean tabular scannability and ample column spacing without horizontal truncation.
 
+## Decision 53: Dedicated Deep-Linkable Custodian Routes and Exclusion-Filtered Assignment Controls
+
+**Context:** Batch 13.9 implements the custodian management interfaces (`/custodians`, `/custodians/:custodianId`, and equipment detail assignment controls). We must decide how custodian assigned items are structured, how duplicate assignments are prevented in the UI, and how custodian removal confirmations are handled.
+
+**Selected:**
+1. **Dedicated Route for Custodian Details (`/custodians/:custodianId`):**
+   - Implemented a dedicated deep-linkable custodian detail view instead of inline modal drawers.
+   - Enables direct bookmarking, browser back/forward navigation, and deep linking from administrative references.
+   - Reuses standard `Table` primitives to display assigned assets, active/archived badges, and direct links to equipment specifications.
+2. **Pre-Submission Exclusion Filtering in Assignment Modal (`AssignCustodianModal`):**
+   - The assignment modal fetches all eligible Librarians (`GET /api/custodians`) and excludes staff members already assigned to the target item (`!currentCustodianIds.has(c.id)`).
+   - Prevents accidental duplicate submission attempts before network requests are dispatched, while maintaining backend 409 Conflict validation as an authoritative safety net.
+3. **Defensive Association-Only Removal Semantics:**
+   - Explicit confirmation dialog (`ConfirmDialog`) details that removing a custodian deletes only the stewardship bridge record, reassuring staff that the librarian account, equipment asset, and historical loans are fully preserved.
+
+**Rejected alternatives:**
+- **Inline collapsible table rows in `/custodians`:** Limits available horizontal space for equipment columns and breaks URL-based sharing and navigation.
+- **Unfiltered librarian dropdown allowing duplicate selection:** Frustrates users by relying solely on backend 409 rejection rather than proactive UI filtering.
+
+**Trade-offs:** Dedicated route requires navigation away from the main custodians table, but provides standard web usability, clean layout space for equipment tables, and zero state contention.
+
+## Decision 54: Page-Scoped Bulk Loan Selection and Multi-Part Ingestion Outcome Reporting
+
+**Context:** Batch 13.10 implements CSV import, CSV export, and bulk loan returns. We must determine how bulk selections are scoped across paginated datasets, how partial success states are visualized, and how file streaming/downloads are securely managed.
+
+**Selected:**
+1. **Current-Page Scope for Bulk Selection:**
+   - Checkbox selection on `/loans` is strictly bounded to eligible `issued` loans rendered on the current active page.
+   - Selection automatically resets when page, search query, or filter parameters change.
+   - Prevents accidental bulk mutations on hidden, unreviewed records spanning across unseen pagination pages.
+2. **Multi-Part Import and Return Outcome Rendering:**
+   - Both `CsvImportModal` and `BulkReturnModal` treat partial success as a distinct first-class state with clear amber alerts and detailed row/loan ledgers, avoiding misleading all-or-nothing binary status banners.
+   - Catalogue and loan datasets automatically synchronize upon any positive mutation count (`imported_count > 0` or `returned_count > 0`).
+3. **In-Browser CSV Template and Safe Blob Handling:**
+   - Header templates are generated in-memory via Blob URLs (`text/csv;charset=utf-8;`) and downloaded without server round-trips.
+   - Server-exported CSV files preserve backend-specified filenames via `Content-Disposition` header parsing and immediately revoke object URLs after download to prevent memory leaks.
+
+**Rejected alternatives:**
+- **Cross-page selection persistence:** Risks accidental batch returns of off-screen loans matching older queries.
+- **Client-side CSV parsing before submission:** Bypasses or duplicates backend validation rules and introduces unnecessary client-side dependencies.
+
+**Trade-offs:** Page-scoped selection requires users to process bulk returns page-by-page, but eliminates catastrophic accidental bulk check-ins of off-screen loans.
+
 ---
 
 *Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*

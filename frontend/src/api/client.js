@@ -251,4 +251,56 @@ export const apiClient = {
       method: "POST",
       body: JSON.stringify(data),
     }),
+
+  // Custodian management endpoints
+  getCustodians: () => request("/api/custodians", { method: "GET" }),
+  getCustodianItems: (custodianId) =>
+    request(`/api/custodians/${custodianId}/items`, { method: "GET" }),
+  getItemCustodians: (itemId) =>
+    request(`/api/items/${itemId}/custodians`, { method: "GET" }),
+  assignItemCustodian: (itemId, userId) =>
+    request(`/api/items/${itemId}/custodians`, {
+      method: "POST",
+      body: JSON.stringify({ user_id: userId }),
+    }),
+  removeItemCustodian: (itemId, custodianId) =>
+    request(`/api/items/${itemId}/custodians/${custodianId}`, {
+      method: "DELETE",
+    }),
+
+  // CSV operations & Bulk actions
+  importItemsCsv: (formData) =>
+    request("/api/items/import", {
+      method: "POST",
+      body: formData,
+    }),
+  exportLoansCsv: async () => {
+    const response = await fetch("/api/loans/export", {
+      method: "GET",
+      credentials: "include",
+    });
+    if (!response.ok) {
+      let errorMsg = `Export failed: ${response.status} ${response.statusText}`;
+      try {
+        const errJson = await response.json();
+        if (errJson && errJson.message) errorMsg = errJson.message;
+      } catch {}
+      throw new ApiError(errorMsg, response.status);
+    }
+    const blob = await response.blob();
+    let filename = "issued_loans_export.csv";
+    const disposition = response.headers.get("content-disposition");
+    if (disposition && disposition.includes("filename=")) {
+      const match = disposition.match(/filename="?([^";]+)"?/);
+      if (match && match[1]) {
+        filename = match[1];
+      }
+    }
+    return { blob, filename };
+  },
+  bulkReturnLoans: (data) =>
+    request("/api/loans/bulk-return", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
 };

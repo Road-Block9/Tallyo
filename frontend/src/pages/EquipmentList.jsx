@@ -9,6 +9,7 @@ import { Input } from "../components/ui/Input";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import { Table, TableHeader, TableHead, TableBody, TableRow, TableCell } from "../components/ui/Table";
 import { ItemFormModal } from "../components/items/ItemFormModal";
+import { CsvImportModal } from "../components/items/CsvImportModal";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import {
   Search,
@@ -20,6 +21,7 @@ import {
   Plus,
   RotateCcw,
   CheckCircle2,
+  Upload,
 } from "lucide-react";
 
 export function EquipmentList() {
@@ -40,6 +42,7 @@ export function EquipmentList() {
 
   // Modal & Dialog state
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [archiveTarget, setArchiveTarget] = useState(null);
   const [restoreTarget, setRestoreTarget] = useState(null);
   const [dialogLoading, setDialogLoading] = useState(false);
@@ -192,6 +195,16 @@ export function EquipmentList() {
                   onClick={() => setIsCreateModalOpen(true)}
                 >
                   Add equipment
+                </Button>
+
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={Upload}
+                  onClick={() => setIsImportModalOpen(true)}
+                  title="Bulk import equipment from CSV file"
+                >
+                  Import CSV
                 </Button>
 
                 <Button
@@ -526,6 +539,19 @@ export function EquipmentList() {
         onClose={() => setIsCreateModalOpen(false)}
         onSubmit={handleCreateItem}
         mode="create"
+      />
+
+      {/* CSV Import Modal */}
+      <CsvImportModal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        onSuccess={() => {
+          fetchItems();
+          setNotification({
+            type: "success",
+            message: "Equipment catalogue updated following CSV import.",
+          });
+        }}
       />
 
       {/* Archive Confirmation Dialog */}

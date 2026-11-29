@@ -561,6 +561,25 @@
   - Verified compilation via production build (`vite build`: 0 errors in 3.33s, gzip: 82.65 kB) and verified 21 integration assertions across Librarian and Member roles.
   - Duration: ~20 minutes.
 
+- **Batch 13.9 Progress:**
+  - Extended API client with `getCustodians`, `getCustodianItems`, `getItemCustodians`, `assignItemCustodian`, and `removeItemCustodian`.
+  - Implemented dedicated Custodian Management page (`/custodians`) with aggregate stewardship metric pills, real-time client-side email search, 44px operational table rows, sentence-case headers, and zero decorative avatars.
+  - Implemented Custodian Detail page (`/custodians/:custodianId`) displaying all equipment assets assigned to a specific Librarian, real availability states, and preserved visibility for archived equipment.
+  - Integrated custodian assignment workflow (`AssignCustodianModal`) on Equipment Detail (`/items/:itemId`), supporting dynamic exclusion of already assigned staff and 409 conflict detection.
+  - Integrated custodian removal workflow with modal confirmation (`ConfirmDialog`) calling `DELETE /api/items/<item_id>/custodians/<custodian_id>` without affecting user accounts, assets, or loan records.
+  - Maintained strict RBAC: only Librarians can access custodian interfaces or be assigned as custodians; Members receive 403 Forbidden.
+  - Verified compilation via production build (`vite build`: 0 errors in 3.54s, gzip: 86.68 kB) and verified 18 automated integration assertions across Librarian and Member roles.
+  - Duration: ~20 minutes.
+
+- **Batch 13.10 Progress:**
+  - Extended API client with `importItemsCsv(formData)`, `exportLoansCsv()`, and `bulkReturnLoans(data)`.
+  - Implemented `CsvImportModal` on `/items` featuring client-side format & size checks, in-browser downloadable header template, and outcome visualization clearly distinguishing full success, partial success, complete failure, and file-level rejection with scrollable row-level errors.
+  - Integrated CSV export on `/loans` with automated Blob download, server filename retention, and browser object URL revocation.
+  - Implemented bulk loan selection on `/loans` for eligible `issued` loans (including overdue loans), with select-all on the current page, selection clearing on filter/pagination changes, and 100-loan batch enforcement.
+  - Implemented `BulkReturnModal` on `/loans` displaying selected equipment/borrower summaries, optional librarian return notes, and detailed per-loan transaction outcome reporting (`success`, `failed`, `unprocessed`, `unknown`).
+  - Verified compilation via production build (`vite build`: 0 errors in 3.47s, gzip: 92.27 kB) and verified 18 automated integration assertions across Librarian and Member roles.
+  - Duration: ~20 minutes.
+
 ### Module 14 — Interface Refinement
 ### Module 15 — Error Handling and UX
 

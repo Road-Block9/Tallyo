@@ -14,6 +14,7 @@ import {
   MarkLostModal,
   DirectLoanModal,
 } from "../components/loans/LoanActionModals";
+import { BulkReturnModal } from "../components/loans/BulkReturnModal";
 import {
   RefreshCw,
   Plus,
@@ -27,6 +28,7 @@ import {
   ArrowUp,
   ArrowDown,
   ArrowUpDown,
+  Download,
 } from "lucide-react";
 
 export function LoanList() {
@@ -67,6 +69,16 @@ export function LoanList() {
   const [lostTarget, setLostTarget] = useState(null);
   const [isDirectModalOpen, setIsDirectModalOpen] = useState(false);
   const [availableItemsForDirect, setAvailableItemsForDirect] = useState([]);
+
+  // CSV Export & Bulk Return state
+  const [isExporting, setIsExporting] = useState(false);
+  const [selectedLoanIds, setSelectedLoanIds] = useState(new Set());
+  const [isBulkReturnModalOpen, setIsBulkReturnModalOpen] = useState(false);
+
+  // Clear selection when search, filters, sorting, or pagination change
+  useEffect(() => {
+    setSelectedLoanIds(new Set());
+  }, [search, status, itemId, borrowerId, sortBy, sortOrder, page, pageSize]);
 
   // Request counter to prevent stale out-of-order responses (Vercel Best Practice)
   const requestIdRef = useRef(0);
@@ -254,6 +266,83 @@ export function LoanList() {
     });
   };
 
+  // Eligible loans on current page (only 'issued' status, including overdue loans)
+  const eligibleLoansOnPage = useMemo(() => {
+    return loans.filter((l) => l.status === "issued");
+  }, [loans]);
+
+  const isAllSelected =
+    eligibleLoansOnPage.length > 0 &&
+    eligibleLoansOnPage.every((l) => selectedLoanIds.has(l.id));
+
+  const isSomeSelected =
+    eligibleLoansOnPage.some((l) => selectedLoanIds.has(l.id)) && !isAllSelected;
+
+  const handleToggleSelectAll = () => {
+    if (isAllSelected) {
+      setSelectedLoanIds(new Set());
+    } else {
+      const next = new Set(selectedLoanIds);
+      for (const l of eligibleLoansOnPage) {
+        if (next.size >= 100) {
+          setNotification({
+            type: "error",
+            message: "Bulk return limit reached: maximum 100 loans permitted per batch operation.",
+          });
+          break;
+        }
+        next.add(l.id);
+      }
+      setSelectedLoanIds(next);
+    }
+  };
+
+  const handleToggleLoanSelect = (loanId) => {
+    setSelectedLoanIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(loanId)) {
+        next.delete(loanId);
+      } else {
+        if (next.size >= 100) {
+          setNotification({
+            type: "error",
+            message: "Bulk return limit reached: maximum 100 loans permitted per batch operation.",
+          });
+          return prev;
+        }
+        next.add(loanId);
+      }
+      return next;
+    });
+  };
+
+  const handleExportCsv = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
+    try {
+      const { blob, filename } = await apiClient.exportLoansCsv();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.setAttribute("download", filename);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      setNotification({
+        type: "success",
+        message: `Successfully exported active loans spreadsheet: ${filename}.`,
+      });
+    } catch (err) {
+      setNotification({
+        type: "error",
+        message: err.message || "Failed to export loans spreadsheet.",
+      });
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   return (
     <div className="space-y-4 font-sans">
       {/* Page Header */}
@@ -269,6 +358,17 @@ export function LoanList() {
               onClick={handleOpenDirectModal}
             >
               New loan
+            </Button>
+
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={Download}
+              isLoading={isExporting}
+              onClick={handleExportCsv}
+              title="Export all currently issued equipment loans to CSV spreadsheet"
+            >
+              Export CSV
             </Button>
 
             <Button
@@ -349,6 +449,38 @@ export function LoanList() {
         totalMatching={pagination.total}
       />
 
+      {/* Bulk Action Toolbar */}
+      {selectedLoanIds.size > 0 && (
+        <div className="bg-slate-900 text-white px-4 py-2.5 rounded-md flex flex-wrap items-center justify-between gap-3 shadow-xs">
+          <div className="flex items-center gap-2 text-xs">
+            <span className="font-semibold text-emerald-400">
+              {selectedLoanIds.size} {selectedLoanIds.size === 1 ? "loan" : "loans"} selected
+            </span>
+            <span className="text-slate-400">
+              (Current page selection, maximum 100 per batch)
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSelectedLoanIds(new Set())}
+              className="text-xs text-slate-300 hover:text-white px-2 py-1 rounded transition-colors"
+            >
+              Clear selection
+            </button>
+            <Button
+              variant="affirmative"
+              size="sm"
+              icon={RotateCcw}
+              onClick={() => setIsBulkReturnModalOpen(true)}
+              className="text-xs h-7 px-2.5"
+            >
+              Return selected
+            </Button>
+          </div>
+        </div>
+      )}
+
       {/* Data Table */}
       {loading ? (
         <Card className="p-12 text-center">
@@ -410,7 +542,25 @@ export function LoanList() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-24">Loan ID</TableHead>
+                <TableHead className="w-10 text-center">
+                  <input
+                    type="checkbox"
+                    checked={isAllSelected}
+                    ref={(el) => {
+                      if (el) el.indeterminate = isSomeSelected;
+                    }}
+                    onChange={handleToggleSelectAll}
+                    disabled={eligibleLoansOnPage.length === 0}
+                    className="h-3.5 w-3.5 rounded border-slate-300 text-slate-900 focus:ring-1 focus:ring-slate-800 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    aria-label="Select all eligible issued loans on this page"
+                    title={
+                      eligibleLoansOnPage.length === 0
+                        ? "No eligible issued loans on this page"
+                        : "Select all eligible issued loans on this page"
+                    }
+                  />
+                </TableHead>
+                <TableHead className="w-20">Loan ID</TableHead>
                 <TableHead className="w-36">Equipment</TableHead>
                 <TableHead>Borrower</TableHead>
                 <TableHead
@@ -451,6 +601,24 @@ export function LoanList() {
                   isClickable={true}
                   onClick={() => navigate(`/loans/${loan.id}`)}
                 >
+                  <TableCell align="center" onClick={(e) => e.stopPropagation()}>
+                    {loan.status === "issued" ? (
+                      <input
+                        type="checkbox"
+                        checked={selectedLoanIds.has(loan.id)}
+                        onChange={() => handleToggleLoanSelect(loan.id)}
+                        className="h-3.5 w-3.5 rounded border-slate-300 text-slate-900 focus:ring-1 focus:ring-slate-800 cursor-pointer"
+                        aria-label={`Select loan #${loan.id} for bulk return`}
+                      />
+                    ) : (
+                      <span
+                        className="inline-block h-3.5 w-3.5 text-slate-300 select-none text-center leading-none"
+                        title="Only active issued loans can be selected for bulk return"
+                      >
+                        —
+                      </span>
+                    )}
+                  </TableCell>
                   <TableCell isMono={true}>
                     <span className="font-mono text-xs font-semibold text-slate-700">
                       #{loan.id}
@@ -607,6 +775,21 @@ export function LoanList() {
         availableItems={availableItemsForDirect}
         borrowerSuggestions={knownBorrowers}
         onConfirm={handleDirectConfirm}
+      />
+
+      {/* Bulk Return Modal */}
+      <BulkReturnModal
+        isOpen={isBulkReturnModalOpen}
+        onClose={() => setIsBulkReturnModalOpen(false)}
+        selectedLoans={loans.filter((l) => selectedLoanIds.has(l.id))}
+        onSuccess={() => {
+          fetchLoans();
+          setSelectedLoanIds(new Set());
+          setNotification({
+            type: "success",
+            message: "Bulk returns processed and catalogue inventory updated.",
+          });
+        }}
       />
     </div>
   );
