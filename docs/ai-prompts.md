@@ -704,6 +704,50 @@ This document records actual AI-assisted development prompts in chronological or
   - `Node/Vite`: Production build verification.
 - **Outcome:** Equipment catalogue and item detail pages complete and verified; Batch 13.4 complete.
 
+## Prompt 51 — Module 13: Batch 13.5 - Catalogue Creation, Editing, Archival and Restoration
+
+- **Prompt Title:** Module 13: Batch 13.5 - Catalogue Creation, Editing, Archival and Restoration
+- **Context & Objective:** Implement equipment creation, editing, archival, and restoration interfaces using the Technical Archive design system, reusable modal dialogs, real backend API integration (`POST /api/items`, `PATCH /api/items/<id>`, `POST /api/items/<id>/archive`, `POST /api/items/<id>/restore`), role-based visibility, conflict handling, and lightweight verification.
+- **Key Technical Decisions & Implementations:**
+  - Extended `apiClient` with `createItem`, `updateItem`, `archiveItem`, `restoreItem`, and `patch`.
+  - Created accessible `Modal` primitive with Escape key dismissal, body scroll lock, and WAI-ARIA dialog attributes.
+  - Created `ConfirmDialog` component with inline conflict error presentation, warning notices, and destructive/affirmative styling.
+  - Created `ItemFormModal` unified form component supporting creation and editing modes, field-level length/empty validation, 409 duplicate code error highlighting, and input preservation upon failure.
+  - Integrated "Add equipment" affirmative action in Librarian catalogue toolbar (`/items`), with list refresh and success notifications.
+  - Integrated "Edit equipment", "Archive", and "Restore" actions into Librarian item detail page (`/items/:itemId`) and catalogue rows.
+  - Implemented 409 conflict surfacing when attempting to archive equipment with open requested or issued loans.
+  - Enforced role-based gating: creation, editing, archive, and restore controls appear strictly for Librarians.
+  - Verified compilation via production build (`vite build`: 0 errors in 3.29s).
+  - Executed end-to-end integration verification testing creation, duplicate conflict handling, editing, archival, restoration, and member 403 restrictions through the Vite proxy.
+- **Relevant Skills & Tools:**
+  - `UI/UX Pro Max`: Inventory form design, modal dialog patterns, and administrative interaction feedback.
+  - `Impeccable`: Anti-AI-slop guidance, restrained borders and typography, and accessible contrast ratios.
+  - `Vercel React Best Practices`: Form state management, input preservation on failure, and avoiding unnecessary page reloads.
+  - `Node/Vite`: Production build verification.
+- **Outcome:** Equipment catalogue management interfaces complete and verified; Batch 13.5 complete.
+
+## Prompt 52 — Module 13: Batch 13.6 - Loan Management, Member Requests and Lifecycle Actions
+
+- **Prompt Title:** Module 13: Batch 13.6 - Loan Management, Member Requests and Lifecycle Actions
+- **Context & Objective:** Implement the Librarian loan management page (`/loans`), Member borrowing requests (`POST /api/loans`), Member personal loan tracking (`/my-loans`), individual loan details (`/loans/:loanId`), and lifecycle action modals (Issue, Direct, Return, Lost) using the Technical Archive design system, strict ownership isolation, and end-to-end verification.
+- **Key Technical Decisions & Implementations:**
+  - Extended `apiClient` with `getLoans`, `getLoan`, `requestLoan`, `issueLoan`, `returnLoan`, `markLoanLost`, and `createDirectLoan`.
+  - Implemented Member "Request equipment" workflow on `EquipmentDetail.jsx` with confirmation dialog, server-authoritative availability updates, and link to `/my-loans`.
+  - Implemented `LoanList.jsx` (`/loans`) for Librarians displaying paginated loan records, borrower email, item code/title, status badges, timestamps, and action buttons.
+  - Implemented `MyLoans.jsx` (`/my-loans`) for Members displaying personal borrowing history, due dates, and overdue alerts without internal staff notes or cross-member data leakage.
+  - Implemented `LoanDetail.jsx` (`/loans/:loanId`) with comprehensive circulation metadata, role-based action gating, and space reserved for the Batch 13.8 audit timeline.
+  - Created reusable lifecycle modals (`IssueLoanModal`, `ReturnLoanModal`, `MarkLostModal`, `DirectLoanModal`) supporting due date validation, optional notes, and destructive lost asset warnings.
+  - Registered `/loans`, `/loans/:loanId`, and `/my-loans` in `App.jsx`.
+  - Verified compilation via production build (`vite build`: 0 errors in 3.52s).
+  - Executed end-to-end integration verification script testing member request, duplicate conflict, member isolation (404), librarian issuance, direct issuance, equipment return, and lost auto-archival through the Vite proxy.
+- **Relevant Skills & Tools:**
+  - `UI/UX Pro Max`: Operational loan table layout, pagination controls, and status indicators.
+  - `Impeccable`: Technical Archive aesthetics, accessible contrast, and anti-AI-slop action dialogs.
+  - `Vercel React Best Practices`: Efficient state synchronization, modal reuse, and zero unnecessary page reloads.
+  - `Cloudflare Security Audit`: Ownership verification, CSRF protection, and cross-member data isolation.
+  - `Node/Vite`: Production build verification.
+- **Outcome:** Loan management and lifecycle interfaces complete and verified; Batch 13.6 complete.
+
 ---
 
 *This document will be updated after each development prompt with the actual prompts used, their outcomes, and any AI-generated errors that were identified and corrected.*

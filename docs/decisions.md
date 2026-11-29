@@ -993,6 +993,62 @@
 
 **Trade-offs:** Nested layout routing requires route grouping in React Router, but provides standard SPA performance and silky-smooth page transitions.
 
+## Decision 49: Modal-Driven Equipment Lifecycle Mutations, Unified Form Architecture, and Explicit Concurrency Conflict Handling
+
+**Context:** Batch 13.5 implements equipment creation, editing, archival, and restoration. We must decide how administrative form interactions are structured, how duplicate code conflicts and open loan archival conflicts are handled in the UI, how modal accessibility is guaranteed, and how role boundaries are preserved.
+
+**Selected:**
+1. **Unified Equipment Form Component (`ItemFormModal`):**
+   - Reusable across creation (`POST /api/items`) and editing (`PATCH /api/items/<item_id>`).
+   - Fields strictly restricted to updatable backend attributes: `title` (max 255), `code` (max 50, monospaced uppercase), and `category` (max 100 with datalist suggestions).
+   - Form state preserves entered values upon failure, eliminating user data loss during validation or conflict errors.
+   - Dual-layer validation: client-side validation prevents empty submissions, while backend 409 Conflict errors (e.g. duplicate identifying code) directly target and highlight the code input.
+2. **Accessible, Non-Intrusive Modal System (`Modal` and `ConfirmDialog`):**
+   - Implements WAI-ARIA `role="dialog"`, `aria-modal="true"`, and `aria-labelledby`.
+   - Listens for Escape key to close dialogs, restores body scroll via cleanup effects, and traps backdrop interactions.
+   - Restrained sizing (`max-w-md` for confirms, `max-w-lg` for forms), crisp borders, and zero gratuitous animation delays.
+3. **Explicit Archival Confirmation and Conflict Surfacing:**
+   - Archive actions explain that archival removes assets from circulation while retaining loan history and custodian stewardships.
+   - Backend 409 Conflict responses (preventing archival when open `requested` or `issued` loans exist) are rendered inline within the confirmation dialog so the librarian understands the exact blocking loan condition.
+4. **Strict Role-Based UI Gating:**
+   - Creation, editing, archival, and restoration buttons are strictly rendered for `user.role === 'librarian'`.
+   - Members see clean, read-only catalogue tables and detail pages with no administrative dead ends or disabled administrative controls.
+
+**Rejected alternatives:**
+- **Separate full-page routes for item creation and editing (`/items/new`, `/items/:id/edit`):** Fragmented operational workflow requiring full page transitions and navigation resets for a 3-field form.
+- **Optimistic UI updates before backend confirmation:** Risk of displaying phantom items or invalid states when database unique constraints fail.
+- **Generic browser `window.confirm()` alerts:** Inaccessible, unstyled, unable to display backend conflict explanations or loading indicators.
+
+**Trade-offs:** Custom modal state management requires maintaining modal open/close hooks, but provides an accessible, non-disruptive administrative workflow.
+
+## Decision 50: Explicit Loan Lifecycle Action Dialogs, Server-Authoritative Availability Synchronization, and Member Data Isolation
+
+**Context:** Batch 13.6 implements loan management, member requests, and loan lifecycle actions (Issue, Direct, Return, Lost). We must decide how lifecycle transitions are initiated, how required future due dates and optional notes are collected, how Member borrower data is isolated, and how Direct Walk-In Loan Issuance handles member selection given existing API endpoints.
+
+**Selected:**
+1. **Contextual Action Modals (`LoanActionModals`):**
+   - `IssueLoanModal`: Requires future due date (defaults to 14 days ahead, constrained by `min` tomorrow), supports optional notes up to 1000 characters.
+   - `ReturnLoanModal`: Accessible to all `issued` loans including overdue items, clearly explains circulation restoration, accepts optional equipment inspection remarks.
+   - `MarkLostModal`: Uses destructive red styling and explicit warnings detailing that marking equipment as lost transitions the loan to `lost` and automatically archives the asset (`item.archive()`).
+   - `DirectLoanModal`: Allows Librarians to directly issue a walk-in loan by selecting an available active item and specifying the borrowing Member's numeric ID (with suggestions from existing loans).
+2. **Server-Authoritative State and Availability Synchronization:**
+   - The UI never mutates loan status or equipment availability optimistically.
+   - Upon successful request, issue, return, or lost confirmation, state updates reflect server response payloads and refresh list views.
+   - 409 Conflict errors (e.g. concurrent request on an item already requested, re-issuing an issued loan, or returning a returned loan) are displayed inline in the action modal, preserving entered notes and inputs.
+3. **Strict Zero-Leakage Member Borrowing Isolation:**
+   - Members see `/my-loans` containing only their personal borrowing records.
+   - Cross-member loan detail requests (`/loans/:id`) return 404 Not Found to prevent enumeration.
+   - Internal staff notes and staff contact emails are never rendered to borrowing members.
+4. **Member Selection Architecture for Direct Issuance:**
+   - Since the backend currently lacks a dedicated `/api/members` user directory endpoint, the frontend provides numeric `borrower_id` entry with an auto-populated `<datalist>` of borrowers encountered in existing loan records.
+   - A dedicated Librarian-only `GET /api/members` endpoint is identified as an optional backend enhancement subject to approval.
+
+**Rejected alternatives:**
+- **Inline table action buttons executing state transitions without confirmation:** Accidental clicks could mistakenly mark equipment lost or prematurely close active loans.
+- **Client-side overdue calculation overriding backend status:** Overdue status remains a strictly derived attribute computed from `status === 'issued' && due_date < now_utc`.
+
+**Trade-offs:** Requiring explicit modal confirmation adds a single click per transition, but guarantees operational safety for institutional equipment assets.
+
 ---
 
 *Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*

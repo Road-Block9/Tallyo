@@ -521,6 +521,25 @@
   - Verified compilation via production build (`vite build`: 0 errors in 8.01s, gzip: 68.85 kB).
   - Duration: ~15 minutes.
 
+- **Batch 13.5 Progress:**
+  - Implemented equipment creation (`POST /api/items`) via Librarian toolbar "Add equipment" button.
+  - Implemented equipment editing (`PATCH /api/items/<id>`) via Librarian detail page "Edit equipment" button.
+  - Implemented accessible modal primitives (`Modal`, `ConfirmDialog`, `ItemFormModal`) with WAI-ARIA dialog attributes, keyboard Escape dismissal, body scroll locks, and form state preservation on submission failure.
+  - Implemented equipment archival (`POST /api/items/<id>/archive`) with explicit explanation of circulation impact, preservation of historical loans and custodians, and 409 conflict handling when open loans exist.
+  - Implemented equipment restoration (`POST /api/items/<id>/restore`) returning archived equipment to active circulation.
+  - Enforced role-based visibility: creation, editing, archive, and restore controls appear strictly for Librarians; Members retain read-only catalogue access.
+  - Verified compilation via production build (`vite build`: 0 errors in 3.29s, gzip: 72.08 kB) and verified end-to-end browser/API flows through Vite proxy.
+  - Duration: ~20 minutes.
+
+- **Batch 13.6 Progress:**
+  - Implemented Librarian loan management page (`/loans`) integrating with `GET /api/loans`, displaying paginated loans, borrower email, item code/title, status badges, requested/issued/due timestamps, and lifecycle actions.
+  - Implemented Member "Request equipment" workflow on `EquipmentDetail` (`POST /api/loans`) with confirmation dialog, conflict handling, and automatic availability update.
+  - Implemented Member `MyLoans` page (`/my-loans`) providing isolated borrowing records, due date indicators, and overdue liability highlighting with zero staff notes or cross-member data leakage.
+  - Implemented `LoanDetail` page (`/loans/:loanId`) with comprehensive circulation specification, borrower attribution, and reserved space for the Batch 13.8 audit timeline.
+  - Implemented reusable loan action modals (`IssueLoanModal`, `ReturnLoanModal`, `MarkLostModal`, `DirectLoanModal`) supporting due date validation, optional Librarian notes, and destructive warning indicators for lost assets.
+  - Verified compilation via production build (`vite build`: 0 errors in 3.52s, gzip: 78.12 kB) and verified end-to-end borrowing lifecycle (request -> issue -> return -> re-request -> direct issue -> mark lost -> asset auto-archive) across isolated member and librarian sessions.
+  - Duration: ~25 minutes.
+
 ### Module 14 — Interface Refinement
 ### Module 15 — Error Handling and UX
 

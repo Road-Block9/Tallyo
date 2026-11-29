@@ -143,6 +143,12 @@ export const apiClient = {
       method: "PUT",
       body: JSON.stringify(body),
     }),
+  patch: (endpoint, body, options = {}) =>
+    request(endpoint, {
+      ...options,
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
   delete: (endpoint, options = {}) => request(endpoint, { ...options, method: "DELETE" }),
 
   // Health check
@@ -184,4 +190,63 @@ export const apiClient = {
     return request(qs ? `/api/items?${qs}` : "/api/items", { method: "GET" });
   },
   getItem: (itemId) => request(`/api/items/${itemId}`, { method: "GET" }),
+  createItem: (itemData) =>
+    request("/api/items", {
+      method: "POST",
+      body: JSON.stringify(itemData),
+    }),
+  updateItem: (itemId, itemData) =>
+    request(`/api/items/${itemId}`, {
+      method: "PATCH",
+      body: JSON.stringify(itemData),
+    }),
+  archiveItem: (itemId) =>
+    request(`/api/items/${itemId}/archive`, {
+      method: "POST",
+    }),
+  restoreItem: (itemId) =>
+    request(`/api/items/${itemId}/restore`, {
+      method: "POST",
+    }),
+
+  // Loan endpoints
+  getLoans: (params = {}) => {
+    const query = new URLSearchParams();
+    if (params.page) query.set("page", params.page);
+    if (params.page_size) query.set("page_size", params.page_size);
+    if (params.status) query.set("status", params.status);
+    if (params.search) query.set("search", params.search);
+    if (params.item_id) query.set("item_id", params.item_id);
+    if (params.borrower_id) query.set("borrower_id", params.borrower_id);
+    if (params.sort_by) query.set("sort_by", params.sort_by);
+    if (params.sort_order) query.set("sort_order", params.sort_order);
+    const qs = query.toString();
+    return request(qs ? `/api/loans?${qs}` : "/api/loans", { method: "GET" });
+  },
+  getLoan: (loanId) => request(`/api/loans/${loanId}`, { method: "GET" }),
+  requestLoan: (data) =>
+    request("/api/loans", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  issueLoan: (loanId, data) =>
+    request(`/api/loans/${loanId}/issue`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  returnLoan: (loanId, data = {}) =>
+    request(`/api/loans/${loanId}/return`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  markLoanLost: (loanId, data = {}) =>
+    request(`/api/loans/${loanId}/lost`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  createDirectLoan: (data) =>
+    request("/api/loans/direct", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
 };

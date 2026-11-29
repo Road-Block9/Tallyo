@@ -6,6 +6,8 @@ import { PageHeader } from "../components/ui/PageHeader";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "../components/ui/Card";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import { Button } from "../components/ui/Button";
+import { ItemFormModal } from "../components/items/ItemFormModal";
+import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import {
   ArrowLeft,
   FileQuestion,
@@ -16,6 +18,12 @@ import {
   ShieldCheck,
   AlertCircle,
   RefreshCw,
+  Pencil,
+  Archive,
+  RotateCcw,
+  CheckCircle2,
+  X,
+  Send,
 } from "lucide-react";
 
 export function EquipmentDetail() {
@@ -28,6 +36,15 @@ export function EquipmentDetail() {
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState(null);
+  const [notification, setNotification] = useState(null);
+
+  // Administrative action modals
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isArchiveDialogOpen, setIsArchiveDialogOpen] = useState(false);
+  const [isRestoreDialogOpen, setIsRestoreDialogOpen] = useState(false);
+  const [isRequestDialogOpen, setIsRequestDialogOpen] = useState(false);
+  const [dialogLoading, setDialogLoading] = useState(false);
+  const [dialogError, setDialogError] = useState(null);
 
   const fetchItemDetail = useCallback(async () => {
     setLoading(true);
@@ -51,6 +68,126 @@ export function EquipmentDetail() {
   useEffect(() => {
     fetchItemDetail();
   }, [fetchItemDetail]);
+
+  // Edit handler
+  const handleEditItem = async (payload) => {
+    const data = await apiClient.updateItem(item.id, payload);
+    // Refresh item detail to update view while preserving any associated data
+    if (data.item) {
+      setItem((prev) => ({
+        ...prev,
+        ...data.item,
+        custodians: prev?.custodians || data.item.custodians || [],
+      }));
+    } else {
+      await fetchItemDetail();
+    }
+    setNotification({
+      type: "success",
+      message: `Equipment asset specifications updated successfully.`,
+    });
+  };
+
+  // Archive handler
+  const handleArchiveConfirm = async () => {
+    if (!item) return;
+    setDialogLoading(true);
+    setDialogError(null);
+    try {
+      const data = await apiClient.archiveItem(item.id);
+      setIsArchiveDialogOpen(false);
+      if (data.item) {
+        setItem((prev) => ({
+          ...prev,
+          ...data.item,
+          is_archived: true,
+          is_available: false,
+          archived_at: data.item.archived_at || new Date().toISOString(),
+          custodians: prev?.custodians || [],
+        }));
+      } else {
+        await fetchItemDetail();
+      }
+      setNotification({
+        type: "success",
+        message: `Equipment asset '${item.code}' archived successfully.`,
+      });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        setDialogError(
+          err.message ||
+            `Cannot archive asset '${item.code}' because it has an active or pending loan.`
+        );
+      } else {
+        setDialogError(err.message || "Failed to archive equipment asset.");
+      }
+    } finally {
+      setDialogLoading(false);
+    }
+  };
+
+  // Restore handler
+  const handleRestoreConfirm = async () => {
+    if (!item) return;
+    setDialogLoading(true);
+    setDialogError(null);
+    try {
+      const data = await apiClient.restoreItem(item.id);
+      setIsRestoreDialogOpen(false);
+      if (data.item) {
+        setItem((prev) => ({
+          ...prev,
+          ...data.item,
+          is_archived: false,
+          is_available: true,
+          archived_at: null,
+          custodians: prev?.custodians || [],
+        }));
+      } else {
+        await fetchItemDetail();
+      }
+      setNotification({
+        type: "success",
+        message: `Equipment asset '${item.code}' restored to active catalogue circulation.`,
+      });
+    } catch (err) {
+      setDialogError(err.message || "Failed to restore equipment asset.");
+    } finally {
+      setDialogLoading(false);
+    }
+  };
+
+  // Member Loan Request handler
+  const handleRequestConfirm = async () => {
+    if (!item) return;
+    setDialogLoading(true);
+    setDialogError(null);
+    try {
+      const data = await apiClient.requestLoan({ item_id: item.id });
+      setIsRequestDialogOpen(false);
+      // Backend sets item circulation unavailable
+      setItem((prev) => ({
+        ...prev,
+        is_available: false,
+      }));
+      setNotification({
+        type: "success",
+        message: `Loan requested successfully for '${item.title}' (${item.code}). Track your request under My Loans.`,
+        actionLink: "/my-loans",
+        actionText: "View My Loans",
+      });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        setDialogError(
+          err.message || "This equipment already has an active loan request and cannot be borrowed."
+        );
+      } else {
+        setDialogError(err.message || "Failed to request equipment loan.");
+      }
+    } finally {
+      setDialogLoading(false);
+    }
+  };
 
   // Loading state
   if (loading) {
@@ -111,7 +248,7 @@ export function EquipmentDetail() {
             </div>
             <h2 className="text-base font-bold text-slate-900">Equipment item not found</h2>
             <p className="text-xs text-slate-500 leading-relaxed">
-              Item #{itemId} does not exist, has been deleted, or you do not have permission to view archived inventory.
+              Item #{itemId} does not exist, has been removed, or you do not have permission to view archived inventory.
             </p>
             <div className="pt-2">
               <Button variant="primary" size="sm" icon={ArrowLeft} onClick={() => navigate("/items")}>
@@ -153,7 +290,7 @@ export function EquipmentDetail() {
 
   return (
     <div className="space-y-5 font-sans">
-      {/* Back to Catalogue Navigation */}
+      {/* Back to Catalogue Navigation & Actions */}
       <div className="flex items-center justify-between">
         <Link
           to="/items"
@@ -169,17 +306,55 @@ export function EquipmentDetail() {
           icon={RefreshCw}
           onClick={fetchItemDetail}
           className="h-8 px-2.5 text-xs"
+          title="Refresh item details"
         >
           Refresh
         </Button>
       </div>
+
+      {/* Success Notification Banner */}
+      {notification && (
+        <div
+          className={`p-3.5 rounded-md text-xs flex items-center justify-between border ${
+            notification.type === "success"
+              ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+              : "bg-red-50 border-red-200 text-red-900"
+          }`}
+          role="status"
+        >
+          <div className="flex items-center gap-2">
+            {notification.type === "success" ? (
+              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" aria-hidden="true" />
+            ) : (
+              <AlertCircle className="h-4 w-4 text-red-600 shrink-0" aria-hidden="true" />
+            )}
+            <span className="font-medium">{notification.message}</span>
+            {notification.actionLink && (
+              <Link
+                to={notification.actionLink}
+                className="ml-2 font-semibold underline text-emerald-800 hover:text-emerald-950"
+              >
+                {notification.actionText}
+              </Link>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setNotification(null)}
+            className="text-slate-400 hover:text-slate-600 p-0.5 rounded transition-colors"
+            aria-label="Dismiss message"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Item Overview Header */}
       <PageHeader
         title={item.title}
         description={`Registered inventory equipment asset #${item.id}`}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <StatusBadge
               status={
                 item.is_archived
@@ -190,6 +365,64 @@ export function EquipmentDetail() {
               }
               size="md"
             />
+
+            {/* Member Request Action */}
+            {!isLibrarian && item.is_available && !item.is_archived && (
+              <Button
+                variant="affirmative"
+                size="sm"
+                icon={Send}
+                onClick={() => {
+                  setDialogError(null);
+                  setIsRequestDialogOpen(true);
+                }}
+              >
+                Request equipment
+              </Button>
+            )}
+
+            {/* Librarian Administrative Actions */}
+            {isLibrarian && (
+              <>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={Pencil}
+                  onClick={() => setIsEditModalOpen(true)}
+                  title="Edit asset specifications"
+                >
+                  Edit equipment
+                </Button>
+
+                {item.is_archived ? (
+                  <Button
+                    variant="affirmative"
+                    size="sm"
+                    icon={RotateCcw}
+                    onClick={() => {
+                      setDialogError(null);
+                      setIsRestoreDialogOpen(true);
+                    }}
+                    title="Restore to active circulation"
+                  >
+                    Restore equipment
+                  </Button>
+                ) : (
+                  <Button
+                    variant="destructiveSecondary"
+                    size="sm"
+                    icon={Archive}
+                    onClick={() => {
+                      setDialogError(null);
+                      setIsArchiveDialogOpen(true);
+                    }}
+                    title="Archive equipment asset"
+                  >
+                    Archive
+                  </Button>
+                )}
+              </>
+            )}
           </div>
         }
       />
@@ -268,7 +501,7 @@ export function EquipmentDetail() {
               </p>
               <p>
                 {isLibrarian
-                  ? "Equipment editing, archival, custodian assignment, walk-in loan issuance, and complete audit timeline inspection will be bound to this interface in Batches 13.5, 13.8, and 13.11."
+                  ? "Custodian assignment, walk-in loan issuance, and complete audit timeline inspection will be bound to this interface in Batches 13.8 and 13.11."
                   : "Borrowing requests and personal loan tracking for this equipment will be bound in Batch 13.6."}
               </p>
             </CardContent>
@@ -312,6 +545,75 @@ export function EquipmentDetail() {
           </div>
         )}
       </div>
+
+      {/* Equipment Editing Modal */}
+      <ItemFormModal
+        isOpen={isEditModalOpen}
+        onClose={() => setIsEditModalOpen(false)}
+        onSubmit={handleEditItem}
+        initialData={item}
+        mode="edit"
+      />
+
+      {/* Archive Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={isArchiveDialogOpen}
+        onClose={() => {
+          if (!dialogLoading) {
+            setIsArchiveDialogOpen(false);
+            setDialogError(null);
+          }
+        }}
+        onConfirm={handleArchiveConfirm}
+        title="Archive Equipment Asset"
+        description={`Are you sure you want to archive "${item.title}" (${item.code})?`}
+        warningText="Archival removes the equipment asset from active borrower circulation while preserving historical loans, audit records, and custodian assignments. Equipment with active or requested loans cannot be archived."
+        confirmText="Archive asset"
+        confirmVariant="destructive"
+        confirmIcon={Archive}
+        isLoading={dialogLoading}
+        error={dialogError}
+      />
+
+      {/* Restore Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={isRestoreDialogOpen}
+        onClose={() => {
+          if (!dialogLoading) {
+            setIsRestoreDialogOpen(false);
+            setDialogError(null);
+          }
+        }}
+        onConfirm={handleRestoreConfirm}
+        title="Restore Equipment Asset"
+        description={`Restore "${item.title}" (${item.code}) back to active catalogue circulation?`}
+        warningText="Restored equipment will immediately become discoverable and available for new borrower requests."
+        confirmText="Restore asset"
+        confirmVariant="affirmative"
+        confirmIcon={RotateCcw}
+        isLoading={dialogLoading}
+        error={dialogError}
+      />
+
+      {/* Member Loan Request Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={isRequestDialogOpen}
+        onClose={() => {
+          if (!dialogLoading) {
+            setIsRequestDialogOpen(false);
+            setDialogError(null);
+          }
+        }}
+        onConfirm={handleRequestConfirm}
+        title="Request Equipment Loan"
+        description={`Submit a borrowing request for "${item.title}" (${item.code})?`}
+        warningText="Upon submission, your borrowing request will be queued for library staff fulfillment. The equipment will be reserved and hidden from new requests."
+        confirmText="Submit Request"
+        confirmVariant="affirmative"
+        confirmIcon={Send}
+        isLoading={dialogLoading}
+        error={dialogError}
+      />
     </div>
   );
 }

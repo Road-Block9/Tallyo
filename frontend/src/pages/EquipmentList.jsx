@@ -1,14 +1,26 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { apiClient } from "../api/client";
+import { apiClient, ApiError } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { PageHeader } from "../components/ui/PageHeader";
-import { Card, CardContent } from "../components/ui/Card";
+import { Card } from "../components/ui/Card";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import { Table, TableHeader, TableHead, TableBody, TableRow, TableCell } from "../components/ui/Table";
-import { Search, RefreshCw, X, AlertCircle, Eye, Archive } from "lucide-react";
+import { ItemFormModal } from "../components/items/ItemFormModal";
+import { ConfirmDialog } from "../components/ui/ConfirmDialog";
+import {
+  Search,
+  RefreshCw,
+  X,
+  AlertCircle,
+  Eye,
+  Archive,
+  Plus,
+  RotateCcw,
+  CheckCircle2,
+} from "lucide-react";
 
 export function EquipmentList() {
   const { user } = useAuth();
@@ -18,12 +30,20 @@ export function EquipmentList() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [notification, setNotification] = useState(null);
 
   // Search & Filter state
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedAvailability, setSelectedAvailability] = useState("all");
   const [showArchived, setShowArchived] = useState(false);
+
+  // Modal & Dialog state
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [archiveTarget, setArchiveTarget] = useState(null);
+  const [restoreTarget, setRestoreTarget] = useState(null);
+  const [dialogLoading, setDialogLoading] = useState(false);
+  const [dialogError, setDialogError] = useState(null);
 
   const fetchItems = useCallback(async () => {
     setLoading(true);
@@ -94,6 +114,63 @@ export function EquipmentList() {
     setSelectedAvailability("all");
   };
 
+  // Creation handler
+  const handleCreateItem = async (payload) => {
+    await apiClient.createItem(payload);
+    await fetchItems();
+    setNotification({
+      type: "success",
+      message: `Equipment asset '${payload.code}' (${payload.title}) registered successfully.`,
+    });
+  };
+
+  // Archive handler
+  const handleArchiveConfirm = async () => {
+    if (!archiveTarget) return;
+    setDialogLoading(true);
+    setDialogError(null);
+    try {
+      await apiClient.archiveItem(archiveTarget.id);
+      setArchiveTarget(null);
+      await fetchItems();
+      setNotification({
+        type: "success",
+        message: `Equipment asset '${archiveTarget.code}' archived successfully.`,
+      });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        setDialogError(
+          err.message ||
+            `Cannot archive asset '${archiveTarget.code}' because it has an active or pending loan.`
+        );
+      } else {
+        setDialogError(err.message || "Failed to archive equipment asset.");
+      }
+    } finally {
+      setDialogLoading(false);
+    }
+  };
+
+  // Restore handler
+  const handleRestoreConfirm = async () => {
+    if (!restoreTarget) return;
+    setDialogLoading(true);
+    setDialogError(null);
+    try {
+      await apiClient.restoreItem(restoreTarget.id);
+      setRestoreTarget(null);
+      await fetchItems();
+      setNotification({
+        type: "success",
+        message: `Equipment asset '${restoreTarget.code}' restored to active catalogue.`,
+      });
+    } catch (err) {
+      setDialogError(err.message || "Failed to restore equipment asset.");
+    } finally {
+      setDialogLoading(false);
+    }
+  };
+
   return (
     <div className="space-y-5 font-sans">
       {/* Page Header */}
@@ -107,17 +184,28 @@ export function EquipmentList() {
         actions={
           <div className="flex items-center gap-2.5">
             {isLibrarian && (
-              <Button
-                variant={showArchived ? "primary" : "secondary"}
-                size="sm"
-                icon={Archive}
-                onClick={() => {
-                  setShowArchived(!showArchived);
-                  clearFilters();
-                }}
-              >
-                {showArchived ? "View Active Equipment" : "View Archived Assets"}
-              </Button>
+              <>
+                <Button
+                  variant="affirmative"
+                  size="sm"
+                  icon={Plus}
+                  onClick={() => setIsCreateModalOpen(true)}
+                >
+                  Add equipment
+                </Button>
+
+                <Button
+                  variant={showArchived ? "primary" : "secondary"}
+                  size="sm"
+                  icon={Archive}
+                  onClick={() => {
+                    setShowArchived(!showArchived);
+                    clearFilters();
+                  }}
+                >
+                  {showArchived ? "View Active Equipment" : "View Archived Assets"}
+                </Button>
+              </>
             )}
 
             <Button
@@ -134,6 +222,35 @@ export function EquipmentList() {
           </div>
         }
       />
+
+      {/* Success Notification Banner */}
+      {notification && (
+        <div
+          className={`p-3.5 rounded-md text-xs flex items-center justify-between border ${
+            notification.type === "success"
+              ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+              : "bg-red-50 border-red-200 text-red-900"
+          }`}
+          role="status"
+        >
+          <div className="flex items-center gap-2">
+            {notification.type === "success" ? (
+              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" aria-hidden="true" />
+            ) : (
+              <AlertCircle className="h-4 w-4 text-red-600 shrink-0" aria-hidden="true" />
+            )}
+            <span className="font-medium">{notification.message}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setNotification(null)}
+            className="text-slate-400 hover:text-slate-600 p-0.5 rounded transition-colors"
+            aria-label="Dismiss message"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Search & Filters Toolbar */}
       <Card className="p-4">
@@ -269,12 +386,26 @@ export function EquipmentList() {
                 ? "There are currently no decommissioned or archived equipment assets in the registry."
                 : "No equipment items have been registered in the system yet."}
             </p>
-            {hasActiveFilters && (
+            {hasActiveFilters ? (
               <div className="pt-2">
                 <Button variant="secondary" size="sm" onClick={clearFilters}>
                   Clear all filters
                 </Button>
               </div>
+            ) : (
+              isLibrarian &&
+              !showArchived && (
+                <div className="pt-2">
+                  <Button
+                    variant="affirmative"
+                    size="sm"
+                    icon={Plus}
+                    onClick={() => setIsCreateModalOpen(true)}
+                  >
+                    Add first equipment asset
+                  </Button>
+                </div>
+              )
             )}
           </div>
         </Card>
@@ -287,7 +418,7 @@ export function EquipmentList() {
               <TableHead className="w-36">Category</TableHead>
               <TableHead className="w-32">Availability</TableHead>
               {isLibrarian && <TableHead className="w-48">Custodians</TableHead>}
-              <TableHead className="w-20 text-right">Action</TableHead>
+              <TableHead className="w-32 text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -335,17 +466,107 @@ export function EquipmentList() {
                   </TableCell>
                 )}
                 <TableCell align="right" onClick={(e) => e.stopPropagation()}>
-                  <Link to={`/items/${item.id}`}>
-                    <Button variant="secondary" size="sm" icon={Eye} className="h-7 px-2 text-xs">
-                      View
-                    </Button>
-                  </Link>
+                  <div className="flex items-center justify-end gap-1.5">
+                    <Link to={`/items/${item.id}`}>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        icon={Eye}
+                        className="h-7 px-2 text-xs"
+                        title="View details"
+                      >
+                        View
+                      </Button>
+                    </Link>
+
+                    {isLibrarian && (
+                      item.is_archived ? (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          icon={RotateCcw}
+                          className="h-7 px-2 text-xs text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50"
+                          onClick={() => {
+                            setDialogError(null);
+                            setRestoreTarget(item);
+                          }}
+                          title="Restore equipment asset"
+                          aria-label={`Restore asset ${item.code}`}
+                        >
+                          Restore
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          icon={Archive}
+                          className="h-7 px-2 text-xs text-slate-500 hover:text-red-700 hover:bg-red-50"
+                          onClick={() => {
+                            setDialogError(null);
+                            setArchiveTarget(item);
+                          }}
+                          title="Archive equipment asset"
+                          aria-label={`Archive asset ${item.code}`}
+                        >
+                          Archive
+                        </Button>
+                      )
+                    )}
+                  </div>
                 </TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
       )}
+
+      {/* Equipment Creation Modal */}
+      <ItemFormModal
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        onSubmit={handleCreateItem}
+        mode="create"
+      />
+
+      {/* Archive Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={Boolean(archiveTarget)}
+        onClose={() => {
+          if (!dialogLoading) {
+            setArchiveTarget(null);
+            setDialogError(null);
+          }
+        }}
+        onConfirm={handleArchiveConfirm}
+        title="Archive Equipment Asset"
+        description={`Are you sure you want to archive "${archiveTarget?.title}" (${archiveTarget?.code})?`}
+        warningText="Archival removes the equipment asset from active borrower circulation while preserving historical loans, audit records, and custodian assignments. Equipment with active or requested loans cannot be archived."
+        confirmText="Archive asset"
+        confirmVariant="destructive"
+        confirmIcon={Archive}
+        isLoading={dialogLoading}
+        error={dialogError}
+      />
+
+      {/* Restore Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={Boolean(restoreTarget)}
+        onClose={() => {
+          if (!dialogLoading) {
+            setRestoreTarget(null);
+            setDialogError(null);
+          }
+        }}
+        onConfirm={handleRestoreConfirm}
+        title="Restore Equipment Asset"
+        description={`Restore "${restoreTarget?.title}" (${restoreTarget?.code}) back to active catalogue circulation?`}
+        warningText="Restored equipment will immediately become discoverable and available for new borrower requests."
+        confirmText="Restore asset"
+        confirmVariant="affirmative"
+        confirmIcon={RotateCcw}
+        isLoading={dialogLoading}
+        error={dialogError}
+      />
     </div>
   );
 }

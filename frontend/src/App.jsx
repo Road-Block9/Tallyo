@@ -8,12 +8,13 @@ import { Register } from "./pages/Register";
 import { NotFound } from "./pages/NotFound";
 import { EquipmentList } from "./pages/EquipmentList";
 import { EquipmentDetail } from "./pages/EquipmentDetail";
+import { LoanList } from "./pages/LoanList";
+import { LoanDetail } from "./pages/LoanDetail";
+import { MyLoans } from "./pages/MyLoans";
 import {
   DashboardPlaceholder,
-  LoansPlaceholder,
   CustodiansPlaceholder,
   AlertsPlaceholder,
-  MyLoansPlaceholder,
 } from "./pages/Placeholders";
 
 function RootRedirect() {
@@ -94,6 +95,9 @@ export default function App() {
           <Route path="/items" element={<EquipmentList />} />
           <Route path="/items/:itemId" element={<EquipmentDetail />} />
 
+          {/* Shared Loan Detail Route (Role-appropriate data returned by backend) */}
+          <Route path="/loans/:loanId" element={<LoanDetail />} />
+
           {/* Librarian-Only Routes */}
           <Route
             path="/dashboard"
@@ -107,7 +111,7 @@ export default function App() {
             path="/loans"
             element={
               <ProtectedRoute allowedRoles={["librarian"]}>
-                <LoansPlaceholder />
+                <LoanList />
               </ProtectedRoute>
             }
           />
@@ -133,7 +137,7 @@ export default function App() {
             path="/my-loans"
             element={
               <ProtectedRoute allowedRoles={["member"]}>
-                <MyLoansPlaceholder />
+                <MyLoans />
               </ProtectedRoute>
             }
           />
