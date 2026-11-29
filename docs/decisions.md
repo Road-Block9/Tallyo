@@ -969,6 +969,30 @@
 
 **Trade-offs:** Initial page load incurs a lightweight network roundtrip to `/api/auth/me` before rendering protected content, but guarantees 100% session fidelity and prevents stale client auth state.
 
+## Decision 48: Persistent Nested Application Shell, Route Hierarchy, and Zero-Fabrication Navigation State
+
+**Context:** Batch 13.3 integrates role-based navigation and application layout. We must establish how the authenticated layout persists across route transitions without unnecessary remounting, how active navigation highlighting behaves for nested paths, how mobile drawers handle accessibility and scroll events, and how notification counters prevent misleading operational states.
+
+**Selected:**
+1. **Persistent Nested Routing via `<Outlet />` (`AuthenticatedLayout`):**
+   - The desktop sidebar (240px) and contextual header (56px) are mounted in a parent route layout component (`AuthenticatedLayout`).
+   - Authenticated operational sub-routes render within an `<Outlet />`.
+   - Navigating between pages (e.g. `/dashboard` to `/items` to `/loans`) swaps only the child view, completely eliminating layout flicker, sidebar unmounting, and scroll position loss.
+   - Public authentication pages (`/login`, `/register`) live outside this shell in isolated centered views.
+2. **Active Parent Path Matching:**
+   - Sidebar links highlight active states using `location.pathname === link.path || (link.path !== '/' && location.pathname.startsWith(`${link.path}/`))`.
+   - Ensures nested detail views (e.g. `/items/42` or future edit views) keep their parent operational navigation item ("Equipment") active.
+3. **Zero-Fabricated Notification Badge Policy:**
+   - Overdue notification badge space is reserved on the alerts link and header bell, but strictly hides the badge when `overdueCount <= 0` (no placeholder or dummy badge counts). Real counts will bind in Batch 13.11 directly to `GET /api/alerts/overdue/count`.
+4. **Accessible Mobile Drawer Ergonomics:**
+   - Mobile navigation uses an off-canvas drawer with backdrop, automatic link click closure, Escape key dismissal listener, and body scroll lock (`document.body.style.overflow = "hidden"` while drawer is open) to prevent background page interaction.
+
+**Rejected alternatives:**
+- **Wrapping every individual page with `<AppShell>`:** Triggers full component remount on every route transition, re-evaluating layout hooks and re-rendering the sidebar.
+- **Displaying dummy notification counts for visual demonstration:** Misleads librarians into believing active equipment overdue liabilities exist.
+
+**Trade-offs:** Nested layout routing requires route grouping in React Router, but provides standard SPA performance and silky-smooth page transitions.
+
 ---
 
 *Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*

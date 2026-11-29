@@ -174,4 +174,14 @@ export const apiClient = {
     request("/api/auth/me", {
       method: "GET",
     }),
+
+  // Catalogue endpoints
+  getItems: (params = {}) => {
+    const query = new URLSearchParams();
+    if (params.include_archived) query.set("include_archived", "true");
+    if (params.archived) query.set("archived", "true");
+    const qs = query.toString();
+    return request(qs ? `/api/items?${qs}` : "/api/items", { method: "GET" });
+  },
+  getItem: (itemId) => request(`/api/items/${itemId}`, { method: "GET" }),
 };

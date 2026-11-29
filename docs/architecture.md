@@ -438,6 +438,40 @@ Establishes secure, session-authoritative frontend routing:
    - Form inputs bind explicit `<label>` IDs, autocomplete attributes (`email`, `current-password`, `new-password`), and accessible eye toggles.
    - Registration strictly provisions Member accounts and validates matching passwords prior to submission without sending confirmation fields to the backend.
 
+### Role-Based Navigation & Nested Layout Integration (Module 13 - Batch 13.3)
+
+Establishes a persistent application shell with strict role-based route separation:
+1. **Nested Layout Hierarchy:**
+   - `AuthenticatedLayout` acts as the persistent parent route layout wrapping an `<Outlet />`.
+   - Navigating between operational pages swaps only child views without remounting the sidebar (240px) or sticky header (56px).
+   - Public authentication routes (`/login`, `/register`) remain standalone and outside the shell.
+2. **Role-Based Navigation Visibility:**
+   - **Librarian (`role === "librarian"`):** Access to Dashboard (`/dashboard`), Equipment (`/items`), Loans (`/loans`), Custodians (`/custodians`), and Overdue Alerts (`/alerts`).
+   - **Member (`role === "member"`):** Minimal, focused access to Equipment (`/items`) and My Loans (`/my-loans`).
+   - Unauthorized attempts by Members to access Librarian routes redirect cleanly to `/items`.
+   - Sidebar links highlight parent items for nested paths (`/items/123` keeps `/items` active).
+3. **Contextual Header & Account Controls:**
+   - Displays dynamic section title derived from active route, user email, role tag, and accessible logout button with backend session termination (`POST /api/auth/logout`).
+   - Overdue alert badge space reserved on sidebar and header; displayed strictly when `overdueCount > 0` (zero fabricated counts).
+4. **Mobile Navigation Ergonomics:**
+   - Off-canvas drawer on screens `< lg` with dark backdrop, automatic closure on route change, Escape-key listener, and background scroll locking (`overflow: hidden`).
+   - Responsive 404 Not Found page for invalid routes.
+
+### Equipment Catalogue & Item Detail Architecture (Module 13 - Batch 13.4)
+
+Implements the `/items` catalogue browsing interface and `/items/:itemId` detail view:
+1. **Role-Based Dataset & Privacy Redaction:**
+   - **Librarians:** Browse active and archived equipment via `include_archived` / `archived` toggles; view assigned staff custodians.
+   - **Members:** View active equipment only (`is_archived: false`); internal custodian emails and administrative actions are completely redacted at both the API and UI levels.
+2. **Search & Multi-Dimensional Filtering:**
+   - Real-time client-side substring matching on `title` and monospaced `code`.
+   - Dynamic category filter dropdown populated from active inventory categories.
+   - Circulation availability filter (`all`, `available`, `unavailable`).
+   - Filter reset and match counters (`tabular-nums`) displaying exact record counts.
+3. **Structured Item Detail Presentation:**
+   - Dedicated `/items/:itemId` view presenting monospaced identifying code, category, circulation status, archive timestamps, and assigned custodians (for Librarians).
+   - Graceful 404 handling when navigating to nonexistent items or when a Member requests an archived item.
+
 ## Deliberately Excluded
 
 The following are explicitly out of scope unless authorized:

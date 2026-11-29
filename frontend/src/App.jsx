@@ -2,11 +2,14 @@ import React from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ProtectedRoute, PublicOnlyRoute } from "./components/auth/ProtectedRoute";
+import { AuthenticatedLayout } from "./components/layout/AuthenticatedLayout";
 import { Login } from "./pages/Login";
 import { Register } from "./pages/Register";
+import { NotFound } from "./pages/NotFound";
+import { EquipmentList } from "./pages/EquipmentList";
+import { EquipmentDetail } from "./pages/EquipmentDetail";
 import {
   DashboardPlaceholder,
-  EquipmentPlaceholder,
   LoansPlaceholder,
   CustodiansPlaceholder,
   AlertsPlaceholder,
@@ -58,10 +61,10 @@ export default function App() {
   return (
     <AuthProvider>
       <Routes>
-        {/* Root Redirect */}
+        {/* Root Redirect based on role */}
         <Route path="/" element={<RootRedirect />} />
 
-        {/* Public Authentication Routes */}
+        {/* Public Authentication Routes (Stand-alone, outside authenticated layout) */}
         <Route
           path="/login"
           element={
@@ -79,62 +82,65 @@ export default function App() {
           }
         />
 
-        {/* Protected Librarian & Member Routes */}
+        {/* Authenticated Parent Route with Persistent Application Shell */}
         <Route
-          path="/items"
           element={
-            <ProtectedRoute allowedRoles={["librarian", "member"]}>
-              <EquipmentPlaceholder />
+            <ProtectedRoute>
+              <AuthenticatedLayout />
             </ProtectedRoute>
           }
-        />
+        >
+          {/* Shared Catalogue Routes (Both Librarian and Member) */}
+          <Route path="/items" element={<EquipmentList />} />
+          <Route path="/items/:itemId" element={<EquipmentDetail />} />
 
-        {/* Protected Librarian-Only Routes */}
-        <Route
-          path="/dashboard"
-          element={
-            <ProtectedRoute allowedRoles={["librarian"]}>
-              <DashboardPlaceholder />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/loans"
-          element={
-            <ProtectedRoute allowedRoles={["librarian"]}>
-              <LoansPlaceholder />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/custodians"
-          element={
-            <ProtectedRoute allowedRoles={["librarian"]}>
-              <CustodiansPlaceholder />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/alerts"
-          element={
-            <ProtectedRoute allowedRoles={["librarian"]}>
-              <AlertsPlaceholder />
-            </ProtectedRoute>
-          }
-        />
+          {/* Librarian-Only Routes */}
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedRoute allowedRoles={["librarian"]}>
+                <DashboardPlaceholder />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/loans"
+            element={
+              <ProtectedRoute allowedRoles={["librarian"]}>
+                <LoansPlaceholder />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/custodians"
+            element={
+              <ProtectedRoute allowedRoles={["librarian"]}>
+                <CustodiansPlaceholder />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/alerts"
+            element={
+              <ProtectedRoute allowedRoles={["librarian"]}>
+                <AlertsPlaceholder />
+              </ProtectedRoute>
+            }
+          />
 
-        {/* Protected Member-Only Routes */}
-        <Route
-          path="/my-loans"
-          element={
-            <ProtectedRoute allowedRoles={["member"]}>
-              <MyLoansPlaceholder />
-            </ProtectedRoute>
-          }
-        />
+          {/* Member-Only Routes */}
+          <Route
+            path="/my-loans"
+            element={
+              <ProtectedRoute allowedRoles={["member"]}>
+                <MyLoansPlaceholder />
+              </ProtectedRoute>
+            }
+          />
 
-        {/* Fallback */}
-        <Route path="*" element={<Navigate to="/" replace />} />
+          {/* 404 Not Found within Layout */}
+          <Route path="*" element={<NotFound />} />
+        </Route>
       </Routes>
     </AuthProvider>
   );

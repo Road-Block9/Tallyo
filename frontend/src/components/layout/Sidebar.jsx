@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -15,8 +15,10 @@ import {
  * Features:
  * - High-contrast dark slate styling (bg-slate-900)
  * - Role-based link separation (Librarian vs Member)
- * - Real-time overdue alert count chip
- * - Accessible keyboard navigation and mobile close support
+ * - Active parent route matching (supports nested child pages)
+ * - Dynamic overdue alert badge without fabricated counts (hidden if 0)
+ * - Mobile responsive off-canvas drawer with ESC key and backdrop dismissal
+ * - Body scroll locking during mobile drawer activation
  */
 export function Sidebar({
   role = "librarian",
@@ -25,6 +27,36 @@ export function Sidebar({
   onClose,
 }) {
   const location = useLocation();
+
+  // Close mobile drawer automatically when route changes
+  useEffect(() => {
+    if (isOpen && onClose) {
+      onClose();
+    }
+  }, [location.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Keyboard accessibility: Dismiss on Escape key
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape" && isOpen && onClose) {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
+
+  // Prevent background scrolling on mobile when drawer is active
+  useEffect(() => {
+    if (isOpen) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [isOpen]);
 
   const librarianLinks = [
     { path: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -51,7 +83,7 @@ export function Sidebar({
       {/* Mobile Backdrop */}
       {isOpen && (
         <div
-          className="fixed inset-0 z-40 bg-slate-950/60 lg:hidden backdrop-blur-none"
+          className="fixed inset-0 z-40 bg-slate-950/60 lg:hidden transition-opacity"
           onClick={onClose}
           aria-hidden="true"
         />
@@ -59,6 +91,7 @@ export function Sidebar({
 
       {/* Sidebar Container */}
       <aside
+        id="application-sidebar"
         className={`fixed top-0 bottom-0 left-0 z-50 w-60 bg-slate-900 text-slate-100 flex flex-col justify-between border-r border-slate-800 transition-transform duration-200 ease-in-out lg:translate-x-0 ${
           isOpen ? "translate-x-0" : "-translate-x-full"
         }`}
@@ -71,6 +104,7 @@ export function Sidebar({
               to={role === "librarian" ? "/dashboard" : "/items"}
               className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 rounded"
               onClick={onClose}
+              title="Tallyo - Equipment Lending Management"
             >
               <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
               <div>
@@ -85,7 +119,7 @@ export function Sidebar({
             <button
               type="button"
               onClick={onClose}
-              className="lg:hidden p-1.5 rounded text-slate-400 hover:text-white hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              className="lg:hidden p-1.5 rounded text-slate-400 hover:text-white hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white cursor-pointer"
               aria-label="Close navigation sidebar"
             >
               <X className="h-5 w-5" />
@@ -100,14 +134,17 @@ export function Sidebar({
 
             {links.map((link) => {
               const Icon = link.icon;
-              const isActive = location.pathname === link.path;
+              // Active matching: exact match or child route match (e.g. /items/123 matches /items)
+              const isActive =
+                location.pathname === link.path ||
+                (link.path !== "/" && location.pathname.startsWith(`${link.path}/`));
 
               return (
                 <Link
                   key={link.path}
                   to={link.path}
                   onClick={onClose}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-sm rounded-md transition-colors duration-150 text-left font-medium ${
+                  className={`w-full flex items-center justify-between px-3 py-2 text-sm rounded-md transition-colors duration-150 text-left font-medium select-none ${
                     isActive
                       ? "bg-slate-800 text-white border-l-2 border-emerald-500 rounded-l-none pl-2.5"
                       : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/60"

@@ -1,5 +1,4 @@
 import React from "react";
-import { AppShell } from "../components/layout/AppShell";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "../components/ui/Card";
 import { StatusBadge } from "../components/ui/StatusBadge";
@@ -8,7 +7,7 @@ import { useAuth } from "../context/AuthContext";
 export function DashboardPlaceholder() {
   const { user } = useAuth();
   return (
-    <AppShell pageTitle="Operational Dashboard">
+    <>
       <PageHeader
         title="Operational Dashboard"
         description="Librarian overview: equipment lending KPIs, loan status breakdowns, custodian workloads, and 8-week return trends."
@@ -29,14 +28,14 @@ export function DashboardPlaceholder() {
           </p>
         </CardContent>
       </Card>
-    </AppShell>
+    </>
   );
 }
 
 export function EquipmentPlaceholder() {
   const { user } = useAuth();
   return (
-    <AppShell pageTitle="Equipment Catalogue">
+    <>
       <PageHeader
         title="Equipment Catalogue"
         description="Browse, search, and manage shared laboratory, AV, and computing equipment assets."
@@ -52,13 +51,13 @@ export function EquipmentPlaceholder() {
           </CardDescription>
         </CardHeader>
       </Card>
-    </AppShell>
+    </>
   );
 }
 
 export function LoansPlaceholder() {
   return (
-    <AppShell pageTitle="Equipment Loans">
+    <>
       <PageHeader
         title="Equipment Loans Management"
         description="Librarian desk: review loan requests, direct walk-in issuance, returns, lost item tracking, and CSV exports."
@@ -71,13 +70,13 @@ export function LoansPlaceholder() {
           </CardDescription>
         </CardHeader>
       </Card>
-    </AppShell>
+    </>
   );
 }
 
 export function CustodiansPlaceholder() {
   return (
-    <AppShell pageTitle="Custodian Management">
+    <>
       <PageHeader
         title="Custodian Workload & Assignments"
         description="Inspect staff stewardship allocations, active equipment responsibilities, and unassigned inventory."
@@ -90,13 +89,13 @@ export function CustodiansPlaceholder() {
           </CardDescription>
         </CardHeader>
       </Card>
-    </AppShell>
+    </>
   );
 }
 
 export function AlertsPlaceholder() {
   return (
-    <AppShell pageTitle="Overdue Alerts">
+    <>
       <PageHeader
         title="Overdue Equipment Alerts"
         description="Operational alert queue for past-due equipment loans and dismissal acknowledgment."
@@ -109,14 +108,14 @@ export function AlertsPlaceholder() {
           </CardDescription>
         </CardHeader>
       </Card>
-    </AppShell>
+    </>
   );
 }
 
 export function MyLoansPlaceholder() {
   const { user } = useAuth();
   return (
-    <AppShell pageTitle="My Borrowed Equipment">
+    <>
       <PageHeader
         title="My Borrowed Equipment"
         description="Track your active equipment loans, upcoming return due dates, and personal borrowing history."
@@ -129,6 +128,6 @@ export function MyLoansPlaceholder() {
           </CardDescription>
         </CardHeader>
       </Card>
-    </AppShell>
+    </>
   );
 }

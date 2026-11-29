@@ -659,6 +659,51 @@ This document records actual AI-assisted development prompts in chronological or
   - `Node/Vite`: Production build verification.
 - **Outcome:** Authentication interfaces, protected routes, and session integration complete; Decision 47 recorded; Batch 13.2 complete.
 
+## Prompt 49 — Module 13: Batch 13.3 - Role-Based Navigation and Application Layout Integration
+
+- **Prompt Title:** Module 13: Batch 13.3 - Role-Based Navigation and Application Layout Integration
+- **Context & Objective:** Integrate the persistent Technical Archive application shell with nested React Router routes, role-based navigation visibility (Librarian vs Member), active parent highlighting, mobile responsive drawer controls, dynamic contextual headers, and 404 error handling.
+- **Key Technical Decisions & Implementations:**
+  - Implemented `AuthenticatedLayout` as a parent route wrapping `<Outlet />`, keeping the 240px sidebar and 56px header continuously mounted during operational page switches.
+  - Configured role-based link separation: Librarians see Dashboard, Equipment, Loans, Custodians, and Overdue Alerts; Members see Equipment and My Loans.
+  - Implemented active parent matching (`location.pathname.startsWith`) to keep parent items highlighted during child navigation.
+  - Configured mobile responsive drawer with automatic close on route changes, Escape-key dismissal listener, and body scroll locking (`overflow: hidden`).
+  - Added dynamic contextual page title derivation, authenticated user email and role badge, and sign-out integration with backend session termination (`POST /api/auth/logout`) and login redirect.
+  - Built clean, accessible 404 `NotFound` page within the layout.
+  - Enforced zero-fabricated notification count policy: overdue badges display strictly when count > 0.
+  - Verified bundle build (`vite build`: 0 errors in 7.92s).
+- **Relevant Skills & Tools:**
+  - `UI/UX Pro Max`: Responsive mobile-first drawer patterns, touch target sizing, and active state indicators.
+  - `Impeccable`: Anti-AI-slop guidance, clean typography hierarchy, and zero-fabrication badge policies.
+  - `Vercel React Best Practices`: Nested layout routing with `<Outlet />`, avoiding layout remounts, and efficient route guards.
+  - `Node/Vite`: Production build verification.
+- **Outcome:** Role-based navigation and nested layout integration complete; Decision 48 recorded; Batch 13.3 complete.
+
+## Prompt 50 — Module 13: Batch 13.4 - Equipment Catalogue and Item Detail Pages
+
+- **Prompt Title:** Module 13: Batch 13.4 - Equipment Catalogue and Item Detail Pages
+- **Context & Objective:** Implement the equipment catalogue list page (`/items`) and item detail view (`/items/:itemId`) using the Technical Archive design system, real backend API integration, role-based archive and custodian visibility, search/filtering, and graceful 404 handling.
+- **Key Technical Decisions & Implementations:**
+  - Implemented `EquipmentList` page (`/items`) integrating with `GET /api/items`:
+    - Full-text client search matching `title` or `code`.
+    - Dynamic category filter dropdown populated from active records.
+    - Availability filter (`all`, `available`, `unavailable`).
+    - Librarian-specific archive asset switcher (`archived=true`).
+    - Standardized data table with 44px rows, sentence-case headers, monospaced identifying code badges, and availability status dots.
+    - Role-based redaction: Custodians visible to Librarians only; Members see active equipment only.
+  - Implemented `EquipmentDetail` page (`/items/:itemId`) integrating with `GET /api/items/<item_id>`:
+    - Back navigation to catalogue.
+    - Structured specification card with monospaced code, category, circulation status, archive timestamps, and assigned custodians.
+    - Clear 404 not-found screen when navigating to nonexistent items or when Members attempt to access archived assets.
+  - Upgraded `apiClient` with `getItems` and `getItem` methods.
+  - Verified compilation via production build (`vite build`: 0 errors in 8.01s).
+- **Relevant Skills & Tools:**
+  - `UI/UX Pro Max`: Inventory interface layout, search controls, table row heights, and detail page structure.
+  - `Impeccable`: Anti-AI-slop guidance, clean typography hierarchy, and restrained operational layout without decorative cards or images.
+  - `Vercel React Best Practices`: Efficient client-side filtering, state memoization, and safe API error handling.
+  - `Node/Vite`: Production build verification.
+- **Outcome:** Equipment catalogue and item detail pages complete and verified; Batch 13.4 complete.
+
 ---
 
 *This document will be updated after each development prompt with the actual prompts used, their outcomes, and any AI-generated errors that were identified and corrected.*

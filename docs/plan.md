@@ -503,6 +503,23 @@
   - Added sign-out action to application `Header` with session termination and CSRF token invalidation.
   - Verified compilation via production build (`vite build`: 0 errors in 5.08s, gzip: 64.57 kB).
   - Duration: ~20 minutes.
+- **Batch 13.3 Progress:**
+  - Implemented nested routing architecture with `AuthenticatedLayout` wrapping `<Outlet />`, preventing sidebar and header remounts during operational page transitions.
+  - Configured role-based navigation visibility for Librarians (Dashboard, Equipment, Loans, Custodians, Overdue Alerts) and Members (Equipment, My Loans).
+  - Implemented active parent path matching so nested detail routes maintain active parent highlights.
+  - Implemented mobile navigation drawer with backdrop, automatic route change closure, Escape key dismissal, and body scroll lock.
+  - Added dynamic contextual header titles, user role badge, and integrated logout action with backend session termination and redirect.
+  - Implemented clean 404 `NotFound` page within layout.
+  - Verified compilation via production build (`vite build`: 0 errors in 7.92s, gzip: 65.20 kB).
+  - Duration: ~15 minutes.
+- **Batch 13.4 Progress:**
+  - Implemented `/items` equipment catalogue browsing page with real-time title/code search, dynamic category filtering, availability filtering, and match counters.
+  - Implemented Librarian archive toggle ("View Active Equipment" vs "View Archived Assets") using backend `archived=true` query parameters.
+  - Implemented role-based information protection (Librarians inspect assigned custodians; Members see active items only with zero staff contact leakage).
+  - Implemented `/items/:itemId` equipment detail page with monospaced code badge, category, circulation status, archive timestamps, and assigned custodians.
+  - Added clean 404 not-found handling for nonexistent items and member access attempts on archived items.
+  - Verified compilation via production build (`vite build`: 0 errors in 8.01s, gzip: 68.85 kB).
+  - Duration: ~15 minutes.
 
 ### Module 14 — Interface Refinement
 ### Module 15 — Error Handling and UX
