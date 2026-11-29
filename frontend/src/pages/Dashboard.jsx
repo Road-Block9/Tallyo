@@ -357,7 +357,7 @@ export function Dashboard() {
                 </div>
 
                 {/* Status Items Breakdown Grid */}
-                <div className="grid grid-cols-2 gap-2 pt-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                   {statusStats.items.map((st) => {
                     const conf = statusConfig[st.status] || {
                       label: st.status,
@@ -425,7 +425,27 @@ export function Dashboard() {
               </div>
             ) : (
               <div className="h-48 w-full pt-2">
-                <ResponsiveContainer width="100%" height="100%">
+                {/* Accessible screen reader summary of weekly return data */}
+                <div className="sr-only">
+                  <table aria-label="Weekly Equipment Return Trends Data">
+                    <caption>Weekly equipment check-in counts for the last 8 calendar weeks</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Week Range</th>
+                        <th scope="col">Returns</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {chartData.map((week) => (
+                        <tr key={week.week_start}>
+                          <td>{week.rangeLabel}</td>
+                          <td>{week.return_count} returns</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <ResponsiveContainer width="100%" height="100%" aria-hidden="true">
                   <BarChart
                     data={chartData}
                     margin={{ top: 8, right: 8, left: -22, bottom: 0 }}

@@ -21,7 +21,7 @@ export function PageHeader({ title, description, actions, children, className = 
       </div>
 
       {(actions || children) && (
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
           {actions || children}
         </div>
       )}

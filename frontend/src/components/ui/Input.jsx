@@ -47,6 +47,15 @@ export const Input = forwardRef(function Input(
           type={type}
           disabled={disabled}
           required={required}
+          aria-required={required ? "true" : undefined}
+          aria-invalid={error ? "true" : undefined}
+          aria-describedby={
+            error
+              ? `${inputId}-error`
+              : hint
+              ? `${inputId}-hint`
+              : undefined
+          }
           className={`block w-full h-9 rounded-md border text-sm text-slate-900 bg-white placeholder:text-slate-400 transition-colors duration-150 focus:outline-none focus:ring-1 ${
             Icon ? "pl-9" : "pl-3"
           } ${endSlot ? "pr-9" : "pr-3"} ${
@@ -65,11 +74,13 @@ export const Input = forwardRef(function Input(
       </div>
 
       {error ? (
-        <p className="text-xs text-red-600 mt-1" role="alert">
+        <p id={`${inputId}-error`} className="text-xs text-red-600 mt-1" role="alert">
           {error}
         </p>
       ) : hint ? (
-        <p className="text-xs text-slate-500 mt-1">{hint}</p>
+        <p id={`${inputId}-hint`} className="text-xs text-slate-500 mt-1">
+          {hint}
+        </p>
       ) : null}
     </div>
   );

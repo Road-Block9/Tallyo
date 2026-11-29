@@ -37,6 +37,14 @@ export function AuthenticatedLayout() {
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
+      {/* Skip to Main Content Link for Keyboard / Screen Reader Navigation */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-3 focus:py-2 focus:bg-slate-900 focus:text-white focus:rounded-md focus:text-xs focus:font-semibold focus:shadow-md focus:outline-none focus:ring-2 focus:ring-emerald-400"
+      >
+        Skip to main content
+      </a>
+
       {/* Persistent Sidebar Navigation */}
       <Sidebar
         role={user?.role || "member"}
@@ -57,7 +65,11 @@ export function AuthenticatedLayout() {
           onLogout={handleLogout}
         />
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+        <main
+          id="main-content"
+          tabIndex="-1"
+          className="flex-1 p-3.5 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-5 sm:space-y-6 outline-none"
+        >
           <Outlet />
         </main>
       </div>

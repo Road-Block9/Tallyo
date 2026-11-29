@@ -22,7 +22,7 @@ export function Header({
         <button
           type="button"
           onClick={onOpenSidebar}
-          className="lg:hidden p-1.5 rounded-md text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 cursor-pointer"
+          className="lg:hidden p-2 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-md text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 cursor-pointer"
           aria-label="Open navigation menu"
           aria-controls="application-sidebar"
         >
@@ -44,7 +44,7 @@ export function Header({
           <button
             type="button"
             onClick={onAlertClick}
-            className="relative p-1.5 rounded-md text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 transition-colors cursor-pointer"
+            className="relative p-2 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-md text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 transition-colors cursor-pointer"
             aria-label={overdueCount > 0 ? `Overdue alerts (${overdueCount} active)` : "Overdue alerts"}
             title="Overdue equipment queue"
           >
@@ -76,7 +76,7 @@ export function Header({
             <button
               type="button"
               onClick={onLogout}
-              className="ml-1 sm:ml-2 p-1.5 rounded-md text-slate-500 hover:text-red-700 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 transition-colors cursor-pointer"
+              className="ml-1 sm:ml-2 p-2 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-md text-slate-500 hover:text-red-700 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 transition-colors cursor-pointer"
               title="Sign out of session"
               aria-label="Sign out of Tallyo"
             >

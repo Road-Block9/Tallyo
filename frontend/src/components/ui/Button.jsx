@@ -46,6 +46,7 @@ export function Button({
     <button
       type={type}
       disabled={disabled || isLoading}
+      aria-busy={isLoading ? "true" : undefined}
       onClick={onClick}
       className={`${baseClasses} ${sizeClasses[size] || sizeClasses.md} ${
         variantClasses[variant] || variantClasses.primary

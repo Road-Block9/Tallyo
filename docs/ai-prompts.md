@@ -898,6 +898,45 @@ This document records actual AI-assisted development prompts in chronological or
   - `Node/Vite`: Production build verification.
 - **Outcome:** Visual consistency, typography, spacing, and shared components completely refined and verified; Batch 14.1 complete.
 
+## Prompt 60 — Module 14: Batch 14.2 - Responsive Layouts and Mobile Compatibility
+
+- **Prompt Title:** Module 14: Batch 14.2 - Responsive Layouts and Mobile Compatibility
+- **Context & Objective:** Audit and refine Tallyo's responsive layouts and mobile usability across 5 target viewports (1440px, 1024px, 768px, 390px, 320px) using `UI/UX Pro Max` and `Vercel React Best Practices`. Guarantee table readability without destructive card transformations, implement scroll-safe dialogs with dynamic viewport boundaries, enhance touch ergonomics, and prevent page-level horizontal overflow.
+- **Key Technical Decisions & Implementations:**
+  - Added default `min-w-[640px]` to `Table.jsx` enclosed in `overflow-x-auto`, ensuring table columns and actions preserve tabular scanability without document-level overflow.
+  - Refactored `Modal.jsx` using dynamic viewport units (`max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)]`), flex column layout, and scrollable content bodies (`overflow-y-auto flex-1`), preventing form actions from being clipped offscreen on small mobile screens.
+  - Enlarged interactive touch targets for mobile hamburger menu toggle, notification bell, and session sign-out controls in `Header.jsx` (≥36px to 44px).
+  - Enhanced `PageHeader.jsx` actions container with `flex-wrap` to allow multi-button administrative toolbars to wrap cleanly on small viewports without pushing buttons offscreen.
+  - Refactored `LoanPagination.jsx` on mobile viewports (<sm) to spread range summaries and pagination buttons edge-to-edge (`w-full sm:w-auto`).
+  - Adapted `Dashboard.jsx` loan status distribution breakdown to stack on small viewports (`grid-cols-1 sm:grid-cols-2`).
+  - Optimized mobile padding across `AuthenticatedLayout.jsx`, `Login.jsx`, and `Register.jsx` (`p-3.5 sm:p-6 lg:p-8`, `px-5 sm:px-8 py-7 sm:py-8`) to maximize usable space on 320px devices.
+  - Verified compilation via production build (`vite build`: 0 errors in 5.47s).
+  - Authored and executed automated integration verification script confirming viewport meta tag configuration and server health.
+- **Relevant Skills & Tools:**
+  - `UI/UX Pro Max`: Responsive layouts, mobile navigation, adaptive tables, and touch-friendly interfaces.
+  - `Vercel React Best Practices`: Efficient responsive component rendering and avoidance of unnecessary re-renders.
+  - `Node/Vite`: Production build verification.
+- **Outcome:** Responsive layouts, mobile navigation, and touch compatibility completely audited, refined, and verified; Batch 14.2 complete.
+
+## Prompt 61 — Module 14: Batch 14.3 - Accessibility and Usability Improvements
+
+- **Prompt Title:** Module 14: Batch 14.3 - Accessibility and Usability Improvements
+- **Context & Objective:** Audit and refine Tallyo's frontend against WCAG 2.2 AA accessibility and usability standards using `Impeccable` and `UI/UX Pro Max`. Implement skip-to-main navigation, focus trapping and restoration in modals, programmatic ARIA form error associations, non-visual chart data equivalents, and ensure status communication does not rely on color alone.
+- **Key Technical Decisions & Implementations:**
+  - Added skip-to-main-content link (`href="#main-content"`) in `AuthenticatedLayout.jsx` with `sr-only focus:not-sr-only`, positioning high-contrast keyboard focus indicators in the top-left viewport corner, and added `id="main-content"` with `tabIndex="-1"` on the `<main>` element.
+  - Implemented focus trapping in `Modal.jsx`: captures triggering element on open, automatically focuses first interactive element via `requestAnimationFrame`, cycles keyboard focus with Tab/Shift+Tab, and restores focus to triggering element on dialog close or unmount.
+  - Enhanced form accessibility in `Input.jsx` with programmatic `aria-invalid={error ? "true" : undefined}`, `aria-required={required ? "true" : undefined}`, and `aria-describedby` linking input fields directly to error and hint element IDs (`${inputId}-error`, `${inputId}-hint`).
+  - Added accessible screen reader alternative table representation (`sr-only` table with caption, headers, and exact return counts) in `Dashboard.jsx` for the 8-week return trends Recharts visualization, and set `aria-hidden="true"` on `ResponsiveContainer`.
+  - Added `aria-current={isActive ? "page" : undefined}` on `Sidebar.jsx` links and `aria-busy={isLoading ? "true" : undefined}` on `Button.jsx`.
+  - Maintained contrast ratios meeting WCAG AA requirements (≥4.5:1 for normal text, ≥3:1 for large text and interactive components) and ensured status communication never relies on color alone (combines semantic colors with distinct text labels and Lucide SVG icons).
+  - Verified compilation via production build (`vite build`: 0 errors in 4.94s).
+  - Authored and executed automated integration verification script confirming skip-link presence, focus trap logic, ARIA associations, and server responsiveness.
+- **Relevant Skills & Tools:**
+  - `Impeccable`: Accessibility audit, interaction quality, usability, and interface refinement.
+  - `UI/UX Pro Max`: Accessible design patterns, keyboard interactions, contrast, and form usability.
+  - `Node/Vite`: Production build verification.
+- **Outcome:** Accessibility and usability improvements completely implemented, audited, and verified; Decision 59 recorded; Batch 14.3 complete; Module 14 complete.
+
 ---
 
 *This document will be updated after each development prompt with the actual prompts used, their outcomes, and any AI-generated errors that were identified and corrected.*

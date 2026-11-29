@@ -13,7 +13,7 @@ export function Table({ children, className = "", containerClassName = "", borde
   const borderClass = bordered ? "border border-slate-200 rounded-md" : "";
   return (
     <div className={`w-full overflow-x-auto bg-white ${borderClass} ${containerClassName}`.trim()}>
-      <table className={`w-full text-left border-collapse text-sm ${className}`} {...props}>
+      <table className={`w-full text-left border-collapse text-sm min-w-[640px] ${className}`} {...props}>
         {children}
       </table>
     </div>

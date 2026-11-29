@@ -607,8 +607,9 @@
 
 ### Module 14 — Interface Refinement
 - **Scope:** Visual consistency, typography, spacing, component refinement, responsive adaptations, and accessibility compliance across all views.
-- **Status:** 🟡 In Progress
+- **Status:** 🟢 Completed
 - **Estimated time:** 2–3 hours
+- **Actual time:** ~45 minutes (3 batches: 14.1 ~15m, 14.2 ~15m, 14.3 ~15m)
 - **Batch 14.1 Progress:**
   - Audited full interface suite for typography, spacing, contrast, elevation, and anti-AI-slop consistency using `Impeccable` and `UI/UX Pro Max`.
   - Standardized `Table.jsx` with an optional `bordered` prop (`default: true`), eliminating duplicate nested borders in `OverdueAlerts`, `Dashboard`, `BulkReturnModal`, and `CsvImportModal`.
@@ -621,6 +622,30 @@
   - Enhanced text contrast across cards, tables, and pagination, upgrading muted text from `text-slate-400` to `text-slate-500` for strict WCAG AA (≥4.5:1) compliance.
   - Verified compilation via production build (`vite build`: 0 errors in 4.93s, gzip: 219.93 kB) and verified Librarian and Member API flows.
   - Duration: ~15 minutes.
+
+- **Batch 14.2 Progress:**
+  - Audited layout integrity across 5 target viewports: desktop (1440px), laptop (1024px), tablet (768px), mobile (390px), and small mobile (320px).
+  - Ensured table readability on small screens by adding default `min-w-[640px]` to `Table.jsx`, strictly isolating horizontal table scrolling inside `overflow-x-auto` to eliminate document-level page overflow.
+  - Upgraded `Modal.jsx` with mobile-first viewport constraints (`max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)]`, `flex flex-col`, `overflow-y-auto` on body content), guaranteeing dialog submit and cancel controls remain visible and scroll-accessible on constrained mobile viewports.
+  - Enhanced touch ergonomics in `Header.jsx`, ensuring menu toggles, alert bell, and sign-out controls meet minimum touch target thresholds (≥36px).
+  - Enhanced `PageHeader.jsx` actions container with `flex-wrap`, allowing multi-button toolbars to reflow cleanly on small screens without pushing buttons offscreen.
+  - Enhanced `LoanPagination.jsx` on mobile (<sm) to spread range summaries and navigation buttons edge-to-edge (`w-full sm:w-auto`).
+  - Adapted `Dashboard.jsx` loan status distribution breakdown to stack naturally on small viewports (`grid-cols-1 sm:grid-cols-2`).
+  - Refined mobile card padding in `AuthenticatedLayout.jsx`, `Login.jsx`, and `Register.jsx` to maximize usable screen real estate on 320px devices.
+  - Verified compilation via production build (`vite build`: 0 errors in 5.47s, gzip: 220.03 kB) and verified viewport meta tag integrity.
+  - Duration: ~15 minutes.
+
+- **Batch 14.3 Progress:**
+  - Audited full interface against WCAG 2.2 AA requirements using `Impeccable` and `UI/UX Pro Max` skills.
+  - Implemented skip-to-main-content link in `AuthenticatedLayout.jsx` (`#main-content` target with `tabIndex="-1"` on `<main>`).
+  - Implemented keyboard focus trapping and focus restoration in `Modal.jsx`, automatically focusing the first interactive control on open, cycling focus with Tab/Shift+Tab, and restoring focus to the triggering element on dialog close.
+  - Enhanced form accessibility in `Input.jsx` with programmatic `aria-invalid`, `aria-required`, and `aria-describedby` associations linking input fields directly to error and hint elements.
+  - Added accessible screen reader alternative representation (`sr-only` table with caption and headers) in `Dashboard.jsx` for the 8-week return trends Recharts visualization, marking the chart container `aria-hidden="true"`.
+  - Added `aria-current="page"` to active links in `Sidebar.jsx` and `aria-busy` to loading buttons in `Button.jsx`.
+  - Maintained contrast ratios meeting WCAG AA requirements (≥4.5:1 for normal text, ≥3:1 for large text and interactive components) and ensured status communication never relies on color alone.
+  - Verified production build (`vite build`: 0 errors in 4.94s, gzip: 220.66 kB) and passed all automated accessibility assertions in `verify_batch_14_3.py`.
+  - Duration: ~15 minutes.
+  - **Module 14 Completed.** Total Module 14 Duration: ~45 minutes vs estimated 2–3 hours.
 
 ### Module 15 — Error Handling and UX
 

@@ -76,8 +76,8 @@ export function Login() {
         </h1>
       </div>
 
-      <div className="mt-6 sm:mx-auto sm:w-full sm:max-w-md px-4 sm:px-0">
-        <div className="bg-white py-8 px-6 sm:px-8 border border-slate-200 rounded-md shadow-none">
+      <div className="mt-6 sm:mx-auto sm:w-full sm:max-w-md px-3 sm:px-0">
+        <div className="bg-white py-7 sm:py-8 px-5 sm:px-8 border border-slate-200 rounded-md shadow-none">
           {/* Registration Success Banner */}
           {registeredMessage && (
             <div

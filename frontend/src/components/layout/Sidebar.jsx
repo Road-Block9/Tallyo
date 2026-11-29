@@ -144,6 +144,7 @@ export function Sidebar({
                   key={link.path}
                   to={link.path}
                   onClick={onClose}
+                  aria-current={isActive ? "page" : undefined}
                   className={`w-full flex items-center justify-between px-3 py-2 text-sm rounded-md transition-colors duration-150 text-left font-medium select-none ${
                     isActive
                       ? "bg-slate-800 text-white border-l-2 border-emerald-500 rounded-l-none pl-2.5"

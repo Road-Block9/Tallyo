@@ -1223,6 +1223,64 @@
 
 **Trade-offs:** Muted text is slightly darker (`slate-500` vs `slate-400`), but guarantees readability across varied ambient lighting and monitor contrast settings.
 
+## Decision 58: Mobile-Responsive Viewport Adaptations, Scroll-Safe Dialogs, and Touch Ergonomics
+
+**Context:** Batch 14.2 audits and refines Tallyo's responsive layouts across 5 viewport widths (1440px desktop, 1024px laptop, 768px tablet, 390px mobile, 320px small mobile). We must determine how tables behave on mobile without converting them into cards, how dialog heights and primary action visibility are preserved on small viewports, and how touch target ergonomics are balanced with compact information density.
+
+**Selected:**
+1. **Isolated Table Container Scrolling (`min-w-[640px]`):**
+   - Configured `Table.jsx` with a minimum width (`min-w-[640px]`) wrapped within `overflow-x-auto`.
+   - Prevents table columns from collapsing into unreadable vertical slivers on small mobile screens while strictly confining horizontal scroll to the table itself.
+   - Avoids converting data tables into card stacks, preserving the operational tabular scanability mandated by Technical Archive principles.
+2. **Dynamic Viewport Height Dialog Constraints (`max-h-[calc(100dvh-...)]`):**
+   - Refactored `Modal.jsx` using `dvh` units (`max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)]`), a flex column scaffold (`flex flex-col`), and scrollable content bodies (`overflow-y-auto flex-1`).
+   - Guarantees that dialog headers remain pinned, primary submit and cancel actions remain reachable, and form contents scroll safely even on mobile landscape viewports with limited vertical space.
+3. **Responsive Toolbar & Pagination Reflow:**
+   - Added `flex-wrap` to `PageHeader.jsx` action containers to allow multi-button administrative toolbars to wrap gracefully on mobile viewports.
+   - Expanded mobile pagination controls (`LoanPagination.jsx`) to spread range summaries and next/prev buttons across full viewport widths on `<sm` screens.
+4. **Touch Target Enlargement for Icon Controls:**
+   - Enlarged mobile hamburger toggles, notification bell triggers, and sign-out buttons in `Header.jsx` to minimum touch target bounds (≥36px to 44px) with centered flex alignment.
+
+**Rejected alternatives:**
+- **Transforming tables into mobile cards:** Loses tabular alignment, increases vertical page length dramatically, and impairs fast serial scanning by library staff.
+- **Fixed-height modals:** Causes buttons to be hidden below the mobile screen fold on small devices and virtual keyboard activation.
+
+**Trade-offs:** Horizontal table scrolling requires a horizontal swipe gesture on narrow devices, but fully preserves column alignment, sort indicators, and operational actions.
+
+## Decision 59: Accessible Focus Trapping, Skip Navigation, and Non-Visual Chart Equivalents
+
+**Context:** Batch 14.3 evaluates and improves frontend accessibility and usability against WCAG 2.2 AA standards. We must determine how keyboard focus is trapped and restored during modal dialog lifecycles, how screen reader users bypass repetitive application navigation, how programmatic associations are formed on form validation errors, and how Recharts SVG data visualizations are rendered accessible to non-visual users.
+
+**Selected:**
+1. **Modal Focus Trapping and Focus Restoration:**
+   - In `Modal.jsx`, implemented a ref-based focus trap listening to Tab and Shift+Tab key events.
+   - On open, the active element (`previouslyFocusedElementRef.current`) is captured and initial focus is automatically shifted to the first interactive element inside the dialog via `requestAnimationFrame`.
+   - Focus is kept within the dialog boundaries: pressing Tab on the last interactive element cycles focus back to the first; Shift+Tab on the first element cycles to the last.
+   - On close or unmount, focus is restored to the triggering element (`previouslyFocusedElementRef.current?.focus()`).
+   - Modal container has `tabIndex="-1"`, `role="dialog"`, `aria-modal="true"`, and `aria-labelledby="modal-title"`.
+2. **Skip-to-Main-Content Navigation:**
+   - In `AuthenticatedLayout.jsx`, added a skip link (`href="#main-content"`) styled with Tailwind's `sr-only focus:not-sr-only`.
+   - On keyboard focus, the link becomes visible at the top-left corner with high-contrast slate-900 background and emerald-400 outline ring.
+   - Main content container has `id="main-content"` and `tabIndex="-1"` to allow programmatic focus without visible outline rings.
+3. **Form Error and Attribute Associations:**
+   - In `Input.jsx`, linked validation error messages and hints via `aria-describedby={`${inputId}-error`}` and `${inputId}-hint`.
+   - Applied `aria-invalid={error ? "true" : undefined}` and `aria-required={required ? "true" : undefined}` so assistive technology immediately announces validation failure upon focusing invalid inputs.
+4. **Non-Visual Chart Data Equivalents:**
+   - Recharts renders graphical data using SVG `<path>` and `<rect>` elements that screen readers cannot parse semantically.
+   - In `Dashboard.jsx`, added a hidden semantic table (`sr-only`) containing caption, column headers (`Week Range`, `Returns`), and exact return counts for all 8 calendar weeks.
+   - Added `aria-hidden="true"` to `ResponsiveContainer` to prevent screen reader stuttering on decorative SVG nodes.
+5. **Multi-Sensory Status & State Indications:**
+   - All badges, status pills, and alert banners combine semantic color tokens with distinct text labels and Lucide SVG icons (`Clock`, `CheckCircle2`, `AlertTriangle`, `RotateCcw`), guaranteeing that operational status is never conveyed by color alone.
+   - Interactive buttons expose `aria-busy={isLoading ? "true" : undefined}` and decorative SVG spinners include `aria-hidden="true"`.
+   - Sidebar navigation links declare `aria-current={isActive ? "page" : undefined}`.
+
+**Rejected alternatives:**
+- **External heavy accessibility libraries (e.g. Radix UI or Headless UI primitives):** Introduces major dependency bloat, breaks Technical Archive styling consistency, and risks version conflicts.
+- **Relying solely on visual charts without text equivalents:** Inaccessible to blind or low-vision staff navigating the operational dashboard with screen readers.
+- **Relying on browser-default dialog focus handling:** Inconsistent across browsers; allows keyboard tab focus to bleed through to underlying page links while modal is open.
+
+**Trade-offs:** Implementing custom focus trapping and restoration requires careful query selector maintenance for interactive elements, but provides lightweight, zero-dependency WCAG AA compliance.
+
 ---
 
 *Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*

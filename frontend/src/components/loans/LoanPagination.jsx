@@ -31,7 +31,7 @@ export function LoanPagination({
   return (
     <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-3 py-3 border-t border-slate-200 text-xs text-slate-600 font-sans">
       {/* Displayed Range & Total */}
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between sm:justify-start w-full sm:w-auto gap-3">
         <span className="tabular-nums font-medium text-slate-700">
           Showing {startRecord}–{endRecord} of {total} records
         </span>
@@ -59,7 +59,7 @@ export function LoanPagination({
       </div>
 
       {/* Page Navigation Buttons */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center justify-between sm:justify-end w-full sm:w-auto gap-2">
         <span className="tabular-nums text-slate-500 mr-1">
           Page {page} of {Math.max(1, totalPages)}
         </span>

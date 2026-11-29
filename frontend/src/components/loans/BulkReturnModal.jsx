@@ -164,7 +164,7 @@ export function BulkReturnModal({
             )}
 
             {/* Metrics Breakdown */}
-            <div className="grid grid-cols-4 gap-2 py-1">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 py-1">
               <div className="bg-slate-50 border border-slate-200 rounded p-2 text-center">
                 <span className="text-[10px] uppercase font-semibold text-slate-500 block">
                   Requested
