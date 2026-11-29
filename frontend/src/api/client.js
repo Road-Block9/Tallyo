@@ -208,6 +208,7 @@ export const apiClient = {
     request(`/api/items/${itemId}/restore`, {
       method: "POST",
     }),
+  getItemLoans: (itemId) => request(`/api/items/${itemId}/loans`, { method: "GET" }),
 
   // Loan endpoints
   getLoans: (params = {}) => {
@@ -224,6 +225,7 @@ export const apiClient = {
     return request(qs ? `/api/loans?${qs}` : "/api/loans", { method: "GET" });
   },
   getLoan: (loanId) => request(`/api/loans/${loanId}`, { method: "GET" }),
+  getLoanTimeline: (loanId) => request(`/api/loans/${loanId}/timeline`, { method: "GET" }),
   requestLoan: (data) =>
     request("/api/loans", {
       method: "POST",

@@ -6,6 +6,14 @@ import { PageHeader } from "../components/ui/PageHeader";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "../components/ui/Card";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import { Button } from "../components/ui/Button";
+import {
+  Table,
+  TableHeader,
+  TableHead,
+  TableBody,
+  TableRow,
+  TableCell,
+} from "../components/ui/Table";
 import { ItemFormModal } from "../components/items/ItemFormModal";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import {
@@ -24,6 +32,7 @@ import {
   CheckCircle2,
   X,
   Send,
+  History,
 } from "lucide-react";
 
 export function EquipmentDetail() {
@@ -38,6 +47,11 @@ export function EquipmentDetail() {
   const [error, setError] = useState(null);
   const [notification, setNotification] = useState(null);
 
+  // Loan history state
+  const [loanHistory, setLoanHistory] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState(null);
+
   // Administrative action modals
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isArchiveDialogOpen, setIsArchiveDialogOpen] = useState(false);
@@ -45,6 +59,21 @@ export function EquipmentDetail() {
   const [isRequestDialogOpen, setIsRequestDialogOpen] = useState(false);
   const [dialogLoading, setDialogLoading] = useState(false);
   const [dialogError, setDialogError] = useState(null);
+
+  const fetchLoanHistory = useCallback(async () => {
+    setHistoryLoading(true);
+    setHistoryError(null);
+    try {
+      const data = await apiClient.getItemLoans(itemId);
+      setLoanHistory(data.loans || []);
+    } catch (err) {
+      console.error("Failed to load equipment lending history:", err);
+      setHistoryError(err.message || "Failed to load lending history.");
+      setLoanHistory([]);
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [itemId]);
 
   const fetchItemDetail = useCallback(async () => {
     setLoading(true);
@@ -67,7 +96,13 @@ export function EquipmentDetail() {
 
   useEffect(() => {
     fetchItemDetail();
-  }, [fetchItemDetail]);
+    fetchLoanHistory();
+  }, [fetchItemDetail, fetchLoanHistory]);
+
+  const handleRefresh = useCallback(() => {
+    fetchItemDetail();
+    fetchLoanHistory();
+  }, [fetchItemDetail, fetchLoanHistory]);
 
   // Edit handler
   const handleEditItem = async (payload) => {
@@ -108,6 +143,7 @@ export function EquipmentDetail() {
       } else {
         await fetchItemDetail();
       }
+      await fetchLoanHistory();
       setNotification({
         type: "success",
         message: `Equipment asset '${item.code}' archived successfully.`,
@@ -146,6 +182,7 @@ export function EquipmentDetail() {
       } else {
         await fetchItemDetail();
       }
+      await fetchLoanHistory();
       setNotification({
         type: "success",
         message: `Equipment asset '${item.code}' restored to active catalogue circulation.`,
@@ -170,6 +207,7 @@ export function EquipmentDetail() {
         ...prev,
         is_available: false,
       }));
+      await fetchLoanHistory();
       setNotification({
         type: "success",
         message: `Loan requested successfully for '${item.title}' (${item.code}). Track your request under My Loans.`,
@@ -304,9 +342,9 @@ export function EquipmentDetail() {
           variant="secondary"
           size="sm"
           icon={RefreshCw}
-          onClick={fetchItemDetail}
+          onClick={handleRefresh}
           className="h-8 px-2.5 text-xs"
-          title="Refresh item details"
+          title="Refresh equipment details and lending history"
         >
           Refresh
         </Button>
@@ -492,20 +530,6 @@ export function EquipmentDetail() {
               </dl>
             </CardContent>
           </Card>
-
-          {/* Operational Workflow Notice */}
-          <Card className="bg-slate-50 border-slate-200">
-            <CardContent className="p-4 text-xs text-slate-600 space-y-1">
-              <p className="font-semibold text-slate-800">
-                Operational Workflows
-              </p>
-              <p>
-                {isLibrarian
-                  ? "Custodian assignment, walk-in loan issuance, and complete audit timeline inspection will be bound to this interface in Batches 13.8 and 13.11."
-                  : "Borrowing requests and personal loan tracking for this equipment will be bound in Batch 13.6."}
-              </p>
-            </CardContent>
-          </Card>
         </div>
 
         {/* Custodian & Administrative Sidebar Card (Librarians Only) */}
@@ -545,6 +569,137 @@ export function EquipmentDetail() {
           </div>
         )}
       </div>
+
+      {/* Equipment Lending History */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <History className="h-4 w-4 text-slate-500" aria-hidden="true" />
+              <div>
+                <CardTitle>Equipment Lending History</CardTitle>
+                <CardDescription>
+                  {isLibrarian
+                    ? "Complete historical lending ledger, active circulation, and borrower records."
+                    : "Your historical borrowing records and active loans for this equipment asset."}
+                </CardDescription>
+              </div>
+            </div>
+            {loanHistory.length > 0 && (
+              <span className="text-xs font-medium text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full border border-slate-200 tabular-nums">
+                {loanHistory.length} {loanHistory.length === 1 ? "record" : "records"}
+              </span>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent>
+          {historyLoading ? (
+            <div className="py-12 text-center text-xs text-slate-500">
+              <div className="flex flex-col items-center justify-center gap-2.5">
+                <svg
+                  className="animate-spin h-5 w-5 text-slate-700"
+                  xmlns="http://www.w3.org/2000/svg"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                </svg>
+                <span>Loading lending history...</span>
+              </div>
+            </div>
+          ) : historyError ? (
+            <div className="py-8 text-center text-xs text-red-600">
+              <p className="font-semibold mb-1">Failed to load lending records</p>
+              <p className="text-slate-500 mb-3">{historyError}</p>
+              <Button variant="secondary" size="sm" onClick={fetchLoanHistory}>
+                Retry
+              </Button>
+            </div>
+          ) : loanHistory.length === 0 ? (
+            <div className="py-10 text-center text-xs text-slate-500">
+              <History className="h-6 w-6 text-slate-300 mx-auto mb-2" aria-hidden="true" />
+              <p className="font-semibold text-slate-700">No lending records</p>
+              <p className="mt-0.5 text-slate-500">
+                {isLibrarian
+                  ? "There are no historical or active loans recorded for this equipment asset."
+                  : "You have not borrowed or requested this equipment asset yet."}
+              </p>
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-20">Loan ID</TableHead>
+                  {isLibrarian && <TableHead>Borrower</TableHead>}
+                  <TableHead className="w-28">Status</TableHead>
+                  <TableHead className="w-32">Requested</TableHead>
+                  <TableHead className="w-32">Issued</TableHead>
+                  <TableHead className="w-32">Due Date</TableHead>
+                  <TableHead className="w-32">Resolved</TableHead>
+                  <TableHead className="w-24 text-right">Details</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loanHistory.map((l) => {
+                  const resolvedDate = l.returned_at
+                    ? new Date(l.returned_at).toLocaleDateString()
+                    : l.lost_at
+                    ? new Date(l.lost_at).toLocaleDateString()
+                    : "—";
+
+                  return (
+                    <TableRow
+                      key={l.id}
+                      isClickable={true}
+                      onClick={() => navigate(`/loans/${l.id}`)}
+                    >
+                      <TableCell isMono={true}>
+                        #{l.id}
+                      </TableCell>
+                      {isLibrarian && (
+                        <TableCell>
+                          <span className="font-medium text-slate-900 truncate block max-w-[200px]" title={l.borrower?.email}>
+                            {l.borrower?.email || `Member #${l.borrower_id}`}
+                          </span>
+                        </TableCell>
+                      )}
+                      <TableCell>
+                        <StatusBadge
+                          status={l.is_overdue ? "overdue" : l.status}
+                          size="sm"
+                        />
+                      </TableCell>
+                      <TableCell align="left" className="tabular-nums text-xs">
+                        {l.requested_at ? new Date(l.requested_at).toLocaleDateString() : "—"}
+                      </TableCell>
+                      <TableCell align="left" className="tabular-nums text-xs">
+                        {l.issued_at ? new Date(l.issued_at).toLocaleDateString() : "—"}
+                      </TableCell>
+                      <TableCell align="left" className="tabular-nums text-xs">
+                        {l.due_date ? new Date(l.due_date).toLocaleDateString() : "—"}
+                      </TableCell>
+                      <TableCell align="left" className="tabular-nums text-xs">
+                        {resolvedDate}
+                      </TableCell>
+                      <TableCell align="right">
+                        <Link
+                          to={`/loans/${l.id}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center text-xs font-semibold text-slate-700 hover:text-slate-950 underline underline-offset-2"
+                        >
+                          View
+                        </Link>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Equipment Editing Modal */}
       <ItemFormModal

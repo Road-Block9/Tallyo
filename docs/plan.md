@@ -540,6 +540,27 @@
   - Verified compilation via production build (`vite build`: 0 errors in 3.52s, gzip: 78.12 kB) and verified end-to-end borrowing lifecycle (request -> issue -> return -> re-request -> direct issue -> mark lost -> asset auto-archive) across isolated member and librarian sessions.
   - Duration: ~25 minutes.
 
+- **Batch 13.7 Progress:**
+  - Implemented server-side debounced search (300ms) matching equipment title and borrower email.
+  - Implemented server-side status filtering (`requested`, `issued`, `overdue`, `returned`, `lost`), equipment asset filtering, and Librarian borrower filtering.
+  - Implemented server-side column sorting (`requested_at`, `due_date`, `status`) with interactive sort direction indicators.
+  - Implemented URL query parameter synchronization (`useSearchParams`) preserving search, filters, sorting, page, and page size across page refresh, browser history navigation, and lifecycle actions.
+  - Implemented resilient request counter pattern preventing stale out-of-order responses from overwriting newer query states.
+  - Integrated responsive pagination footer (`LoanPagination`) with exact record ranges, Previous/Next navigation, and page size options (20, 50, 100).
+  - Applied shared query filter and pagination controls across `/loans` and `/my-loans`, maintaining member data isolation.
+  - Verified compilation via production build (`vite build`: 0 errors in 3.38s, gzip: 81.11 kB) and verified server-side query flows.
+  - Duration: ~20 minutes.
+
+- **Batch 13.8 Progress:**
+  - Extended API client with `getItemLoans` (`GET /api/items/<item_id>/loans`) and `getLoanTimeline` (`GET /api/loans/<loan_id>/timeline`).
+  - Implemented `AuditTimeline` component delivering a compact, deterministic vertical audit ledger with thin connecting line, status node icons, localized timestamps, and actor role attribution.
+  - Integrated `AuditTimeline` into `/loans/:loanId` (Loan Detail), updating reactively upon lifecycle mutations (issue, return, mark lost).
+  - Enforced role-sensitive audit display: Librarians inspect complete actor email and internal operational notes; Members view sanitized timeline with staff emails omitted and internal notes redacted (`null`).
+  - Extended `/items/:itemId` (Equipment Detail) with Equipment Lending History table (`Table`, `TableRow`, `TableCell`) displaying reverse chronological records (`requested_at DESC, id DESC`), borrower email (for Librarians), status badges, dates, and direct links to loan records.
+  - Maintained strict authorization: Librarians view complete lending records across active and archived equipment; Members view only their own records; non-borrower members querying archived items receive 404 to eliminate catalogue enumeration.
+  - Verified compilation via production build (`vite build`: 0 errors in 3.33s, gzip: 82.65 kB) and verified 21 integration assertions across Librarian and Member roles.
+  - Duration: ~20 minutes.
+
 ### Module 14 — Interface Refinement
 ### Module 15 — Error Handling and UX
 

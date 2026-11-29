@@ -1,16 +1,37 @@
-import React, { useState, useEffect, useCallback } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import React, { useState, useEffect, useCallback, useRef } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { apiClient } from "../api/client";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Card } from "../components/ui/Card";
 import { Button } from "../components/ui/Button";
 import { StatusBadge } from "../components/ui/StatusBadge";
 import { Table, TableHeader, TableHead, TableBody, TableRow, TableCell } from "../components/ui/Table";
-import { RefreshCw, Eye, AlertCircle, PackageOpen, ChevronLeft, ChevronRight } from "lucide-react";
+import { LoanFilters } from "../components/loans/LoanFilters";
+import { LoanPagination } from "../components/loans/LoanPagination";
+import {
+  RefreshCw,
+  Eye,
+  AlertCircle,
+  PackageOpen,
+  ArrowUp,
+  ArrowDown,
+  ArrowUpDown,
+} from "lucide-react";
 
 export function MyLoans() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
+  // Extract query parameters from URL state
+  const search = searchParams.get("search") || "";
+  const status = searchParams.get("status") || "";
+  const itemId = searchParams.get("item_id") || "";
+  const sortBy = searchParams.get("sort_by") || "requested_at";
+  const sortOrder = searchParams.get("sort_order") || "desc";
+  const page = parseInt(searchParams.get("page") || "1", 10) || 1;
+  const pageSize = parseInt(searchParams.get("page_size") || "20", 10) || 20;
+
+  // Local state
   const [loans, setLoans] = useState([]);
   const [pagination, setPagination] = useState({
     page: 1,
@@ -22,31 +43,120 @@ export function MyLoans() {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [equipmentList, setEquipmentList] = useState([]);
 
-  const fetchMyLoans = useCallback(async (page = 1) => {
+  // Stale response prevention ref
+  const requestIdRef = useRef(0);
+
+  // Update query params helper
+  const updateQueryParams = useCallback((updates) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      Object.entries(updates).forEach(([key, val]) => {
+        if (val === undefined || val === null || val === "") {
+          next.delete(key);
+        } else {
+          next.set(key, String(val));
+        }
+      });
+      return next;
+    });
+  }, [setSearchParams]);
+
+  // Load equipment list for filter options
+  useEffect(() => {
+    apiClient.getItems().then((data) => {
+      setEquipmentList(data.items || []);
+    }).catch(() => {});
+  }, []);
+
+  // Fetch loans from backend (backend automatically scopes to current member)
+  const fetchMyLoans = useCallback(async () => {
+    const currentReqId = ++requestIdRef.current;
     setLoading(true);
     setError(null);
     try {
-      // Backend automatically scopes to current_user when role is member
-      const data = await apiClient.getLoans({ page, page_size: 20 });
+      const params = {
+        page,
+        page_size: pageSize,
+        sort_by: sortBy,
+        sort_order: sortOrder,
+      };
+      if (search) params.search = search;
+      if (status) params.status = status;
+      if (itemId) params.item_id = itemId;
+
+      const data = await apiClient.getLoans(params);
+      if (currentReqId !== requestIdRef.current) return;
+
       setLoans(data.loans || []);
       if (data.pagination) {
         setPagination(data.pagination);
       }
     } catch (err) {
+      if (currentReqId !== requestIdRef.current) return;
       setError(err.message || "Failed to load your equipment loans.");
       setLoans([]);
     } finally {
-      setLoading(false);
+      if (currentReqId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
-  }, []);
+  }, [page, pageSize, sortBy, sortOrder, search, status, itemId]);
 
   useEffect(() => {
-    fetchMyLoans(pagination.page);
-  }, [fetchMyLoans, pagination.page]);
+    fetchMyLoans();
+  }, [fetchMyLoans]);
+
+  // Sort toggle handler
+  const handleSort = (field) => {
+    if (sortBy === field) {
+      updateQueryParams({
+        sort_order: sortOrder === "asc" ? "desc" : "asc",
+        page: "1",
+      });
+    } else {
+      updateQueryParams({
+        sort_by: field,
+        sort_order: field === "status" ? "asc" : "desc",
+        page: "1",
+      });
+    }
+  };
+
+  const renderSortIndicator = (field) => {
+    if (sortBy !== field) {
+      return <ArrowUpDown className="h-3 w-3 text-slate-400 opacity-60 ml-1 inline-block" />;
+    }
+    return sortOrder === "asc" ? (
+      <ArrowUp className="h-3 w-3 text-slate-900 ml-1 inline-block" />
+    ) : (
+      <ArrowDown className="h-3 w-3 text-slate-900 ml-1 inline-block" />
+    );
+  };
+
+  // Filter change handlers (all reset page to 1)
+  const handleSearchChange = (val) => updateQueryParams({ search: val || undefined, page: "1" });
+  const handleStatusChange = (val) => updateQueryParams({ status: val || undefined, page: "1" });
+  const handleItemChange = (val) => updateQueryParams({ item_id: val || undefined, page: "1" });
+
+  const handleClearFilters = () => {
+    updateQueryParams({
+      search: undefined,
+      status: undefined,
+      item_id: undefined,
+      page: "1",
+    });
+  };
+
+  const hasActiveFilters = Boolean(search || status || itemId);
+
+  // Pagination handlers
+  const handlePageChange = (newPage) => updateQueryParams({ page: String(newPage) });
+  const handlePageSizeChange = (newPageSize) => updateQueryParams({ page_size: String(newPageSize), page: "1" });
 
   return (
-    <div className="space-y-5 font-sans">
+    <div className="space-y-4 font-sans">
       {/* Page Header */}
       <PageHeader
         title="My Borrowed Equipment"
@@ -64,7 +174,7 @@ export function MyLoans() {
               size="sm"
               icon={RefreshCw}
               isLoading={loading}
-              onClick={() => fetchMyLoans(pagination.page)}
+              onClick={fetchMyLoans}
               title="Refresh your loans list"
             >
               Refresh
@@ -84,11 +194,26 @@ export function MyLoans() {
             <p className="font-semibold text-red-900">Failed to load borrowing records</p>
             <p className="mt-0.5 text-red-700">{error}</p>
           </div>
-          <Button variant="secondary" size="sm" onClick={() => fetchMyLoans(pagination.page)}>
+          <Button variant="secondary" size="sm" onClick={fetchMyLoans}>
             Retry
           </Button>
         </div>
       )}
+
+      {/* Search & Filter Toolbar */}
+      <LoanFilters
+        search={search}
+        status={status}
+        itemId={itemId}
+        onSearchChange={handleSearchChange}
+        onStatusChange={handleStatusChange}
+        onItemChange={handleItemChange}
+        onClearFilters={handleClearFilters}
+        hasActiveFilters={hasActiveFilters}
+        equipmentList={equipmentList}
+        isLibrarian={false}
+        totalMatching={pagination.total}
+      />
 
       {/* Data Table */}
       {loading ? (
@@ -123,31 +248,67 @@ export function MyLoans() {
       ) : loans.length === 0 ? (
         <Card className="p-12 text-center">
           <div className="max-w-sm mx-auto space-y-2">
-            <h3 className="text-sm font-semibold text-slate-900">No equipment borrowed yet</h3>
+            <h3 className="text-sm font-semibold text-slate-900">
+              {hasActiveFilters ? "No loans match current filters" : "No equipment borrowed yet"}
+            </h3>
             <p className="text-xs text-slate-500 leading-relaxed">
-              You do not have any active equipment loans or pending requests. Explore the equipment catalogue to request available items.
+              {hasActiveFilters
+                ? "No borrowing records matched your search query or filter selection. Try clearing filters to see all your loans."
+                : "You do not have any active equipment loans or pending requests. Explore the equipment catalogue to request available items."}
             </p>
-            <div className="pt-2">
-              <Link to="/items">
-                <Button variant="affirmative" size="sm" icon={PackageOpen}>
-                  Explore Equipment Catalogue
+            {hasActiveFilters ? (
+              <div className="pt-2">
+                <Button variant="secondary" size="sm" onClick={handleClearFilters}>
+                  Clear all filters
                 </Button>
-              </Link>
-            </div>
+              </div>
+            ) : (
+              <div className="pt-2">
+                <Link to="/items">
+                  <Button variant="affirmative" size="sm" icon={PackageOpen}>
+                    Explore Equipment Catalogue
+                  </Button>
+                </Link>
+              </div>
+            )}
           </div>
         </Card>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-0 bg-white rounded-lg border border-slate-200 overflow-hidden">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead className="w-24">Loan ID</TableHead>
                 <TableHead className="w-36">Asset code</TableHead>
                 <TableHead>Equipment title</TableHead>
-                <TableHead className="w-28">Status</TableHead>
-                <TableHead className="w-32">Requested</TableHead>
-                <TableHead className="w-32">Issued</TableHead>
-                <TableHead className="w-32">Due Date</TableHead>
+                <TableHead
+                  className="w-28 cursor-pointer select-none hover:text-slate-900"
+                  onClick={() => handleSort("status")}
+                  title="Click to sort by status"
+                >
+                  <span className="inline-flex items-center">
+                    Status {renderSortIndicator("status")}
+                  </span>
+                </TableHead>
+                <TableHead
+                  className="w-32 cursor-pointer select-none hover:text-slate-900"
+                  onClick={() => handleSort("requested_at")}
+                  title="Click to sort by requested date"
+                >
+                  <span className="inline-flex items-center">
+                    Requested {renderSortIndicator("requested_at")}
+                  </span>
+                </TableHead>
+                <TableHead className="w-28">Issued</TableHead>
+                <TableHead
+                  className="w-32 cursor-pointer select-none hover:text-slate-900"
+                  onClick={() => handleSort("due_date")}
+                  title="Click to sort by due date"
+                >
+                  <span className="inline-flex items-center">
+                    Due Date {renderSortIndicator("due_date")}
+                  </span>
+                </TableHead>
                 <TableHead className="w-20 text-right">Details</TableHead>
               </TableRow>
             </TableHeader>
@@ -217,35 +378,17 @@ export function MyLoans() {
           </Table>
 
           {/* Pagination Controls */}
-          {pagination.total_pages > 1 && (
-            <div className="flex items-center justify-between px-2 py-3 border-t border-slate-200 text-xs text-slate-600">
-              <span className="tabular-nums font-medium text-slate-700">
-                Page {pagination.page} of {pagination.total_pages} ({pagination.total} total loans)
-              </span>
-
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon={ChevronLeft}
-                  disabled={!pagination.has_previous || loading}
-                  onClick={() => setPagination((prev) => ({ ...prev, page: prev.page - 1 }))}
-                >
-                  Previous
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={!pagination.has_next || loading}
-                  onClick={() => setPagination((prev) => ({ ...prev, page: prev.page + 1 }))}
-                >
-                  <span className="flex items-center gap-1">
-                    Next <ChevronRight className="h-3.5 w-3.5" />
-                  </span>
-                </Button>
-              </div>
-            </div>
-          )}
+          <LoanPagination
+            page={pagination.page}
+            pageSize={pagination.page_size}
+            total={pagination.total}
+            totalPages={pagination.total_pages}
+            hasNext={pagination.has_next}
+            hasPrevious={pagination.has_previous}
+            loading={loading}
+            onPageChange={handlePageChange}
+            onPageSizeChange={handlePageSizeChange}
+          />
         </div>
       )}
     </div>

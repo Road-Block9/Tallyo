@@ -1049,6 +1049,57 @@
 
 **Trade-offs:** Requiring explicit modal confirmation adds a single click per transition, but guarantees operational safety for institutional equipment assets.
 
+## Decision 51: URL-Bound Server-Side Query State, Stale-Response Resiliency, and Non-Destructive Lifecycle Refresh
+
+**Context:** Batch 13.7 implements loan search, filtering, sorting, and pagination across `/loans` and `/my-loans`. We must decide how query state is stored and synchronized, how race conditions from fast typing or network latency are handled, and how pagination and lifecycle mutations interact with active filters.
+
+**Selected:**
+1. **URL-Bound Query State via `useSearchParams`:**
+   - Query parameters (`search`, `status`, `item_id`, `borrower_id`, `sort_by`, `sort_order`, `page`, `page_size`) are synchronized directly with the browser URL.
+   - Preserves active search queries and filter selections across browser refreshes, shared links, and back/forward navigation.
+   - Filter and search modifications reset `page` to 1, while page navigation preserves all active query filters.
+2. **Resilient Stale-Response Invalidation (Vercel React Best Practices):**
+   - Implemented a monotonic request ID counter (`requestIdRef.current`).
+   - Every fetch increments the counter; responses verify that `currentReqId === requestIdRef.current` before updating React state.
+   - Completely eliminates UI race conditions where a slower earlier query response overwrites a newer query result.
+3. **Debounced Search with Immediate Clear Action:**
+   - Search input is debounced by 300ms to minimize database load.
+   - An explicit clear action (`X` button) immediately empties the search input and refreshes the query.
+4. **Non-Destructive Post-Mutation Refresh:**
+   - Following lifecycle state transitions (e.g. issuing a requested loan, returning an issued loan, or marking a loan lost), `fetchLoans()` refetches the current URL query parameters.
+   - Prevents frustrating loss of the user's active filter configuration during repetitive operational workflows.
+
+**Rejected alternatives:**
+- **In-memory-only React component state:** Loses all search, filter, and pagination positions on page refresh or back navigation from `/loans/:id`.
+- **Client-side pagination and sorting over the current page:** Fails to sort or filter the true institutional database dataset across unrendered pages.
+
+**Trade-offs:** Storing query parameters in the URL makes URLs slightly longer, but provides standard web usability, deep linking, and zero state fragmentation.
+
+## Decision 52: Restrained Audit Timeline Ledger, Actor Redaction, and Equipment Lending History Integration
+
+**Context:** Batch 13.8 introduces loan audit event timelines on `/loans/:loanId` and equipment lending history tables on `/items/:itemId`. We must determine how to visualize immutable event streams, maintain role-based information security, and integrate lending history within the Technical Archive design system.
+
+**Selected:**
+1. **Restrained Vertical Audit Timeline (`AuditTimeline`):**
+   - Implemented a clean, compact vertical audit timeline with a single continuous 2px slate-200 connecting line and small node markers for event transitions (`requested`, `issued`, `returned`, `lost`).
+   - Avoids decorative gradients, nested cards, floating badges, or artificial animations (following Impeccable and Technical Archive guidelines).
+   - Renders exact localized timestamps, event descriptions, and actor attribution.
+2. **Multi-Layered Role-Based Data Redaction:**
+   - Backend authoritative redaction: In `GET /api/loans/<loan_id>/timeline`, staff email is omitted and internal operational notes are set to `null` for Member requests.
+   - Frontend defensive rendering: The notes card container is rendered strictly when `isLibrarian && event.notes` is truthy, ensuring zero layout artifacts or empty callouts for borrowing members.
+   - Nonexistent or inaccessible loan timelines return 404 Not Found to prevent primary key enumeration.
+3. **Equipment Lending History Table (`EquipmentDetail`):**
+   - Integrated a full-width historical lending table displaying reverse-chronological loan records (`requested_at DESC, id DESC`).
+   - Reuses standard `Table` components with 44px rows, monospace identifiers, status badges, tabular-numeral dates, and direct links to loan records.
+   - Role-aware columns: Borrower emails are rendered exclusively to Librarians; Members view only their own borrowing records.
+   - Preserved historical records on archived equipment: Archived items retain their full historical loan records for Librarians and relevant borrowing history for prior borrowers, while returning 404 to non-borrower members to avoid leaking archived inventory existence.
+
+**Rejected alternatives:**
+- **Complex interactive timeline widgets with editing capabilities:** Audit logs are strictly immutable and tamper-resistant; editing or manual entry creation is prohibited.
+- **Client-side filtering of internal staff notes:** Risky pattern where sensitive operational notes could be sent across the wire and inspected in network tools.
+
+**Trade-offs:** Rendering the equipment lending history table at full width requires scrolling on long histories, but provides clean tabular scannability and ample column spacing without horizontal truncation.
+
 ---
 
 *Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*

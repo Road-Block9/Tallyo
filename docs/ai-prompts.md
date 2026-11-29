@@ -748,6 +748,46 @@ This document records actual AI-assisted development prompts in chronological or
   - `Node/Vite`: Production build verification.
 - **Outcome:** Loan management and lifecycle interfaces complete and verified; Batch 13.6 complete.
 
+## Prompt 53 — Module 13: Batch 13.7 - Loan Search, Filtering, Sorting and Pagination
+
+- **Prompt Title:** Module 13: Batch 13.7 - Loan Search, Filtering, Sorting and Pagination
+- **Context & Objective:** Implement comprehensive server-side search, filtering, column sorting, and pagination across `/loans` and `/my-loans` using URL query parameters, debounced search inputs, stale response prevention, and Technical Archive design patterns.
+- **Key Technical Decisions & Implementations:**
+  - Created `LoanFilters.jsx` reusable filter toolbar featuring 300ms debounced search, clearable inputs, status dropdown (`requested`, `issued`, `overdue`, `returned`, `lost`), equipment dropdown, and Librarian-only borrower dropdown.
+  - Created `LoanPagination.jsx` pagination control with displayed record ranges (`Showing 1–20 of X records`), page size selection (`20`, `50`, `100`), and Previous/Next buttons bound to backend limits.
+  - Integrated `useSearchParams` across `LoanList.jsx` and `MyLoans.jsx` to synchronize all query state directly with the browser URL.
+  - Implemented sortable column headers for Status, Requested date, and Due date with active direction indicators (`ArrowUp`, `ArrowDown`, `ArrowUpDown`).
+  - Implemented monotonic request ID tracking (`requestIdRef`) to eliminate race conditions from out-of-order asynchronous responses.
+  - Enforced Member data isolation: Members search their own borrowed equipment and filter by personal loan statuses without access to borrower lookup controls.
+  - Verified compilation via production build (`vite build`: 0 errors in 3.38s).
+  - Executed end-to-end integration verification script testing title search, email search, status filters, combined queries, date sorting, pagination, and Member data isolation through the Vite proxy.
+- **Relevant Skills & Tools:**
+  - `UI/UX Pro Max`: Compact data table filter toolbars, sortable headers, and pagination patterns.
+  - `Impeccable`: Visual consistency, single-surface toolbar layout, and clear information hierarchy.
+  - `Vercel React Best Practices`: Debounced inputs, stale-response invalidation, and URL query state synchronization.
+  - `Node/Vite`: Production build verification.
+- **Outcome:** Server-side loan search, filtering, sorting, and pagination complete and verified; Batch 13.7 complete.
+
+## Prompt 54 — Module 13: Batch 13.8 - Loan History and Audit Timeline
+
+- **Prompt Title:** Module 13: Batch 13.8 - Loan History and Audit Timeline
+- **Context & Objective:** Extend `/items/:itemId` with historical equipment lending records (`GET /api/items/<item_id>/loans`) and `/loans/:loanId` with a chronological immutable audit event ledger (`GET /api/loans/<loan_id>/timeline`) following the Technical Archive design system, strict role-based data visibility, and end-to-end verification.
+- **Key Technical Decisions & Implementations:**
+  - Extended `apiClient` with `getItemLoans(itemId)` and `getLoanTimeline(loanId)`.
+  - Built `AuditTimeline.jsx` component delivering a compact, deterministic vertical audit ledger with continuous 2px slate-200 connecting line, event node icons (`Clock`, `UserCheck`, `RotateCcw`, `AlertTriangle`), localized timestamps, actor attribution, and internal notes display.
+  - Integrated `AuditTimeline` into `LoanDetail.jsx`, updating reactively after mount and following lifecycle actions (issue, return, mark lost).
+  - Enforced role-sensitive audit security: Librarians inspect complete actor email and operational notes; Members view sanitized timeline with staff emails omitted and notes redacted (`null`). Nonexistent or unauthorized loan timelines return 404 to eliminate resource ID enumeration.
+  - Extended `EquipmentDetail.jsx` with full-width Equipment Lending History table (`Table`, `TableRow`, `TableCell`) displaying reverse-chronological records (`requested_at DESC, id DESC`), borrower email (for Librarians), status badges, dates, and direct links to loan records.
+  - Preserved historical records on archived equipment: Archived items retain their full historical loan records for Librarians and relevant borrowing history for prior borrowers, while returning 404 to non-borrower members to avoid leaking archived inventory existence.
+  - Verified compilation via production build (`vite build`: 0 errors in 3.33s).
+  - Authored and executed automated integration verification script asserting 21 checks across Librarian and Member sessions.
+- **Relevant Skills & Tools:**
+  - `UI/UX Pro Max`: Historical record tables, timeline layouts, and information hierarchy.
+  - `Impeccable`: Visual clarity, restrained timeline styling, and anti-AI-slop guidance.
+  - `Vercel React Best Practices`: Component composition, efficient API fetching, and state synchronization.
+  - `Node/Vite`: Production build verification.
+- **Outcome:** Loan history and audit timeline interfaces fully integrated and verified; Batch 13.8 complete.
+
 ---
 
 *This document will be updated after each development prompt with the actual prompts used, their outcomes, and any AI-generated errors that were identified and corrected.*

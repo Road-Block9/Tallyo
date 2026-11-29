@@ -11,6 +11,7 @@ import {
   ReturnLoanModal,
   MarkLostModal,
 } from "../components/loans/LoanActionModals";
+import { AuditTimeline } from "../components/loans/AuditTimeline";
 import {
   ArrowLeft,
   Calendar,
@@ -42,10 +43,27 @@ export function LoanDetail() {
   const [error, setError] = useState(null);
   const [notification, setNotification] = useState(null);
 
+  // Timeline state
+  const [timelineEvents, setTimelineEvents] = useState([]);
+  const [timelineLoading, setTimelineLoading] = useState(false);
+
   // Lifecycle Modals
   const [isIssueModalOpen, setIsIssueModalOpen] = useState(false);
   const [isReturnModalOpen, setIsReturnModalOpen] = useState(false);
   const [isLostModalOpen, setIsLostModalOpen] = useState(false);
+
+  const fetchTimeline = useCallback(async () => {
+    setTimelineLoading(true);
+    try {
+      const data = await apiClient.getLoanTimeline(loanId);
+      setTimelineEvents(data.timeline || []);
+    } catch (err) {
+      console.error("Failed to load loan timeline:", err);
+      setTimelineEvents([]);
+    } finally {
+      setTimelineLoading(false);
+    }
+  }, [loanId]);
 
   const fetchLoanDetail = useCallback(async () => {
     setLoading(true);
@@ -68,12 +86,19 @@ export function LoanDetail() {
 
   useEffect(() => {
     fetchLoanDetail();
-  }, [fetchLoanDetail]);
+    fetchTimeline();
+  }, [fetchLoanDetail, fetchTimeline]);
+
+  const handleRefresh = useCallback(() => {
+    fetchLoanDetail();
+    fetchTimeline();
+  }, [fetchLoanDetail, fetchTimeline]);
 
   // Action handlers
   const handleIssueConfirm = async (payload) => {
     const data = await apiClient.issueLoan(loan.id, payload);
     setLoan(data.loan || { ...loan, status: "issued", due_date: payload.due_date });
+    await fetchTimeline();
     setNotification({
       type: "success",
       message: `Loan #${loan.id} issued successfully to ${loan.borrower?.email}.`,
@@ -83,6 +108,7 @@ export function LoanDetail() {
   const handleReturnConfirm = async (payload) => {
     const data = await apiClient.returnLoan(loan.id, payload);
     setLoan(data.loan || { ...loan, status: "returned" });
+    await fetchTimeline();
     setNotification({
       type: "success",
       message: `Equipment checked in and returned to active circulation.`,
@@ -92,6 +118,7 @@ export function LoanDetail() {
   const handleLostConfirm = async (payload) => {
     const data = await apiClient.markLoanLost(loan.id, payload);
     setLoan(data.loan || { ...loan, status: "lost" });
+    await fetchTimeline();
     setNotification({
       type: "success",
       message: `Loan #${loan.id} marked as lost and asset archived.`,
@@ -224,7 +251,7 @@ export function LoanDetail() {
           variant="secondary"
           size="sm"
           icon={RefreshCw}
-          onClick={fetchLoanDetail}
+          onClick={handleRefresh}
           className="h-8 px-2.5 text-xs"
         >
           Refresh
@@ -408,7 +435,7 @@ export function LoanDetail() {
             </CardContent>
           </Card>
 
-          {/* Audit Timeline Placeholder (Reserved for Batch 13.8) */}
+          {/* Audit Timeline */}
           <Card>
             <CardHeader>
               <div className="flex items-center gap-2">
@@ -416,18 +443,15 @@ export function LoanDetail() {
                 <CardTitle>Audit Event Timeline</CardTitle>
               </div>
               <CardDescription>
-                Chronological immutable event ledger recording transitions and timestamps.
+                Chronological immutable event ledger recording status transitions, actors, and timestamps.
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="p-4 rounded-md bg-slate-50 border border-slate-200 text-xs text-slate-600">
-                <p className="font-semibold text-slate-800 mb-1">
-                  Immutable Event Ledger
-                </p>
-                <p>
-                  Comprehensive audit timeline inspection, actor attribution, and internal notes display will be integrated into this section in Batch 13.8 via <code>GET /api/loans/{loanId}/timeline</code>.
-                </p>
-              </div>
+              <AuditTimeline
+                events={timelineEvents}
+                loading={timelineLoading}
+                isLibrarian={isLibrarian}
+              />
             </CardContent>
           </Card>
         </div>
