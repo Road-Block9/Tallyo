@@ -606,6 +606,22 @@
 **Module 13 Total Duration:** ~240 minutes (~4.0 hours) vs. estimated 3–4 hours. All 11 planned feature interfaces are fully implemented and verified.
 
 ### Module 14 — Interface Refinement
+- **Scope:** Visual consistency, typography, spacing, component refinement, responsive adaptations, and accessibility compliance across all views.
+- **Status:** 🟡 In Progress
+- **Estimated time:** 2–3 hours
+- **Batch 14.1 Progress:**
+  - Audited full interface suite for typography, spacing, contrast, elevation, and anti-AI-slop consistency using `Impeccable` and `UI/UX Pro Max`.
+  - Standardized `Table.jsx` with an optional `bordered` prop (`default: true`), eliminating duplicate nested borders in `OverdueAlerts`, `Dashboard`, `BulkReturnModal`, and `CsvImportModal`.
+  - Refactored `CustodianList.jsx` aggregate metric cards to eliminate decorative colored icon containers in favor of clean, consistent typography and tabular numerals matching `KpiCard`.
+  - Fixed live overdue count propagation in `AuthenticatedLayout.jsx`, passing active `overdueCount` to `Header`.
+  - Refined `Header.jsx` notification indicator, replacing distracting `animate-ping` pulsing animation with a clean, static, high-visibility dot.
+  - Hardened `Modal.jsx`, removing artificial `backdrop-blur-xs` glass habit, standardizing corner radius to `rounded-md` (6px), and replacing `shadow-xl` with crisp `shadow-md` for strict single-elevation compliance.
+  - Standardized heading scale in `PageHeader.jsx` (`text-lg sm:text-xl font-bold tracking-tight text-slate-900`) for balanced information density without oversized titles.
+  - Standardized input and select heights in `LoanFilters.jsx` to `h-9` (36px).
+  - Enhanced text contrast across cards, tables, and pagination, upgrading muted text from `text-slate-400` to `text-slate-500` for strict WCAG AA (≥4.5:1) compliance.
+  - Verified compilation via production build (`vite build`: 0 errors in 4.93s, gzip: 219.93 kB) and verified Librarian and Member API flows.
+  - Duration: ~15 minutes.
+
 ### Module 15 — Error Handling and UX
 
 ## Session 6: Quality and Submission

@@ -96,59 +96,51 @@ export function CustodianList() {
 
       {/* Aggregate Metrics Bar */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-white border border-slate-200 rounded-md p-3.5 flex items-center gap-3">
-          <div className="h-8 w-8 rounded bg-slate-100 flex items-center justify-center text-slate-700 shrink-0">
-            <Users className="h-4 w-4" aria-hidden="true" />
-          </div>
-          <div>
-            <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wider block">
-              Eligible Staff
-            </span>
-            <span className="text-lg font-bold text-slate-900 tabular-nums">
+        <div className="bg-white border border-slate-200 rounded-md p-3.5 flex flex-col justify-between">
+          <span className="text-xs font-semibold text-slate-500">
+            Eligible Staff
+          </span>
+          <div className="mt-1 flex items-baseline justify-between">
+            <span className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
               {summary.totalStaff}
             </span>
+            <span className="text-[11px] text-slate-500">Librarians</span>
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-md p-3.5 flex items-center gap-3">
-          <div className="h-8 w-8 rounded bg-slate-100 flex items-center justify-center text-slate-700 shrink-0">
-            <Package className="h-4 w-4" aria-hidden="true" />
-          </div>
-          <div>
-            <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wider block">
-              Total Assigned
-            </span>
-            <span className="text-lg font-bold text-slate-900 tabular-nums">
+        <div className="bg-white border border-slate-200 rounded-md p-3.5 flex flex-col justify-between">
+          <span className="text-xs font-semibold text-slate-500">
+            Total Assigned
+          </span>
+          <div className="mt-1 flex items-baseline justify-between">
+            <span className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
               {summary.totalAssigned}
             </span>
+            <span className="text-[11px] text-slate-500">Stewardships</span>
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-md p-3.5 flex items-center gap-3">
-          <div className="h-8 w-8 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center shrink-0">
-            <Package className="h-4 w-4" aria-hidden="true" />
-          </div>
-          <div>
-            <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wider block">
-              Active Items
-            </span>
-            <span className="text-lg font-bold text-slate-900 tabular-nums">
+        <div className="bg-white border border-slate-200 rounded-md p-3.5 flex flex-col justify-between">
+          <span className="text-xs font-semibold text-slate-500">
+            Active Items
+          </span>
+          <div className="mt-1 flex items-baseline justify-between">
+            <span className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
               {summary.activeAssigned}
             </span>
+            <span className="text-[11px] text-emerald-700 font-medium">In circulation</span>
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-md p-3.5 flex items-center gap-3">
-          <div className="h-8 w-8 rounded bg-amber-50 text-amber-700 border border-amber-200 flex items-center justify-center shrink-0">
-            <Archive className="h-4 w-4" aria-hidden="true" />
-          </div>
-          <div>
-            <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wider block">
-              Archived Items
-            </span>
-            <span className="text-lg font-bold text-slate-900 tabular-nums">
+        <div className="bg-white border border-slate-200 rounded-md p-3.5 flex flex-col justify-between">
+          <span className="text-xs font-semibold text-slate-500">
+            Archived Items
+          </span>
+          <div className="mt-1 flex items-baseline justify-between">
+            <span className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
               {summary.archivedAssigned}
             </span>
+            <span className="text-[11px] text-slate-500">Retired assets</span>
           </div>
         </div>
       </div>

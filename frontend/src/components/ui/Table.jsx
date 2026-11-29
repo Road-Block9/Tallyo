@@ -9,9 +9,10 @@ import React from "react";
  * - Clean 1px slate-200 dividers and zero drop shadows
  */
 
-export function Table({ children, className = "", ...props }) {
+export function Table({ children, className = "", containerClassName = "", bordered = true, ...props }) {
+  const borderClass = bordered ? "border border-slate-200 rounded-md" : "";
   return (
-    <div className="w-full overflow-x-auto border border-slate-200 rounded-md bg-white">
+    <div className={`w-full overflow-x-auto bg-white ${borderClass} ${containerClassName}`.trim()}>
       <table className={`w-full text-left border-collapse text-sm ${className}`} {...props}>
         {children}
       </table>

@@ -282,7 +282,7 @@ export function Dashboard() {
                   {kpis?.overdue_items ?? 0}
                 </span>
               </div>
-              <span className="text-xs text-slate-400 mt-1">
+              <span className="text-xs text-slate-500 mt-1">
                 {(kpis?.overdue_items ?? 0) > 0
                   ? "Past scheduled return date"
                   : "Zero overdue equipment loans"}
@@ -383,7 +383,7 @@ export function Dashboard() {
                           <span className="text-xs font-bold font-mono text-slate-900 tabular-nums block">
                             {st.count}
                           </span>
-                          <span className="text-[10px] text-slate-400 tabular-nums">
+                          <span className="text-[10px] text-slate-500 tabular-nums">
                             {pct.toFixed(0)}%
                           </span>
                         </div>
@@ -502,7 +502,7 @@ export function Dashboard() {
           <div className="h-40 bg-white border border-slate-200 rounded-md p-4 animate-pulse"></div>
         ) : (
           <div className="bg-white rounded-md border border-slate-200 overflow-hidden">
-            <Table>
+            <Table bordered={false}>
               <TableHeader>
                 <TableRow>
                   <TableHead>Custodian</TableHead>
@@ -549,7 +549,7 @@ export function Dashboard() {
                       <TableCell align="right">
                         <span
                           className={`font-mono text-xs font-semibold tabular-nums ${
-                            custodian.items_out > 0 ? "text-indigo-700" : "text-slate-400"
+                            custodian.items_out > 0 ? "text-indigo-700" : "text-slate-500"
                           }`}
                         >
                           {custodian.items_out}

@@ -191,7 +191,7 @@ export function OverdueAlerts() {
             <p className="text-xs text-slate-500 leading-relaxed">
               There are currently no active undismissed overdue equipment alerts requiring staff attention.
             </p>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-slate-500">
               Note: Equipment under previously dismissed alerts may still remain in active borrower custody. Review the loans table for complete circulation records.
             </p>
             <div className="pt-3 flex items-center justify-center gap-2">
@@ -207,7 +207,7 @@ export function OverdueAlerts() {
           </div>
         </Card>
       ) : (
-        <div className="space-y-0 bg-white rounded-lg border border-slate-200 overflow-hidden">
+        <div className="space-y-0 bg-white rounded-md border border-slate-200 overflow-hidden">
           <div className="px-4 py-2.5 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs">
               <AlertTriangle className="h-4 w-4 text-amber-600" aria-hidden="true" />
@@ -220,7 +220,7 @@ export function OverdueAlerts() {
             </span>
           </div>
 
-          <Table>
+          <Table bordered={false}>
             <TableHeader>
               <TableRow>
                 <TableHead className="w-20">Loan</TableHead>

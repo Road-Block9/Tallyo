@@ -66,7 +66,7 @@ export function KpiCard({ title, value, helper, isNegative = false, className = 
           {value}
         </span>
       </div>
-      {helper && <span className="text-xs text-slate-400 mt-1">{helper}</span>}
+      {helper && <span className="text-xs text-slate-500 mt-1">{helper}</span>}
     </div>
   );
 }

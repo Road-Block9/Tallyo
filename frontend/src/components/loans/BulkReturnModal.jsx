@@ -206,7 +206,7 @@ export function BulkReturnModal({
                   Individual Transaction Outcomes ({result.results.length})
                 </span>
                 <div className="max-h-52 overflow-y-auto border border-slate-200 rounded">
-                  <Table className="text-xs">
+                  <Table bordered={false} className="text-xs">
                     <TableHeader>
                       <TableRow>
                         <TableHead className="w-20">Loan</TableHead>

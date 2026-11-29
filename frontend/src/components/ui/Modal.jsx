@@ -56,7 +56,7 @@ export function Modal({
     >
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity duration-150"
+        className="fixed inset-0 bg-slate-900/40 transition-opacity duration-150"
         onClick={closeOnBackdrop ? onClose : undefined}
         aria-hidden="true"
       />
@@ -64,7 +64,7 @@ export function Modal({
       {/* Modal Surface */}
       <div
         ref={modalRef}
-        className={`relative w-full ${maxWidth} bg-white rounded-lg border border-slate-200 shadow-xl overflow-hidden z-10 font-sans`}
+        className={`relative w-full ${maxWidth} bg-white rounded-md border border-slate-200 shadow-md overflow-hidden z-10 font-sans`}
       >
         {/* Header */}
         <div className="flex items-start justify-between px-5 py-4 border-b border-slate-200 bg-slate-50/50">

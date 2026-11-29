@@ -1197,6 +1197,32 @@
 
 **Trade-offs:** Parallel requests issue 3 HTTP trips on page load, but complete in parallel with low latency and provide independent fault resilience.
 
+## Decision 57: Restrained Elevation, Single-Border Table Scaffolding, and Micro-Interaction Audit
+
+**Context:** Batch 14.1 conducts a visual consistency, typography, and anti-AI-slop refinement pass across all shared components and application surfaces. We must determine how table borders are scaffolded across compound views, how modal elevation is handled, how indicator animations are restrained, and how text contrast is preserved.
+
+**Selected:**
+1. **Configurable Single-Border Table Scaffolding (`bordered = true`):**
+   - Added a `bordered` prop to `Table.jsx` defaulting to `true`.
+   - On standalone views (`/items`, `/loans`, `/custodians`), tables retain their self-contained 1px solid slate-200 border and 6px rounded corners.
+   - On compound views containing dedicated operational header bars (`/alerts`, `/dashboard`, bulk return modal, CSV import modal), `bordered={false}` is supplied, completely eliminating unsightly double-nested border outlines.
+2. **Strict Elevation Declaration & Modal De-Bloat:**
+   - Adhered to the core craft floor principle: *declare elevation once, border or shadow*.
+   - Replaced `shadow-xl` on modal containers with crisp `shadow-md`, and removed the `backdrop-blur-xs` glassmorphic filter in favor of a clean, semi-opaque backdrop (`bg-slate-900/40`).
+   - Standardized modal corners to `rounded-md` (6px) matching the centralized design tokens.
+3. **Restrained Micro-Interactions (Removal of AI-Slop Animations):**
+   - Removed the pulsing `animate-ping` effect on the header notification bell in favor of a static, high-contrast indicator dot (`h-2 w-2 rounded-full bg-red-600 ring-2 ring-white`).
+   - Replaced decorative colored icon containers in `CustodianList` summary cards with clean typography and tabular numerals consistent with `KpiCard`.
+4. **Accessible WCAG AA Text Contrast Baseline:**
+   - Upgraded secondary helper labels from `text-slate-400` (~2.8:1 contrast on white) to `text-slate-500` (~4.6:1 contrast) across all card helpers, table notes, and pagination indicators.
+
+**Rejected alternatives:**
+- **Removing borders entirely from Table:** Forces every table consumer to write manual container wrappers.
+- **Keeping `animate-ping` on header bell:** Causes persistent visual distraction in an operational environment where librarians may leave the window open for long durations.
+- **Retaining colored icon containers:** Adds visual clutter and conflicts with the restrained Technical Archive identity.
+
+**Trade-offs:** Muted text is slightly darker (`slate-500` vs `slate-400`), but guarantees readability across varied ambient lighting and monitor contrast settings.
+
 ---
 
 *Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*

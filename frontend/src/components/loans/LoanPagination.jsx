@@ -80,15 +80,15 @@ export function LoanPagination({
         <Button
           variant="secondary"
           size="sm"
+          icon={ChevronRight}
+          iconPosition="right"
           disabled={!hasNext || loading}
           onClick={() => onPageChange(page + 1)}
           className="h-7 px-2 text-xs"
           title="Go to next page"
           aria-label="Next page"
         >
-          <span className="flex items-center gap-1">
-            Next <ChevronRight className="h-3 w-3" />
-          </span>
+          Next
         </Button>
       </div>
     </div>

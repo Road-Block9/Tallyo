@@ -71,7 +71,7 @@ export function LoanFilters({
               icon={Search}
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              className="h-8.5 text-xs pr-7"
+              className="h-9 text-xs pr-7"
               aria-label="Search loans"
             />
             {searchInput && (
@@ -91,7 +91,7 @@ export function LoanFilters({
             <select
               value={status || ""}
               onChange={(e) => onStatusChange(e.target.value)}
-              className="w-full h-8.5 rounded-md border border-slate-300 bg-white px-2.5 text-xs text-slate-800 focus:border-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none"
+              className="w-full h-9 rounded-md border border-slate-300 bg-white px-2.5 text-xs text-slate-800 focus:border-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none"
               aria-label="Filter loans by status"
             >
               {STATUS_OPTIONS.map((opt) => (
@@ -107,7 +107,7 @@ export function LoanFilters({
             <select
               value={itemId || ""}
               onChange={(e) => onItemChange(e.target.value)}
-              className="w-full h-8.5 rounded-md border border-slate-300 bg-white px-2.5 text-xs text-slate-800 focus:border-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none truncate"
+              className="w-full h-9 rounded-md border border-slate-300 bg-white px-2.5 text-xs text-slate-800 focus:border-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none truncate"
               aria-label="Filter loans by equipment asset"
             >
               <option value="">All equipment assets</option>
@@ -125,7 +125,7 @@ export function LoanFilters({
               <select
                 value={borrowerId || ""}
                 onChange={(e) => onBorrowerChange(e.target.value)}
-                className="w-full h-8.5 rounded-md border border-slate-300 bg-white px-2.5 text-xs text-slate-800 focus:border-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none truncate"
+                className="w-full h-9 rounded-md border border-slate-300 bg-white px-2.5 text-xs text-slate-800 focus:border-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none truncate"
                 aria-label="Filter loans by borrower"
               >
                 <option value="">All borrowers</option>

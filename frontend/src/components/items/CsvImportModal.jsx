@@ -243,7 +243,7 @@ export function CsvImportModal({ isOpen, onClose, onSuccess }) {
                   Row-Level Validation Failures ({result.errors.length})
                 </span>
                 <div className="max-h-52 overflow-y-auto border border-slate-200 rounded">
-                  <Table className="text-xs">
+                  <Table bordered={false} className="text-xs">
                     <TableHeader>
                       <TableRow>
                         <TableHead className="w-16">Row</TableHead>

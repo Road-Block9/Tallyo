@@ -51,7 +51,7 @@ export function AuthenticatedLayout() {
           title={pageTitle}
           userEmail={user?.email || "user@tallyo.dev"}
           userRole={user?.role || "member"}
-          overdueCount={0}
+          overdueCount={overdueCount}
           onOpenSidebar={() => setIsSidebarOpen(true)}
           onAlertClick={() => navigate("/alerts")}
           onLogout={handleLogout}
