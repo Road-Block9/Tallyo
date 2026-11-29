@@ -618,6 +618,47 @@ This document records actual AI-assisted development prompts in chronological or
   - `Pytest`: Executed selected Session 4 regression tests (31 passed in 12.64s).
 - **Outcome:** Dashboard analytics and Session 4 cross-module integration verified; Module 12 and Session 4 marked complete.
 
+## Prompt 47 — Module 13: Batch 13.1 - Frontend Design Direction and Visual Identity
+
+- **Prompt Title:** Module 13: Batch 13.1 - Frontend Design Direction and Visual Identity
+- **Context & Objective:** Establish a distinctive, professional visual identity and frontend foundation for Tallyo using React, Vite, and Tailwind CSS. Avoid generic AI-generated aesthetic slop; implement approved Direction 1 (*Technical Archive*) with refined typography, dark slate navigation, accessible affirmative actions, 44px table rows, and clean component primitives.
+- **Key Technical Decisions & Implementations:**
+  - Evaluated three distinct design directions using UI/UX Pro Max, Impeccable, and Vercel React Best Practices; finalized Direction 1 (*Technical Archive*).
+  - Configured design tokens in `tailwind.config.js` and loaded Google Fonts: Plus Jakarta Sans for UI and JetBrains Mono for equipment identifying codes.
+  - Formatted tabular numerals (`tabular-nums`) for KPI metrics and table values.
+  - Configured affirmative button styling with Emerald-700 (`#047857`) ensuring WCAG AA compliant 4.88:1 contrast on white text.
+  - Implemented application shell (`AppShell`, `Sidebar`, `Header`) supporting responsive mobile drawers, role-based navigation (Librarian vs Member), active link indicators, and real-time overdue alert badge indicators.
+  - Built reusable UI primitives: `Button` (primary, affirmative, secondary, destructive, ghost, loading spinner), `Input` (36px, accessible label/hint/error), `StatusBadge` (strictly preserving backend statuses: Requested, Issued, Returned, Lost, Overdue, Available, Archived), `Table` (44px row heights, sentence-case headers, monospace codes), `Card`, `KpiCard` (bold tabular numerals, zero decorative icons), and `PageHeader`.
+  - Installed `lucide-react` for consistent SVG iconography.
+  - Verified compilation via production build (`vite build`: 0 errors in 7.17s).
+- **Relevant Skills & Tools:**
+  - `UI/UX Pro Max`: Domain search across style, color palettes, and typography for inventory SaaS.
+  - `Impeccable`: Anti-AI-slop principles, Operate mode scanability, tabular numerical discipline, and component state completeness.
+  - `Vercel React Best Practices`: Component composition, bundle size optimization, and re-render efficiency.
+  - `Node/Vite`: Production bundle compilation.
+- **Outcome:** Frontend foundation and design system implemented and verified; Batch 13.1 complete.
+
+## Prompt 48 — Module 13: Batch 13.2 - Authentication Interfaces and Protected Routes
+
+- **Prompt Title:** Module 13: Batch 13.2 - Authentication Interfaces and Protected Routes
+- **Context & Objective:** Implement secure authentication interfaces (`/login`, `/register`), session-backed state management, in-memory CSRF token handling, and role-based route protection using React Router, Tailwind CSS, and the Technical Archive visual system.
+- **Key Technical Decisions & Implementations:**
+  - Implemented `AuthContext` backed exclusively by HTTP-only session cookies via `GET /api/auth/me`. Avoided storing credentials or tokens in `localStorage`/`sessionStorage`.
+  - Configured `apiClient` to transparently manage CSRF token retrieval (`GET /api/auth/csrf`), in-memory caching, and automatic attachment of `X-CSRFToken` headers to mutating requests.
+  - Implemented `ProtectedRoute` and `PublicOnlyRoute`: prevented flash of protected content via `isLoading` check, enforced RBAC redirection (Librarian to `/dashboard`, Member to `/items`), and preserved post-login target URLs.
+  - Built `Login` page (`/login`) with email/password validation, eye toggle, accessible labels, submission loading state, and registration confirmation banner support.
+  - Built `Register` page (`/register`) enforcing client-side password matching and complexity rules, Member-only provisioning, and redirect to login upon 201 creation without automatic authentication.
+  - Built clean destination placeholder pages (`/dashboard`, `/items`, `/loans`, `/custodians`, `/alerts`, `/my-loans`) integrated with `AppShell`.
+  - Added sign-out capability in `Header` triggering `POST /api/auth/logout`, clearing frontend auth state, and clearing CSRF cache.
+  - Verified bundle build (`vite build`: 0 errors in 5.08s) and backend session/CSRF integration across 9 assertion steps.
+- **Relevant Skills & Tools:**
+  - `UI/UX Pro Max`: Form layout usability, accessible keyboard focus rings, and compact form feedback.
+  - `Impeccable`: Anti-AI-slop guidance, clean typography hierarchy, and deliberate login layout without decorative illustrations or gradients.
+  - `Vercel React Best Practices`: Context state management, flash-free route guards, and component composition.
+  - `Cloudflare Security Audit`: Session cookie reliance, in-memory CSRF handling, timing defense, and separation of privilege (Member-only registration).
+  - `Node/Vite`: Production build verification.
+- **Outcome:** Authentication interfaces, protected routes, and session integration complete; Decision 47 recorded; Batch 13.2 complete.
+
 ---
 
 *This document will be updated after each development prompt with the actual prompts used, their outcomes, and any AI-generated errors that were identified and corrected.*

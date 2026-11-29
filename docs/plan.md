@@ -482,6 +482,28 @@
 ## Session 5: Frontend Integration
 
 ### Module 13 — Frontend Integration with APIs
+- **Scope:** Frontend design foundation, authentication flows, catalogue browsing, loan request/issuance workflows, custodian management, CSV operations, and real-time dashboard analytics integration.
+- **Status:** 🟡 In Progress
+- **Estimated time:** 3–4 hours
+- **Batch 13.1 Progress:**
+  - Evaluated three distinct design directions using UI/UX Pro Max, Impeccable, and Vercel React Best Practices; finalized Direction 1 (*Technical Archive*).
+  - Configured centralized design tokens in `tailwind.config.js` and loaded Google Fonts (Plus Jakarta Sans + JetBrains Mono).
+  - Built core responsive application shell (`AppShell`, `Sidebar`, `Header`) supporting Librarian and Member navigation roles, mobile drawers, and real-time overdue alert badge indicators.
+  - Built reusable UI primitives: `Button` (including accessible Emerald-700 affirmative CTA), `Input` (accessible labels and validation states), `StatusBadge` (supporting backend statuses: Requested, Issued, Returned, Lost, Overdue, Available), `Table` (44px rows, sentence-case headers, monospace codes), `Card`, `KpiCard` (tabular numerals, zero decorative icons), and `PageHeader`.
+  - Installed `lucide-react` for consistent SVG iconography.
+  - Verified frontend production build (`vite build`: 0 errors in 7.17s, gzip: 57.46 kB).
+  - Duration: ~20 minutes.
+- **Batch 13.2 Progress:**
+  - Implemented `AuthContext` and `useAuth` hook managing session-authoritative authentication state via `GET /api/auth/me`.
+  - Upgraded `apiClient` with transparent in-memory CSRF token caching, automatic `X-CSRFToken` header attachment on mutating requests, and auth helper methods (`login`, `register`, `logout`, `getMe`).
+  - Implemented `ProtectedRoute` and `PublicOnlyRoute` with flash-free session verification, role-based gating (Librarian vs Member), and redirect state preservation.
+  - Built Login page (`/login`) with email/password inputs, password visibility toggle, accessible labels, validation feedback, and redirect handling.
+  - Built Registration page (`/register`) with client-side password matching and complexity checks, Member-only provisioning, and redirect to login with confirmation banner.
+  - Added clean placeholder operational pages (`/dashboard`, `/items`, `/loans`, `/custodians`, `/alerts`, `/my-loans`) integrated with `AppShell`.
+  - Added sign-out action to application `Header` with session termination and CSRF token invalidation.
+  - Verified compilation via production build (`vite build`: 0 errors in 5.08s, gzip: 64.57 kB).
+  - Duration: ~20 minutes.
+
 ### Module 14 — Interface Refinement
 ### Module 15 — Error Handling and UX
 

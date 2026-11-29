@@ -404,6 +404,40 @@ Session 4 integrates CSV operations (Module 10), bulk returns (Module 11), and d
    - All dashboard endpoints (`/kpis`, `/breakdowns`, `/return-trends`) and CSV exports require Librarian role (`@librarian_required`); unauthenticated requests return 401, Member requests return 403 Forbidden.
    - Dashboard endpoints are strictly read-only and execute without modifying database records, altering session state, or generating audit events.
 
+### Frontend Foundation & Design System (Module 13 - Batch 13.1)
+
+The frontend architecture establishes Direction 1: *Technical Archive*, a purpose-built operational management console:
+1. **Visual Foundation & Tokens:**
+   - Dark slate sidebar (`#0F172A`) paired with a clean canvas (`#F8FAFC`) and white surfaces (`#FFFFFF`).
+   - Primary UI font: **Plus Jakarta Sans** (weights 400, 500, 600, 700).
+   - Monospace font: **JetBrains Mono** for equipment identifying codes, serials, and timestamps.
+   - Tabular numerals (`tabular-nums`) applied to KPI figures and numerical table cells for vertical alignment.
+   - Affirmative actions use Emerald-700 (`#047857`) ensuring WCAG AA accessible contrast ratio (4.88:1 on white text).
+   - Crisp 1px solid borders (`border-slate-200`) and restrained radii (`rounded-md`), avoiding drop shadows or gradient flourishes.
+2. **Component Architecture:**
+   - `AppShell`: Persistent 240px sidebar, 56px sticky top header, mobile responsive drawer, and role-based navigation links.
+   - `Table`: Standardized 44px row heights, sentence-case sans-serif headers, monospace identifying code formatting, and hover highlighting.
+   - `StatusBadge`: Strict alignment with backend lifecycle statuses (`Requested`, `Issued`, `Returned`, `Lost`) with non-color-exclusive dot indicators.
+   - `KpiCard`: Functional numerical display with zero gratuitous decorative icons or badges.
+   - `Button` & `Input`: Standardized heights (36px–40px), focus-visible ring offsets, and accessible label/error associations.
+
+### Frontend Authentication & Protected Routing (Module 13 - Batch 13.2)
+
+Establishes secure, session-authoritative frontend routing:
+1. **Authentication State & Storage Policy:**
+   - React Context (`AuthContext`) manages `user`, `role`, `isLoading`, and `networkError`.
+   - Authoritative state is derived exclusively from Flask HTTP-only session cookies via `GET /api/auth/me`.
+   - Zero tokens or credentials reside in `localStorage` or `sessionStorage`.
+2. **CSRF Lifecycle Management:**
+   - `apiClient` transparently handles CSRF token acquisition (`GET /api/auth/csrf`) and attaches `X-CSRFToken` to mutating HTTP verbs (`POST`, `PUT`, `DELETE`).
+   - Synchronizes fresh tokens returned from `POST /api/auth/login` and `POST /api/auth/logout`.
+3. **Route Protection Topology:**
+   - `ProtectedRoute`: Evaluates active session and optional `allowedRoles`. Prevents flash of protected content during initial hydration via `isLoading` check. Redirects unauthenticated visitors to `/login` preserving target location. Redirects unauthorized roles (e.g. Member accessing `/dashboard`) to valid default landing pages (`/items`).
+   - `PublicOnlyRoute`: Prevents authenticated users from seeing `/login` or `/register`, immediately directing Librarians to `/dashboard` and Members to `/items`.
+4. **Form Usability & Validation:**
+   - Form inputs bind explicit `<label>` IDs, autocomplete attributes (`email`, `current-password`, `new-password`), and accessible eye toggles.
+   - Registration strictly provisions Member accounts and validates matching passwords prior to submission without sending confirmation fields to the backend.
+
 ## Deliberately Excluded
 
 The following are explicitly out of scope unless authorized:

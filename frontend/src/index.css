@@ -1,3 +1,32 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  html {
+    font-family: 'Plus Jakarta Sans', Inter, system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: #F8FAFC; /* slate-50 */
+    color: #0F172A; /* slate-900 */
+  }
+
+  /* Equipment codes, serials, and exact identifiers */
+  code, kbd, samp, pre, .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+  }
+}
+
+/* Tabular numerals for KPI numbers and financial/count table cells */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Global focus-visible ring styles for accessible keyboard navigation */
+:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px #0F172A;
+}

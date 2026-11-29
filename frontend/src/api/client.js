@@ -3,6 +3,7 @@
  * Uses relative API paths to communicate seamlessly in both development
  * (via Vite proxy) and production (Flask static serving).
  * Automatically includes credentials for session-based authentication.
+ * Automatically manages CSRF token lifecycle for mutating requests (POST, PUT, DELETE).
  */
 
 export class ApiError extends Error {
@@ -14,16 +15,70 @@ export class ApiError extends Error {
   }
 }
 
+let cachedCsrfToken = null;
+let csrfPromise = null;
+
+/**
+ * Retrieve the active CSRF token from backend if not already cached.
+ */
+async function fetchCsrfToken() {
+  if (cachedCsrfToken) {
+    return cachedCsrfToken;
+  }
+  if (csrfPromise) {
+    return csrfPromise;
+  }
+
+  csrfPromise = (async () => {
+    try {
+      const response = await fetch("/api/auth/csrf", {
+        method: "GET",
+        credentials: "include",
+      });
+      if (!response.ok) {
+        throw new Error(`Failed to fetch CSRF token: ${response.status}`);
+      }
+      const data = await response.json();
+      cachedCsrfToken = data.csrf_token || null;
+      return cachedCsrfToken;
+    } catch (err) {
+      cachedCsrfToken = null;
+      throw err;
+    } finally {
+      csrfPromise = null;
+    }
+  })();
+
+  return csrfPromise;
+}
+
 async function request(endpoint, options = {}) {
+  const method = (options.method || "GET").toUpperCase();
   const defaultHeaders = {};
 
   // Attach Content-Type for JSON payloads unless sending FormData
-  if (!(options.body instanceof FormData)) {
+  if (!(options.body instanceof FormData) && method !== "GET" && method !== "HEAD") {
     defaultHeaders["Content-Type"] = "application/json";
+  }
+
+  // Mutating requests require CSRF protection
+  if (method !== "GET" && method !== "HEAD") {
+    let token = (options.headers && options.headers["X-CSRFToken"]) || cachedCsrfToken;
+    if (!token && endpoint !== "/api/auth/csrf") {
+      try {
+        token = await fetchCsrfToken();
+      } catch {
+        // Fallback: proceed without token, backend will reject with 400 CSRF Missing
+      }
+    }
+    if (token) {
+      defaultHeaders["X-CSRFToken"] = token;
+    }
   }
 
   const config = {
     ...options,
+    method,
     credentials: "include", // Essential for Flask-Login session cookies
     headers: {
       ...defaultHeaders,
@@ -36,7 +91,7 @@ async function request(endpoint, options = {}) {
     response = await fetch(endpoint, config);
   } catch (networkError) {
     throw new ApiError(
-      "Unable to connect to the backend server. Please check your network or verify the backend is running.",
+      "Unable to connect to the backend server. Please verify network connectivity or check if the backend service is running.",
       0,
       { originalError: networkError.message }
     );
@@ -53,7 +108,17 @@ async function request(endpoint, options = {}) {
     }
   }
 
+  // Update cached CSRF token if backend provided a fresh one in JSON response (e.g. login, logout)
+  if (data && data.csrf_token) {
+    cachedCsrfToken = data.csrf_token;
+  }
+
   if (!response.ok) {
+    // If CSRF error occurred, invalidate cached token
+    if (response.status === 400 && data && typeof data.message === "string" && data.message.toLowerCase().includes("csrf")) {
+      cachedCsrfToken = null;
+    }
+
     const errorMessage =
       (data && data.message) ||
       (data && data.error) ||
@@ -79,5 +144,34 @@ export const apiClient = {
       body: JSON.stringify(body),
     }),
   delete: (endpoint, options = {}) => request(endpoint, { ...options, method: "DELETE" }),
+
+  // Health check
   getHealth: () => request("/api/health", { method: "GET" }),
+
+  // Authentication helpers
+  getCsrfToken: () => fetchCsrfToken(),
+  setCsrfToken: (token) => {
+    cachedCsrfToken = token;
+  },
+  clearCsrfToken: () => {
+    cachedCsrfToken = null;
+  },
+  login: (credentials) =>
+    request("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify(credentials),
+    }),
+  register: (userData) =>
+    request("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify(userData),
+    }),
+  logout: () =>
+    request("/api/auth/logout", {
+      method: "POST",
+    }),
+  getMe: () =>
+    request("/api/auth/me", {
+      method: "GET",
+    }),
 };

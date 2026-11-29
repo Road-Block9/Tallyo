@@ -940,6 +940,35 @@
 
 **Trade-offs:** Generating 8 `case()` expressions in SQLAlchemy produces a slightly wider SQL query, but executes in a single sub-millisecond database roundtrip and guarantees full cross-database compatibility with zero empty-bucket gaps.
 
+## Decision 47: Session-Authoritative Frontend State and In-Memory CSRF Lifecycle
+
+**Context:** Batch 13.2 implements login, registration, protected routing, and session state management. We must establish where authentication truth resides, how session persistence across page reloads is handled, how CSRF tokens are refreshed without leaking credentials or vulnerable browser storage, and how route protection prevents flash of unauthorized content.
+
+**Selected:**
+1. **Backend Session Cookie as Authoritative Source of Truth:**
+   - The frontend stores zero passwords, session tokens, or JWTs in `localStorage` or `sessionStorage`, eliminating credential theft vectors via XSS.
+   - Authentication state is strictly backed by the HTTP-only Flask session cookie (`credentials: "include"`).
+   - On application mount or hard refresh, `AuthProvider` queries `GET /api/auth/me`. If HTTP 200, the user profile (`id`, `email`, `role`) is populated; if HTTP 401, the user is cleanly marked unauthenticated.
+2. **In-Memory CSRF Token Lifecycle:**
+   - CSRF tokens are cached exclusively in memory within `apiClient`.
+   - On the first mutating request (`POST`, `PUT`, `DELETE`), if no token is cached, `apiClient` requests `GET /api/auth/csrf` and caches the token.
+   - Whenever backend endpoints (`/login`, `/logout`) issue a refreshed `csrf_token`, `apiClient` automatically updates its cached token.
+   - On CSRF validation errors (HTTP 400 with CSRF message) or logout, the cached token is invalidated.
+3. **Flash-Free Protected Route Architecture:**
+   - `ProtectedRoute` and `PublicOnlyRoute` track `isLoading` during the initial `/api/auth/me` handshake.
+   - While loading, a minimal spinner is rendered, strictly preventing protected operational dashboards or catalogues from briefly rendering for unauthenticated users before redirection.
+4. **Member-Only Self-Registration & Separation of Privilege:**
+   - The `/register` route exposes zero role inputs and sends only `email` and `password`. Self-registration always creates Member accounts (`role: "member"`).
+   - Password confirmation is validated strictly client-side to save roundtrips and is never transmitted to the backend.
+   - Successful registration redirects to `/login` with confirmation message rather than automatically logging in, enforcing explicit credential validation.
+
+**Rejected alternatives:**
+- **Storing JWTs or auth tokens in `localStorage`:** Vulnerable to script injection and out-of-sync session invalidation upon backend logout.
+- **Client-side role switching or self-assigned Librarian registration:** Massive privilege escalation hazard.
+- **Transmitting `confirm_password` over the wire:** Redundant payload that adds zero security value to the backend.
+
+**Trade-offs:** Initial page load incurs a lightweight network roundtrip to `/api/auth/me` before rendering protected content, but guarantees 100% session fidelity and prevents stale client auth state.
+
 ---
 
 *Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*
