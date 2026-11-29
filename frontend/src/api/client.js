@@ -303,4 +303,15 @@ export const apiClient = {
       method: "POST",
       body: JSON.stringify(data),
     }),
+
+  // Overdue alerts endpoints
+  getOverdueAlerts: () => request("/api/alerts/overdue", { method: "GET" }),
+  getOverdueAlertsCount: () => request("/api/alerts/overdue/count", { method: "GET" }),
+  dismissOverdueAlert: (loanId) =>
+    request(`/api/alerts/overdue/${loanId}/dismiss`, { method: "POST" }),
+
+  // Dashboard analytics endpoints
+  getDashboardKpis: () => request("/api/dashboard/kpis", { method: "GET" }),
+  getDashboardBreakdowns: () => request("/api/dashboard/breakdowns", { method: "GET" }),
+  getDashboardReturnTrends: () => request("/api/dashboard/return-trends", { method: "GET" }),
 };

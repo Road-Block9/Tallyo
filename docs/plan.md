@@ -483,7 +483,7 @@
 
 ### Module 13 — Frontend Integration with APIs
 - **Scope:** Frontend design foundation, authentication flows, catalogue browsing, loan request/issuance workflows, custodian management, CSV operations, and real-time dashboard analytics integration.
-- **Status:** 🟡 In Progress
+- **Status:** 🟢 Complete
 - **Estimated time:** 3–4 hours
 - **Batch 13.1 Progress:**
   - Evaluated three distinct design directions using UI/UX Pro Max, Impeccable, and Vercel React Best Practices; finalized Direction 1 (*Technical Archive*).
@@ -579,6 +579,31 @@
   - Implemented `BulkReturnModal` on `/loans` displaying selected equipment/borrower summaries, optional librarian return notes, and detailed per-loan transaction outcome reporting (`success`, `failed`, `unprocessed`, `unknown`).
   - Verified compilation via production build (`vite build`: 0 errors in 3.47s, gzip: 92.27 kB) and verified 18 automated integration assertions across Librarian and Member roles.
   - Duration: ~20 minutes.
+
+- **Batch 13.11 Progress:**
+  - Extended API client with `getOverdueAlerts()`, `getOverdueAlertsCount()`, and `dismissOverdueAlert(loanId)`.
+  - Implemented `NotificationContext` with `NotificationProvider`, providing live overdue alert counts, 60-second visibility-aware polling, focus-driven refresh, inflight deduplication (`inFlightRef`), and reactive `refreshOverdueCount` dispatcher.
+  - Integrated live notification badge on `Sidebar` beside Overdue Alerts, displaying real overdue counts exclusively to authenticated Librarians when count > 0.
+  - Implemented dedicated Overdue Alerts page (`/alerts`) with deterministic backend ordering (longest overdue first), monospace item codes, human-readable overdue duration, and operational warning banner.
+  - Implemented single alert dismissal via `ConfirmDialog` calling `POST /api/alerts/overdue/<loan_id>/dismiss`, explicitly informing staff that dismissal silences the notification badge without returning equipment or mutating loan status.
+  - Synchronized badge counts across loan mutations: returns, direct walk-ins, mark lost, and bulk returns immediately trigger badge count decrements.
+  - Maintained strict RBAC: only Librarians can access `/alerts`, alert counts, or dismissal; Members receive 403 Forbidden.
+  - Verified compilation via production build (`vite build`: 0 errors in 3.65s, gzip: 94.24 kB) and passed 11 automated integration checks covering alert retrieval, member 403 blocks, count decrement, loan persistence in issued/overdue status, and dismissal idempotency.
+  - Duration: ~20 minutes.
+
+- **Batch 13.12 Progress:**
+  - Extended API client with `getDashboardKpis()`, `getDashboardBreakdowns()`, and `getDashboardReturnTrends()`.
+  - Installed and integrated `recharts` for restrained, high-density data visualizations (`ResponsiveContainer`, `BarChart`, `Bar`, `XAxis`, `YAxis`, `Tooltip`, `Cell`).
+  - Implemented dedicated Librarian-only Operational Dashboard (`/dashboard`) following Technical Archive composition:
+    - Top section: 4 operational KPI cards (`KpiCard`) with tabular numerals (Items Currently Out, Overdue Items with restrained action-required styling, Returns This Week, and Total Items including archived inventory).
+    - Middle section: Loan status distribution (segmented proportional bar and breakdown cards for Requested, Issued, Returned, and Lost; overdue loans noted under Issued) and 8-week return trends via Recharts bar chart (UTC calendar weeks, integer Y-axis, custom tooltip, distinct current-week indicator).
+    - Bottom section: Custodian equipment workload table with unassigned equipment count callout (`{unassigned_items} items with zero custodians`), active/archived/currently-out counts, and deep-link navigation.
+  - Implemented parallel non-blocking API ingestion via `Promise.allSettled()` with independent section error recovery and manual/focus-driven refresh.
+  - Enforced strict RBAC: `/dashboard` route and backend endpoints restricted to Librarians; Members receive 403 Forbidden.
+  - Verified compilation via production build (`vite build`: 0 errors in 4.98s, gzip: 219.84 kB) and passed automated integration checks verifying KPI metrics, breakdown structures, trend-to-KPI parity, and Member 403 blocks.
+  - Duration: ~20 minutes.
+
+**Module 13 Total Duration:** ~240 minutes (~4.0 hours) vs. estimated 3–4 hours. All 11 planned feature interfaces are fully implemented and verified.
 
 ### Module 14 — Interface Refinement
 ### Module 15 — Error Handling and UX

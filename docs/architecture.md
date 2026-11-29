@@ -472,6 +472,23 @@ Implements the `/items` catalogue browsing interface and `/items/:itemId` detail
    - Dedicated `/items/:itemId` view presenting monospaced identifying code, category, circulation status, archive timestamps, and assigned custodians (for Librarians).
    - Graceful 404 handling when navigating to nonexistent items or when a Member requests an archived item.
 
+### Dashboard & Analytics Architecture (Module 13 - Batch 13.12)
+
+Implements the `/dashboard` operational analytics surface and data visualizations:
+1. **Parallel Multi-Endpoint Ingestion:**
+   - Client requests `GET /api/dashboard/kpis`, `GET /api/dashboard/breakdowns`, and `GET /api/dashboard/return-trends` concurrently via `Promise.allSettled()`.
+   - Isolates individual endpoint failures; a failure in breakdowns or trends does not block rendering of operational KPIs.
+2. **Recharts Data Visualization:**
+   - Incorporates `recharts` for 8-week return trends bar chart with zero superfluous animations (`isAnimationActive={false}`).
+   - Custom high-contrast tooltip rendering exact UTC range boundaries and return totals with tabular numerals.
+   - Distinct emerald bar fill for completed weeks and differentiated styling for the current in-progress week.
+3. **Structured Distribution Visualizer:**
+   - Segmented horizontal distribution visualizer displaying relative proportions and exact counts for `requested`, `issued`, `returned`, and `lost` loans.
+   - Retains backend terminology and notes that overdue loans are counted under `issued`.
+4. **Custodian Workload Distribution:**
+   - Tabular presentation of equipment assignments per eligible Librarian (`total_assigned`, `active_items`, `archived_items`, `items_out`).
+   - Distinct callout displaying unassigned equipment count with zero custodians.
+
 ## Deliberately Excluded
 
 The following are explicitly out of scope unless authorized:

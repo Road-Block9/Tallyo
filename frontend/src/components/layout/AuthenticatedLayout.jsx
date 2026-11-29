@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
+import { useNotifications } from "../../context/NotificationContext";
 import { Sidebar } from "./Sidebar";
 import { Header } from "./Header";
 
@@ -11,6 +12,7 @@ import { Header } from "./Header";
  */
 export function AuthenticatedLayout() {
   const { user, logout } = useAuth();
+  const { overdueCount } = useNotifications();
   const navigate = useNavigate();
   const location = useLocation();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -38,7 +40,7 @@ export function AuthenticatedLayout() {
       {/* Persistent Sidebar Navigation */}
       <Sidebar
         role={user?.role || "member"}
-        overdueCount={0}
+        overdueCount={overdueCount}
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
       />

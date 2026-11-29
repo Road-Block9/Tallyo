@@ -829,6 +829,54 @@ This document records actual AI-assisted development prompts in chronological or
   - `Node/Vite`: Production build verification.
 - **Outcome:** CSV import, export, and bulk return interfaces completely implemented and verified; Batch 13.10 complete.
 
+## Prompt 57 — Module 13: Batch 13.11 - Overdue Notifications, Dismissal and Navigation Badge
+
+- **Prompt Title:** Module 13: Batch 13.11 - Overdue Notifications, Dismissal and Navigation Badge
+- **Context & Objective:** Implement the Librarian-only Overdue Alerts management page (`/alerts`), notification dismissal workflow (`POST /api/alerts/overdue/<loan_id>/dismiss`), and live navigation notification badge in `Sidebar` (`GET /api/alerts/overdue/count`) using the Technical Archive design system, strict role-based permissions, shared notification context, and end-to-end verification.
+- **Key Technical Decisions & Implementations:**
+  - Extended `apiClient` with `getOverdueAlerts()`, `getOverdueAlertsCount()`, and `dismissOverdueAlert(loanId)`.
+  - Implemented `NotificationContext` with `NotificationProvider` and `useNotifications()` hook:
+    - Provides live `overdueCount` state consumed by `AuthenticatedLayout` and `Sidebar`.
+    - Implemented 60-second visibility-aware polling (`document.visibilityState === "visible"`) with deduplication locks (`inFlightRef`) to prevent overlapping background HTTP requests.
+    - Attached window `focus` and document `visibilitychange` listeners to immediately revalidate counts when staff focus or reveal the browser tab.
+    - Exposes `refreshOverdueCount()` for instant, event-driven cache invalidation across loan returns, mark lost actions, walk-in loans, and alert dismissals.
+  - Implemented `OverdueAlerts.jsx` (`/alerts`) displaying active undismissed overdue loans in deterministic backend ordering (longest overdue first) with monospace identifying codes, borrower emails, issued/due dates, and human-readable overdue durations.
+  - Implemented single alert dismissal workflow with `ConfirmDialog` calling `POST /api/alerts/overdue/<loan_id>/dismiss`, with prominent warning copy explaining that dismissal silences notifications but does not check in equipment.
+  - Integrated live notification badge in `Sidebar.jsx`, displaying badge counts exclusively to authenticated Librarians when `overdueCount > 0`.
+  - Gated `/alerts` route with `<ProtectedRoute allowedRoles={["librarian"]}>`, preventing unauthorized Member access (403 Forbidden).
+  - Verified compilation via production build (`vite build`: 0 errors in 3.65s).
+  - Authored and executed automated integration verification script asserting 11 checks covering alert listing, duration calculations, Member 403 blocks, count decrement, loan persistence in issued/overdue state, and dismissal idempotency.
+- **Relevant Skills & Tools:**
+  - `UI/UX Pro Max`: Notification interfaces, alert prioritization, and operational management layouts.
+  - `Impeccable`: Visual hierarchy, restrained warning treatments, and anti-AI-slop guidance.
+  - `Vercel React Best Practices`: Shared notification state, API fetching, and mutation synchronization.
+  - `Node/Vite`: Production build verification.
+- **Outcome:** Overdue notifications, dismissal, and navigation badge completely implemented and verified; Batch 13.11 complete.
+
+## Prompt 58 — Module 13: Batch 13.12 - Dashboard KPI Cards, Breakdowns and Recharts Visualizations
+
+- **Prompt Title:** Module 13: Batch 13.12 - Dashboard KPI Cards, Breakdowns and Recharts Visualizations
+- **Context & Objective:** Implement the Librarian-only Operational Dashboard (`/dashboard`), integrating all three backend dashboard APIs (`/api/dashboard/kpis`, `/api/dashboard/breakdowns`, `/api/dashboard/return-trends`) with four KPI cards, loan status distribution, 8-week return trends via Recharts, and a custodian equipment breakdown table following the Technical Archive design system and anti-AI-slop guidance.
+- **Key Technical Decisions & Implementations:**
+  - Installed `recharts` (^3.11.2) in `frontend/package.json` for reliable, responsive charting.
+  - Extended `apiClient` with `getDashboardKpis()`, `getDashboardBreakdowns()`, and `getDashboardReturnTrends()`.
+  - Implemented `Dashboard.jsx` (`/dashboard`):
+    - Top section: 4 operational KPI cards (`KpiCard`) with tabular numerals displaying Items Currently Out, Overdue Items (with restrained action-required badge and amber styling when overdue > 0), Returns This Week, and Total Items (including active and archived inventory). Zero fabricated percentages or comparisons.
+    - Middle section: Two-column grid featuring:
+      1. Loan Status Distribution: Segmented proportional bar and discrete cards for Requested, Issued, Returned, and Lost with exact counts and percentages, noting that overdue loans are included under Issued.
+      2. Weekly Return Trends: Recharts bar chart rendering equipment returns across the last 8 calendar weeks (UTC, Mon–Sun), integer Y-axis, custom tooltip (`WeeklyTrendsTooltip`), zero animations (`isAnimationActive={false}`), and distinct styling for the current in-progress week.
+    - Bottom section: Custodian Equipment Breakdown table listing all eligible Librarians, total assigned, active, archived, and currently-out equipment counts, accompanied by an Unassigned Equipment callout banner (`{unassigned_items} items with zero custodians`).
+  - Implemented parallel data fetching via `Promise.allSettled()` with independent section error recovery, loading skeletons, and manual/focus-driven refresh.
+  - Enforced strict RBAC: `/dashboard` gated by `<ProtectedRoute allowedRoles={["librarian"]}>`; Members receive 403 Forbidden on backend endpoints.
+  - Verified compilation via production build (`vite build`: 0 errors in 4.98s).
+  - Authored and executed automated integration verification script asserting 8 checks across KPI values, breakdown structures, trend-to-KPI parity, and Member 403 blocks.
+- **Relevant Skills & Tools:**
+  - `UI/UX Pro Max`: Operational dashboard design, KPI presentation, chart selection, and information hierarchy.
+  - `Impeccable`: Anti-AI-slop guidance, dashboard composition, visual balance, and typography.
+  - `Vercel React Best Practices`: Parallel API fetching, chart rendering efficiency, and component composition.
+  - `Node/Vite`: Production build verification.
+- **Outcome:** Operational dashboard, KPI metrics, status distributions, return trends chart, and custodian breakdown completely implemented and verified; Batch 13.12 complete; Module 13 complete.
+
 ---
 
 *This document will be updated after each development prompt with the actual prompts used, their outcomes, and any AI-generated errors that were identified and corrected.*

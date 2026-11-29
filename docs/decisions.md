@@ -1143,6 +1143,60 @@
 
 **Trade-offs:** Page-scoped selection requires users to process bulk returns page-by-page, but eliminates catastrophic accidental bulk check-ins of off-screen loans.
 
+## Decision 55: Shared Live Notification Context and Overdue Alert Dismissal Lifecycle
+
+**Context:** Batch 13.11 implements overdue alerts management, dismissal workflows, and the navigation notification badge. We must establish how live notification badge counts are synchronized without overlapping requests or heavy polling overhead, how alert dismissals are communicated to avoid confusion regarding asset check-in, and how role boundaries are enforced.
+
+**Selected:**
+1. **Shared Live Notification Context (`NotificationContext`):**
+   - Implemented a centralized React context (`NotificationProvider` and `useNotifications`) wrapping authenticated routes.
+   - Provides an in-memory `overdueCount` state consumed by `AuthenticatedLayout` to power the `Sidebar` badge.
+   - Implemented visibility-aware 60-second polling (`document.visibilityState === "visible"`) with deduplication locks (`inFlightRef`) to prevent overlapping background HTTP requests.
+   - Listens to window `focus` and document `visibilitychange` events to instantly revalidate counts when staff switch back to the application tab.
+   - Exposes `refreshOverdueCount()` for instant, event-driven cache invalidation across loan returns, mark lost actions, walk-in loans, and alert dismissals.
+2. **Explicit Separation Between Dismissal and Equipment Check-in:**
+   - Designed the dismissal confirmation dialog (`ConfirmDialog`) and page header guidance notice with explicit copy emphasizing that dismissing an alert silences notifications and badge counts, but does *not* return the equipment or mark it back in circulation.
+   - Alert records are removed from the local alerts list only after backend HTTP 200 confirmation.
+   - Empty state on `/alerts` clarifies that unreturned equipment may still be in active circulation under previously dismissed alerts.
+3. **Role-Enforced Badge and Endpoint Isolation:**
+   - Polling and badge fetching execute exclusively for authenticated users with role `librarian`.
+   - Notification badge is completely hidden for Members and unauthenticated visitors.
+   - Gated `/alerts` route with `<ProtectedRoute allowedRoles={["librarian"]}>`, preventing unauthorized Member navigation.
+
+**Rejected alternatives:**
+- **Local state within Sidebar:** Causes badge counts to become stale and prevents other pages (such as `/loans` or `/alerts`) from synchronizing the badge following check-ins or dismissals.
+- **WebSocket / Server-Sent Events (SSE):** Over-engineering for a small-organization internal equipment portal where 60-second visibility-aware polling with mutation-driven invalidation satisfies real-time requirements with zero server state.
+- **Automatically returning the loan upon alert dismissal:** Violates core circulation business rules; an overdue item cannot be assumed returned simply because staff acknowledged an operational delay.
+
+**Trade-offs:** 60-second polling introduces a slight delay for alerts generated while a tab sits idle, but window focus events and mutation-driven refreshes ensure the badge is always accurate during active user interaction.
+
+## Decision 56: Parallel Multi-Endpoint Dashboard Composition and Recharts Visualizations
+
+**Context:** Batch 13.12 implements the Librarian-only `/dashboard` analytics surface. We must determine how operational metrics, loan status distributions, return trends, and custodian breakdowns are fetched, how individual section errors are isolated, how visualizations are rendered without AI slop or layout thrashing, and how data discrepancies are prevented.
+
+**Selected:**
+1. **Parallel Non-Blocking Fetching via `Promise.allSettled()`:**
+   - The dashboard invokes all 3 endpoints (`/api/dashboard/kpis`, `/api/dashboard/breakdowns`, `/api/dashboard/return-trends`) concurrently on mount or refresh.
+   - Using `Promise.allSettled()` rather than `Promise.all()` ensures fault isolation: if one endpoint encounters transient failure (e.g. trends calculation), the remaining sections (KPIs, status distributions, custodian tables) still render normally with local retry buttons.
+2. **Recharts Integration with Restrained Styling:**
+   - Selected `recharts` for 8-week return trends.
+   - Disabled chart animation (`isAnimationActive={false}`) to eliminate layout shift, flickering on tab refocus, and performance overhead.
+   - Implemented custom tooltip (`WeeklyTrendsTooltip`) presenting exact UTC calendar week boundaries (`YYYY-MM-DD to YYYY-MM-DD`) and return counts with tabular numerals without heavy drop shadows.
+   - Differentiated the current in-progress week using a distinct emerald fill (`#34d399` vs `#059669`) and an asterisk indicator in X-axis labels.
+3. **Structured Horizontal Distribution Bar for Loan Statuses:**
+   - Visualizes loan distribution across all four lifecycle statuses (`requested`, `issued`, `returned`, `lost`) using a proportional segmented bar and discrete metrics cards.
+   - Clarifies directly in card subheadings that overdue loans are included under `issued`.
+4. **Tabular Custodian Breakdown with Mutual-Exclusivity Avoidance:**
+   - Presented custodian workloads as an operational table rather than pie or donut charts, clearly communicating that equipment items may have multiple assigned custodians (non-mutually exclusive).
+   - Surfaced the unassigned equipment count in a dedicated callout banner.
+
+**Rejected alternatives:**
+- **Single monolithic dashboard API endpoint:** Creates tight coupling and prevents independent caching or granular backend optimization across high-frequency KPIs and heavier trend aggregations.
+- **Pie / donut chart for custodian workloads:** Misleads operators into assuming custodian assignments sum to 100% of catalogue assets when multi-custodianship and unassigned assets exist.
+- **Fabricated percentage growth metrics:** Displaying "+12% vs last week" without a statistically valid long-term baseline violates Technical Archive design principles.
+
+**Trade-offs:** Parallel requests issue 3 HTTP trips on page load, but complete in parallel with low latency and provide independent fault resilience.
+
 ---
 
 *Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*

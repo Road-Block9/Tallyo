@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { apiClient, ApiError } from "../api/client";
+import { useNotifications } from "../context/NotificationContext";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Card } from "../components/ui/Card";
 import { Button } from "../components/ui/Button";
@@ -34,6 +35,7 @@ import {
 export function LoanList() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { refreshOverdueCount } = useNotifications();
 
   // Extract query parameters from URL state
   const search = searchParams.get("search") || "";
@@ -241,6 +243,7 @@ export function LoanList() {
     if (!returnTarget) return;
     await apiClient.returnLoan(returnTarget.id, payload);
     await fetchLoans();
+    refreshOverdueCount();
     setNotification({
       type: "success",
       message: `Equipment for loan #${returnTarget.id} checked in and returned to active circulation.`,
@@ -251,6 +254,7 @@ export function LoanList() {
     if (!lostTarget) return;
     await apiClient.markLoanLost(lostTarget.id, payload);
     await fetchLoans();
+    refreshOverdueCount();
     setNotification({
       type: "success",
       message: `Loan #${lostTarget.id} marked as lost. Asset '${lostTarget.item?.code}' automatically decommissioned/archived.`,
@@ -784,6 +788,7 @@ export function LoanList() {
         selectedLoans={loans.filter((l) => selectedLoanIds.has(l.id))}
         onSuccess={() => {
           fetchLoans();
+          refreshOverdueCount();
           setSelectedLoanIds(new Set());
           setNotification({
             type: "success",

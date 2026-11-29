@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { apiClient, ApiError } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import { useNotifications } from "../context/NotificationContext";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "../components/ui/Card";
 import { StatusBadge } from "../components/ui/StatusBadge";
@@ -34,6 +35,7 @@ import {
 export function LoanDetail() {
   const { loanId } = useParams();
   const { user } = useAuth();
+  const { refreshOverdueCount } = useNotifications();
   const navigate = useNavigate();
   const isLibrarian = user?.role === "librarian";
 
@@ -109,6 +111,7 @@ export function LoanDetail() {
     const data = await apiClient.returnLoan(loan.id, payload);
     setLoan(data.loan || { ...loan, status: "returned" });
     await fetchTimeline();
+    refreshOverdueCount();
     setNotification({
       type: "success",
       message: `Equipment checked in and returned to active circulation.`,
@@ -119,6 +122,7 @@ export function LoanDetail() {
     const data = await apiClient.markLoanLost(loan.id, payload);
     setLoan(data.loan || { ...loan, status: "lost" });
     await fetchTimeline();
+    refreshOverdueCount();
     setNotification({
       type: "success",
       message: `Loan #${loan.id} marked as lost and asset archived.`,

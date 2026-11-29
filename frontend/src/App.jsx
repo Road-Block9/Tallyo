@@ -1,6 +1,7 @@
 import React from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
+import { NotificationProvider } from "./context/NotificationContext";
 import { ProtectedRoute, PublicOnlyRoute } from "./components/auth/ProtectedRoute";
 import { AuthenticatedLayout } from "./components/layout/AuthenticatedLayout";
 import { Login } from "./pages/Login";
@@ -13,10 +14,8 @@ import { LoanDetail } from "./pages/LoanDetail";
 import { MyLoans } from "./pages/MyLoans";
 import { CustodianList } from "./pages/CustodianList";
 import { CustodianDetail } from "./pages/CustodianDetail";
-import {
-  DashboardPlaceholder,
-  AlertsPlaceholder,
-} from "./pages/Placeholders";
+import { OverdueAlerts } from "./pages/OverdueAlerts";
+import { Dashboard } from "./pages/Dashboard";
 
 function RootRedirect() {
   const { user, isLoading } = useAuth();
@@ -62,7 +61,8 @@ function RootRedirect() {
 export default function App() {
   return (
     <AuthProvider>
-      <Routes>
+      <NotificationProvider>
+        <Routes>
         {/* Root Redirect based on role */}
         <Route path="/" element={<RootRedirect />} />
 
@@ -104,7 +104,7 @@ export default function App() {
             path="/dashboard"
             element={
               <ProtectedRoute allowedRoles={["librarian"]}>
-                <DashboardPlaceholder />
+                <Dashboard />
               </ProtectedRoute>
             }
           />
@@ -136,7 +136,7 @@ export default function App() {
             path="/alerts"
             element={
               <ProtectedRoute allowedRoles={["librarian"]}>
-                <AlertsPlaceholder />
+                <OverdueAlerts />
               </ProtectedRoute>
             }
           />
@@ -155,6 +155,7 @@ export default function App() {
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
+      </NotificationProvider>
     </AuthProvider>
   );
 }
