@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 import pytest
 from app import create_app, db
@@ -226,7 +226,7 @@ def test_cross_year_and_month_boundaries(dashboard_app):
         db.session.add_all([l1, l2])
         db.session.commit()
 
-        data, err, code = DashboardService.get_return_trends(reference_time=ref_time)
+        data, _err, code = DashboardService.get_return_trends(reference_time=ref_time)
         assert code == 200
         weeks = data["weekly_returns"]
         assert len(weeks) == 8
@@ -263,7 +263,7 @@ def test_archived_items_and_bulk_returns_included_in_trends(dashboard_app):
         db.session.add_all([i1, i2])
         db.session.flush()
 
-        l1 = Loan(item_id=i1.id, borrower_id=mem.id, status="returned", returned_at=now - timedelta(days=1))
+        l1 = Loan(item_id=i1.id, borrower_id=mem.id, status="returned", returned_at=now)
         l2 = Loan(item_id=i2.id, borrower_id=mem.id, status="returned", returned_at=now)
         db.session.add_all([l1, l2])
         db.session.commit()

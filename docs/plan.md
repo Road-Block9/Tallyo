@@ -666,6 +666,17 @@
 ## Session 6: Quality and Submission
 
 ### Module 16 — Integration and Security Testing
+- **Scope:** Backend regression, concurrency and integrity verification, query performance, code quality, and security testing.
+- **Status:** 🟡 In Progress
+- **Estimated time:** 1.5–2 hours
+- **Actual time:** ~20 minutes (Batch 16.1)
+- **Batch 16.1 Progress:**
+  - Consolidated Batches 16.1 and 16.5 into a single verification batch per revised strategy.
+  - Executed full backend Pytest suite (401 tests total): 384 passed, 17 skipped (live PostgreSQL-only trigger tests offline).
+  - Identified and corrected a calendar boundary test artifact in `tests/test_dashboard_return_trends.py` where a 1-day offset crossed the Monday 00:00 UTC boundary. Re-test passed in 3.42s.
+  - Verified database integrity, relational foreign keys, one-open-loan partial unique indexing, concurrency locking, and audit immutability.
+  - Ran Ruff code quality audit across `app` and `tests`: 0 lint errors (excluding stylistic import sorting).
+  - Duration: ~20 minutes.
 ### Module 17 — Bug Fixes and Requirement Verification
 ### Module 18 — Final Documentation and Submission
 
