@@ -689,10 +689,10 @@
   - Confirmed 0 critical/high vulnerabilities; identified 2 low-severity hardening opportunities for resolution in Module 17.1 (global `MAX_CONTENT_LENGTH` request body ceiling and baseline defensive HTTP headers `X-Content-Type-Options`/`X-Frame-Options` on API responses).
   - Duration: ~10 minutes.
 ### Module 17 — Bug Fixes and Requirement Verification
-- **Scope:** Defect resolution, security hardening, repository cleanliness, and production build verification.
-- **Status:** 🟡 In Progress (Batch 17.1 Complete)
+- **Scope:** Defect resolution, security hardening, repository cleanliness, production build, and mandatory requirements verification.
+- **Status:** 🟢 Complete
 - **Estimated time:** 1 hour
-- **Actual time:** ~10 minutes (Batch 17.1)
+- **Actual time:** ~25 minutes (Batches 17.1 & 17.2)
 - **Batch 17.1 Progress:**
   - Resolved verified low-severity security hardening findings from Module 16 (SEC-01 and SEC-02).
   - Configured global request body limit `MAX_CONTENT_LENGTH = 16 * 1024 * 1024` (16 MB) in `backend/app/config.py` to prevent memory exhaustion from oversized payloads.
@@ -700,6 +700,22 @@
   - Executed Ruff on modified Python files: 0 errors. Verified live server responses return security headers.
   - Performed repository cleanup review: verified zero unused imports, zero stray debug console logs, `.gitignore` coverage, and clean `.env.example`.
   - Duration: ~10 minutes.
+- **Batch 17.2 Progress:**
+  - Executed frontend production build (`vite build`): compiled 2,844 modules into production bundle (`frontend/dist/`) in 5.32s with 0 errors.
+  - Executed production smoke check: verified Flask serving compiled React SPA (`/`), deep client-side route fallback (`/dashboard`, `/items/42`), strict JSON 404 for nonexistent API endpoints (`/api/nonexistent`), CSRF endpoint token delivery, and defensive security headers.
+  - Conducted clean installation and dependency reproducibility audit: verified Python `requirements.txt`, Node lockfile, Alembic migrations, database schemas, and Librarian provisioning CLI command (`flask create-librarian`).
+  - Verified all 10 mandatory assignment requirements against actual implementation and test evidence (10/10 Passed):
+    1. Authentication & RBAC (Email/password, Librarian/Member): **Passed**
+    2. Equipment Catalogue CRUD, Archival & Restoration: **Passed**
+    3. Loan Requests, Direct Issuance & History: **Passed**
+    4. Lifecycle Transitions, Overdue & Double-Booking Prevention: **Passed**
+    5. Custodian Management & Multiple Stewardship: **Passed**
+    6. Server-Side Loan Search, Filter, Sort & Pagination: **Passed**
+    7. CSV Import (Partial Success), Bulk Returns & CSV Export: **Passed**
+    8. Dashboard KPIs, Status Distribution & 8-Week Trends: **Passed**
+    9. Immutable Audit Timeline with Actor & Notes: **Passed**
+    10. Overdue Notification Queue, Badge & Dismissal: **Passed**
+  - Duration: ~15 minutes.
 ### Module 18 — Final Documentation and Submission
 
 ## Scope Changes
