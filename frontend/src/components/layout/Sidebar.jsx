@@ -99,27 +99,23 @@ export function Sidebar({
       >
         <div>
           {/* Brand Header */}
-          <div className="h-14 px-5 flex items-center justify-between border-b border-slate-800">
+          <div className="h-14 px-4 flex items-center justify-center relative border-b border-slate-800">
             <Link
               to={role === "librarian" ? "/dashboard" : "/items"}
-              className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 rounded"
+              className="flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 rounded px-2 py-1"
               onClick={onClose}
-              title="Tallyo - Equipment Lending Management"
+              title="Tallyo"
             >
-              <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
-              <div>
-                <span className="text-base font-bold tracking-tight text-white">Tallyo</span>
-                <span className="block text-[10px] font-medium text-slate-400 uppercase tracking-wider">
-                  Equipment Lending
-                </span>
-              </div>
+              <span className="text-2xl font-bold tracking-tight text-white">
+                Tallyo
+              </span>
             </Link>
 
             {/* Mobile Close Button */}
             <button
               type="button"
               onClick={onClose}
-              className="lg:hidden p-1.5 rounded text-slate-400 hover:text-white hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white cursor-pointer"
+              className="lg:hidden absolute right-3 p-1.5 rounded text-slate-400 hover:text-white hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white cursor-pointer"
               aria-label="Close navigation sidebar"
             >
               <X className="h-5 w-5" />
@@ -128,10 +124,6 @@ export function Sidebar({
 
           {/* Navigation Links */}
           <nav className="p-3 space-y-1" aria-label="Main Navigation">
-            <div className="px-3 pt-2 pb-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-              {role === "member" ? "Borrower Portal" : "Operations"}
-            </div>
-
             {links.map((link) => {
               const Icon = link.icon;
               // Active matching: exact match or child route match (e.g. /items/123 matches /items)

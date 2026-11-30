@@ -85,7 +85,6 @@ export function CustodianList() {
       {/* Page Header */}
       <PageHeader
         title="Custodian Management"
-        description="Librarian equipment stewardship, active custody counts, and operational accountability."
         actions={
           <Button
             variant="secondary"

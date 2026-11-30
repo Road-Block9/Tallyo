@@ -365,7 +365,6 @@ export function LoanList() {
       {/* Page Header */}
       <PageHeader
         title="Equipment Loan Management"
-        description="Fulfill borrowing requests, track active circulation, process returns, and log equipment lifecycle transitions."
         actions={
           <div className="flex items-center gap-2.5">
             <Button

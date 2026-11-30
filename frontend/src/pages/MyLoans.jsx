@@ -166,7 +166,6 @@ export function MyLoans() {
       {/* Page Header */}
       <PageHeader
         title="My Borrowed Equipment"
-        description="Track your requested loans, active equipment in your possession, due dates, and return history."
         actions={
           <div className="flex items-center gap-2.5">
             <Link to="/items">

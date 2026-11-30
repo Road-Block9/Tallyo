@@ -16,7 +16,7 @@ export function Header({
   onLogout,
 }) {
   return (
-    <header className="sticky top-0 z-30 h-14 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between">
+    <header className="sticky top-0 z-30 h-14 bg-white px-4 sm:px-6 flex items-center justify-between">
       <div className="flex items-center gap-3 min-w-0">
         {/* Mobile Hamburger Menu Toggle */}
         <button
@@ -28,13 +28,6 @@ export function Header({
         >
           <Menu className="h-5 w-5" />
         </button>
-
-        {/* Current View Title / Breadcrumb */}
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="text-sm font-semibold text-slate-900 truncate">
-            {title || "Overview"}
-          </span>
-        </div>
       </div>
 
       {/* Right Controls */}

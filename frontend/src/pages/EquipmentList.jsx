@@ -195,7 +195,7 @@ export function EquipmentList() {
         description={
           showArchived
             ? "Decommissioned or archived equipment inventory. Archived equipment is hidden from general borrowers and cannot be checked out."
-            : "Browse, search, and discover available laboratory, AV, and computing equipment."
+            : undefined
         }
         actions={
           <div className="flex items-center gap-2.5">

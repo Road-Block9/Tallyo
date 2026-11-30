@@ -7,10 +7,10 @@ import React from "react";
 export function PageHeader({ title, description, actions, children, className = "" }) {
   return (
     <div
-      className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-5 border-b border-slate-200 ${className}`}
+      className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 ${className}`}
     >
       <div className="space-y-1">
-        <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900">
+        <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-slate-900">
           {title}
         </h1>
         {description && (

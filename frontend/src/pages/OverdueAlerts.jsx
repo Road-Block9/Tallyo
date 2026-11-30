@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { apiClient, ApiError } from "../api/client";
 import { useNotifications } from "../context/NotificationContext";
 import { PageHeader } from "../components/ui/PageHeader";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "../components/ui/Card";
+import { Card, CardHeader, CardTitle, CardContent } from "../components/ui/Card";
 import {
   Table,
   TableHeader,
@@ -23,7 +23,6 @@ import {
   AlertCircle,
   X,
   Clock,
-  ShieldAlert,
 } from "lucide-react";
 
 /**
@@ -111,7 +110,6 @@ export function OverdueAlerts() {
       {/* Page Header */}
       <PageHeader
         title="Overdue Equipment Alerts"
-        description="Active circulation alerts for equipment past scheduled return dates. Longest overdue loans listed first."
         actions={
           <Button
             variant="secondary"
@@ -155,15 +153,6 @@ export function OverdueAlerts() {
           </button>
         </div>
       )}
-
-      {/* Informational Guidance Note */}
-      <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-md text-xs text-amber-900 flex items-start gap-2.5">
-        <ShieldAlert className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
-        <div className="leading-relaxed">
-          <span className="font-semibold block mb-0.5">Alert Lifecycle Guidance</span>
-          Dismissing an overdue alert acknowledges the operational delay and removes the notification badge for all staff. However, dismissal does <strong>not</strong> check in or return the equipment. To return an asset, navigate to the loan details and execute the return action.
-        </div>
-      </div>
 
       {/* Main Alerts Table Card */}
       {loading ? (

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { Link } from "react-router-dom";
 import { apiClient, ApiError } from "../api/client";
 import { PageHeader } from "../components/ui/PageHeader";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, KpiCard } from "../components/ui/Card";
+import { Card, CardHeader, CardTitle, CardContent, KpiCard } from "../components/ui/Card";
 import {
   Table,
   TableHeader,
@@ -207,7 +207,6 @@ export function Dashboard() {
       {/* Page Header */}
       <PageHeader
         title="Operational Dashboard"
-        description="High-level lending metrics, circulation status distributions, 8-week return trends, and equipment custodian workloads."
         actions={
           <Button
             variant="secondary"
@@ -313,9 +312,6 @@ export function Dashboard() {
                 {statusStats.total} total {statusStats.total === 1 ? "loan" : "loans"}
               </span>
             </div>
-            <CardDescription>
-              All recorded loan circulation records by lifecycle state. Overdue equipment is included in Issued.
-            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {breakdownsError ? (
@@ -405,9 +401,6 @@ export function Dashboard() {
                 8 calendar weeks (UTC)
               </span>
             </div>
-            <CardDescription>
-              Equipment returns checked in across the last 8 weekly intervals. Current week marked with an asterisk (*).
-            </CardDescription>
           </CardHeader>
           <CardContent>
             {trendsError ? (
@@ -493,9 +486,6 @@ export function Dashboard() {
             <h2 id="custodian-breakdown-heading" className="text-sm font-bold text-slate-900">
               Custodian Equipment Breakdown
             </h2>
-            <p className="text-xs text-slate-500">
-              Catalogue assets under direct librarian stewardship. Equipment can have multiple assigned custodians.
-            </p>
           </div>
           {breakdowns && (
             <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-slate-100 border border-slate-200 rounded text-xs text-slate-700">
