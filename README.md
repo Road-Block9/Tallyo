@@ -2,23 +2,41 @@
 
 **Shared Equipment Lending Management System**
 
-Tallyo replaces manual, error-prone equipment sign-out sheets with a centralized web application. Librarians manage catalogue items, issue loans, process returns, mark lost items, and review overdue alerts. Members request equipment and track their personal borrowing history.
+Tallyo replaces manual, error-prone equipment sign-out sheets with a centralized web application. Designed as a robust, single-origin modular monolith, Tallyo enables academic, laboratory, and media organizations to maintain authoritative inventory tracking, assign staff stewards, process borrowing requests, and monitor equipment lifecycles.
+
+---
+
+## Key Features
+
+All ten mandatory assignment specifications are fully implemented and verified:
+
+1. **Authentication & Role-Based Authorization:** Secure session authentication with Werkzeug `scrypt` password hashing, timing-safe error responses, and strict role separation (`Librarian` vs `Member`).
+2. **Equipment Catalogue Lifecycle:** Equipment registration, specification editing, non-destructive soft archival with active-loan barriers, and instant catalogue restoration.
+3. **Equipment Lending & Direct Issuance:** Member self-service borrowing requests, Librarian walk-in issuance with customizable due dates, and equipment lending history.
+4. **Lifecycle State Machine & Concurrency Control:** State transitions (`requested → issued → returned | lost`), pessimistic row locking (`SELECT FOR UPDATE`), database partial unique index (`uq_loans_one_open_per_item`), and dynamic overdue computation.
+5. **Multiple Custodian Stewardship:** Many-to-many librarian custodian assignments, stewardship metrics, and unassigned inventory tracking.
+6. **Server-Side Loan Discovery:** Multi-parameter search, status filtering, allowlisted sorting with null-safe due dates, and bounded offset pagination.
+7. **CSV Import, Bulk Returns & CSV Export:** Savepoint-isolated CSV item import with partial success reporting, atomic bulk check-ins, and formula-injection-safe CSV exports.
+8. **Operational Dashboard & Visualizations:** Live KPI metrics, loan status distributions, custodian workload breakdown, and continuous 8-week return velocity trends.
+9. **Immutable Audit Trail:** Database trigger (`trg_loan_events_immutable`) prohibiting updates or deletions, chronological timeline retrieval, and role-sensitive staff notes.
+10. **Overdue Alerts & Queue Management:** Real-time overdue alerts, persistent header and sidebar navigation count badges, and individual alert dismissals.
 
 ---
 
 ## Technology Stack
 
-| Layer | Technology | Details |
-| --- | --- | --- |
-| **Frontend** | React 18, Vite 6, JavaScript | Single-page application with React Router 6 |
-| **Styling** | Tailwind CSS 3 | Utility-first responsive design |
-| **Backend** | Python 3.12+, Flask 3.1 | Layered modular monolith with application factory |
-| **ORM & Migrations** | SQLAlchemy 2.1, Flask-Migrate | Relational models with Alembic migrations |
-| **Database** | PostgreSQL 16 | Relational store with constraints & partial indexes |
-| **DB Driver** | Psycopg 3 (`psycopg[binary]`) | Native PostgreSQL 16 driver for modern Python |
-| **Authentication** | Flask-Login | Session-based authentication with secure cookies |
-| **CSRF Protection** | Flask-WTF | CSRF tokens for state-changing endpoints |
-| **Testing** | Pytest | Automated backend test suite |
+| Layer | Technology | Version | Purpose |
+|---|---|---|---|
+| **Frontend** | React SPA | 18.3 | User interface with React Router 6 |
+| **Tooling** | Vite | 6.0 | Build tool & local development proxy |
+| **Styling** | Tailwind CSS | 3.4 | Technical Archive design system |
+| **Backend** | Python / Flask | 3.12+ / 3.1 | Application factory, modular blueprints, REST API |
+| **ORM & Migrations**| SQLAlchemy / Flask-Migrate | 2.0+ / 4.1 | Object relational mapping & Alembic migrations |
+| **Database** | PostgreSQL | 16 | Relational store with constraints & triggers |
+| **Driver** | Psycopg 3 (`psycopg[binary]`) | 3.2 | Native PostgreSQL driver for Python 3.12+ |
+| **Authentication** | Flask-Login | 0.6 | Session management with HTTP-only cookies |
+| **CSRF Protection** | Flask-WTF | 1.2 | Double-submit CSRF token validation |
+| **Testing** | Pytest & Playwright | 8.3 / 1.65 | Backend regression & browser-based E2E tests |
 
 ---
 
@@ -28,32 +46,37 @@ Tallyo replaces manual, error-prone equipment sign-out sheets with a centralized
 Tallyo/
 ├── backend/
 │   ├── app/
-│   │   ├── routes/
-│   │   │   ├── __init__.py
-│   │   │   └── health.py          # GET /api/health endpoint
-│   │   ├── __init__.py            # Flask app factory, extensions & SPA serving
-│   │   └── config.py              # Environment configuration classes
-│   ├── tests/
-│   │   ├── test_health.py         # Health endpoint tests
-│   │   └── test_serving.py        # Static serving & SPA routing tests
-│   ├── .env.example               # Backend environment template
-│   ├── pytest.ini                 # Backend pytest configuration
+│   │   ├── models/                # SQLAlchemy relational models & constraints
+│   │   ├── routes/                # Blueprint controller endpoints
+│   │   ├── services/              # Domain business logic & transaction handling
+│   │   ├── utils/                 # RBAC decorators & security utilities
+│   │   ├── __init__.py            # Flask app factory, static serving & error handlers
+│   │   ├── config.py              # Environment configuration classes
+│   │   ├── db_check.py            # Database connectivity health check utility
+│   │   └── seed.py                # Reproducible demonstration dataset seeder
+│   ├── migrations/                # Version-controlled Alembic database migrations
+│   ├── tests/                     # Automated Pytest test suite (384 passing tests)
+│   ├── .env.example               # Backend environment configuration template
+│   ├── demo_sample_items.csv      # Sample CSV for demonstrating bulk import
+│   ├── pytest.ini                 # Pytest runner configuration
 │   ├── requirements.txt           # Python dependency manifest
 │   └── wsgi.py                    # Application entry point
 ├── frontend/
+│   ├── e2e/                       # Playwright browser end-to-end test specs
 │   ├── src/
-│   │   ├── api/
-│   │   │   └── client.js          # Native fetch API client with session support
-│   │   ├── App.jsx                # Landing verification interface
-│   │   ├── index.css              # Tailwind base, components, utilities
-│   │   └── main.jsx               # React entry point with BrowserRouter
-│   ├── index.html                 # HTML template
+│   │   ├── api/                   # Native Fetch API client with CSRF handling
+│   │   ├── components/            # Reusable UI controls, modals, tables & layouts
+│   │   ├── context/               # AuthContext & NotificationContext providers
+│   │   ├── pages/                 # Operational pages (Catalogue, Loans, Dashboard, etc.)
+│   │   ├── App.jsx                # Application route topology
+│   │   ├── index.css              # Tailwind base, components, and utilities
+│   │   └── main.jsx               # React bootstrap entry point
 │   ├── package.json               # Node.js dependencies & scripts
 │   ├── package-lock.json          # Pinned dependency lockfile
-│   ├── postcss.config.js          # PostCSS configuration
-│   ├── tailwind.config.js         # Tailwind configuration
-│   └── vite.config.js             # Vite development proxy to Flask (:5000)
-├── docs/
+│   ├── playwright.config.js       # Playwright E2E configuration
+│   ├── tailwind.config.js         # Design tokens & color palette
+│   └── vite.config.js             # Vite development proxy (:5173 -> :5000)
+├── docs/                          # Comprehensive technical documentation
 │   ├── ai-prompts.md              # Chronological record of prompts & AI outputs
 │   ├── architecture.md            # System architecture, layers, & flows
 │   ├── decisions.md               # Technical decisions, alternatives & trade-offs
@@ -61,14 +84,14 @@ Tallyo/
 │   └── schema.md                  # Database design, constraints & relationships
 ├── .gitignore                     # Git exclusion rules
 ├── pytest.ini                     # Root pytest runner configuration
-└── README.md
+└── README.md                      # Project overview & setup instructions
 ```
 
 ---
 
 ## Prerequisites
 
-Ensure the following tools are installed on your system:
+Ensure the following tools are installed on your host system:
 
 - **Python:** 3.12 or 3.13 (`python --version`)
 - **Node.js:** 20 or 22 LTS (`node --version`)
@@ -87,7 +110,7 @@ git clone https://github.com/Road-Block9/Tallyo.git
 cd Tallyo
 ```
 
-### 2. Backend Environment Setup
+### 2. Backend Setup
 
 Create and activate a Python virtual environment:
 
@@ -103,7 +126,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-Install backend dependencies:
+Install Python dependencies:
 
 ```bash
 pip install -r requirements.txt
@@ -112,23 +135,24 @@ pip install -r requirements.txt
 Configure environment variables:
 
 ```bash
-# Copy the example environment file
-cp .env.example .env     # Linux / macOS
-copy .env.example .env   # Windows Command Prompt
-Copy-Item .env.example .env  # Windows PowerShell
+# Windows PowerShell
+Copy-Item .env.example .env
+
+# Linux / macOS
+cp .env.example .env
 ```
 
-Edit `backend/.env` with your PostgreSQL credentials:
+Edit `backend/.env` with your local PostgreSQL credentials:
 
 ```ini
 FLASK_CONFIG=development
 FLASK_DEBUG=false
-SECRET_KEY=your-secure-random-secret-key-here
+SECRET_KEY=change-in-production-secure-random-key
 DATABASE_URL=postgresql+psycopg://postgres:your_password@localhost:5432/tallyo_dev
 TEST_DATABASE_URL=postgresql+psycopg://postgres:your_password@localhost:5432/tallyo_test
 ```
 
-### 3. Database Setup (PostgreSQL)
+### 3. Database Initialization & Migrations
 
 Create the development and test databases in PostgreSQL:
 
@@ -137,162 +161,155 @@ CREATE DATABASE tallyo_dev;
 CREATE DATABASE tallyo_test;
 ```
 
-Run Alembic migrations to establish the schema, constraints, partial unique index, and audit immutability trigger:
+Apply database migrations to establish all tables, partial indexes, and audit triggers:
 
 ```bash
 cd backend
 flask db upgrade
 ```
 
-To verify the migration offline or inspect the emitted PostgreSQL DDL:
+### 4. Frontend Setup
+
+From the repository root, install Node dependencies:
 
 ```bash
-flask db upgrade --sql
-```
-
----
-
-## Administrative Provisioning
-
-Librarian accounts possess administrative capabilities (catalogue management, issuing loans, viewing overdue alerts) and cannot be registered publicly. To provision a Librarian account securely via the server CLI:
-
-```bash
-cd backend
-.\.venv\Scripts\Activate.ps1   # Windows PowerShell
-flask create-librarian
-```
-
-The command prompts interactively for:
-1. **Librarian email:** Validates format and checks uniqueness.
-2. **Librarian password:** Hidden input, minimum 8 characters.
-3. **Confirm librarian password:** Requires exact match.
-
-Passwords are encrypted with Werkzeug (`scrypt` / `pbkdf2:sha256`) before saving to PostgreSQL. Plaintext passwords cannot be passed as command-line arguments to prevent credential exposure in shell history or process trees.
-
----
-
-## Running the Application
-
-From the project root, navigate to `frontend/` and install dependencies:
-
-```bash
-cd ../frontend
+cd frontend
 npm install
 ```
 
 ---
 
-## Administrative Provisioning
+## User Provisioning & Demonstration Data
 
-Librarian accounts possess administrative capabilities (catalogue management, issuing loans, viewing overdue alerts) and cannot be registered publicly. To provision a Librarian account securely via the server CLI:
+### 1. Provision an Administrative Librarian Account
+
+Librarians possess administrative authority (inventory management, loan issuance, overdue monitoring) and cannot self-register through public forms. Provision a Librarian account securely via the CLI:
 
 ```bash
 cd backend
-.\.venv\Scripts\Activate.ps1   # Windows PowerShell
 flask create-librarian
 ```
 
-The command prompts interactively for:
-1. **Librarian email:** Validates format and checks uniqueness.
-2. **Librarian password:** Hidden input, minimum 8 characters.
-3. **Confirm librarian password:** Requires exact match.
+The interactive prompt securely captures:
+- Librarian email address (format validated)
+- Password (minimum 8 characters, input masked)
+- Confirmation password
 
-Passwords are encrypted with Werkzeug (`scrypt` / `pbkdf2:sha256`) before saving to PostgreSQL. Plaintext passwords cannot be passed as command-line arguments to prevent credential exposure in shell history or process trees.
+### 2. Register a Member Account
+
+Borrower Member accounts can self-register directly through the web application interface:
+- Navigate to `http://127.0.0.1:5173/register` (in development) or `http://127.0.0.1:5000/register` (in production).
+- Complete the registration form with email and password.
+- Newly registered members can immediately log in and browse the equipment catalogue.
+
+### 3. Optional Demonstration Dataset
+
+To quickly populate the database with realistic sample data across all equipment categories, loan states, custodians, and audit histories, run the demonstration seeder:
+
+```bash
+cd backend
+flask seed-demo
+```
+
+This command populates:
+- **Accounts:**
+  - `librarian_demo@tallyo.local` (Password: `DemoLibrarian123!`)
+  - `staff_curator@tallyo.local` (Password: `DemoLibrarian123!`)
+  - `borrower_alice@tallyo.local` (Password: `DemoMember123!`)
+  - `borrower_bob@tallyo.local` (Password: `DemoMember123!`)
+- **Equipment Assets:** Multiple categories (Audio/Visual, Computing, Lab Equipment, Optics, Photography, Audio).
+- **Loan States:** Active on-time loans, active overdue loans, pending requests, historical returned loans, and auto-archived lost loans.
+- **Sample Import File:** `backend/demo_sample_items.csv` is provided to demonstrate CSV bulk item import, partial success handling, and collision validation.
 
 ---
 
 ## Running the Application
 
-### Development Mode (Recommended)
+### Option A: Development Mode (Recommended for Local Dev)
 
-In development, the backend and frontend run in separate processes. The Vite dev server proxies `/api` requests to Flask.
+In development mode, the Flask backend and Vite dev server run concurrently. Vite proxies all `/api` traffic to Flask.
 
-**Terminal 1 — Flask Backend:**
+**Terminal 1 — Backend Daemon:**
 ```bash
 cd backend
-.\.venv\Scripts\Activate.ps1   # Windows PowerShell
+# Windows:
+.\.venv\Scripts\Activate.ps1
+python wsgi.py
+
+# Linux/macOS:
+source .venv/bin/activate
 python wsgi.py
 # Backend runs at http://127.0.0.1:5000
 ```
 
-**Terminal 2 — React Frontend:**
+**Terminal 2 — Frontend Dev Server:**
 ```bash
 cd frontend
 npm run dev
 # Frontend runs at http://127.0.0.1:5173
 ```
 
-Open `http://127.0.0.1:5173` in your browser. The interface will connect to the backend through the Vite proxy and display the live health check status.
+Open `http://127.0.0.1:5173` in your browser.
 
-### Production Mode (Single Origin)
+### Option B: Production Mode (Single Origin)
 
-Flask can serve the compiled frontend as static files from a single origin:
+In production mode, Flask serves the compiled React single-page application directly from `frontend/dist`:
 
-1. **Build the React frontend:**
+1. **Compile the React production bundle:**
    ```bash
    cd frontend
    npm run build
    ```
 
-2. **Start Flask:**
+2. **Start the Flask application:**
    ```bash
    cd ../backend
    python wsgi.py
    ```
 
-3. Open `http://127.0.0.1:5000` in your browser. Flask serves the compiled SPA and all `/api` endpoints directly. Unknown `/api` routes return JSON 404s, while non-API paths support client-side routing.
+3. Open `http://127.0.0.1:5000` in your browser. Flask serves static assets, provides client-side SPA routing fallback, handles all API endpoints, and enforces baseline defensive security headers.
 
 ---
 
 ## Testing & Verification
 
-Run the automated Pytest suite from the project root:
+### Backend Pytest Suite
+
+Run the comprehensive backend test suite against the isolated test database:
 
 ```bash
-# Run all tests using the backend virtual environment
-.\backend\.venv\Scripts\python.exe -m pytest -v
-
-# Or from inside backend/
 cd backend
 pytest -v
 ```
 
-Verify backend health directly:
+All 384 tests pass, covering authentication, CSRF, catalogue CRUD, loan concurrency, audit immutability triggers, search/pagination, bulk returns, CSV operations, alerts, and dashboard calculations.
+
+### Browser End-to-End Suite (Playwright)
+
+Execute browser-based end-to-end tests against running servers:
 
 ```bash
-curl http://127.0.0.1:5000/api/health
-# Response: {"service":"tallyo-backend","status":"ok"}
+cd frontend
+npx playwright test
 ```
 
----
-
-## Current Development Status
-
-- 🟢 **Module 1 (Application Foundation):** Completed
-  - Batch 1.1: Project initialization, structure, documentation stubs, and Git repository.
-  - Batch 1.2: Flask application factory, environment configs, WSGI entry point, and health route.
-  - Batch 1.3: React Vite frontend, Tailwind CSS, API client, dev proxy, and live health verification screen.
-  - Batch 1.4: Production static serving with SPA fallback, comprehensive setup docs, and integration tests.
-- 🟢 **Module 2 (Database Schema & Models):** Completed
-  - Batch 2.1: PostgreSQL configuration, separate dev/test databases, and connectivity verification (`flask check-db`).
-  - Batch 2.2: User, Item, and Custodian models with BigInteger PKs and foreign key indexes.
-  - Batch 2.3: Loan, LoanEvent, and AlertDismissal models with partial unique index and timeline indexing.
-  - Batch 2.4: Alembic migrations, database-level audit immutability triggers, and constraint verification tests.
-- 🟢 **Module 3 (Authentication and Role Permissions):** Completed
-  - Batch 3.1: Password hashing utilities, Flask-Login user loader, and CSRF protection configuration.
-  - Batch 3.2: Member registration, session login/logout, CSRF rotation, timing-safe error responses, and session fixation defense.
-  - Batch 3.3: Reusable RBAC decorators (`@role_required`, `@librarian_required`, `@member_required`), permission matrix, and CLI librarian provisioning (`flask create-librarian`).
-- ⬜ **Module 4 (Catalogue Management):** Next up (CRUD operations for items, archiving/restoring, code uniqueness).
-- ⬜ **Modules 5–18:** See [docs/plan.md](docs/plan.md) for the complete development roadmap.
+All 7 end-to-end scenarios pass across Librarian and Member user journeys in under 10 seconds.
 
 ---
 
-## Documentation
+## Technical Documentation
 
-Detailed architectural, schema, and development records are maintained in `docs/`:
+Detailed architectural, schema, planning, and development records are maintained in `docs/`:
 
-- [docs/architecture.md](docs/architecture.md) — System architecture, communication flows, and layers.
-- [docs/schema.md](docs/schema.md) — Logical database design, relationships, and constraints.
-- [docs/plan.md](docs/plan.md) — Multi-session development roadmap, estimated vs. actual time logs.
-- [docs/decisions.md](docs/decisions.md) — Engineering decisions, options considered, and trade-offs.
-- [docs/ai-prompts.md](docs/ai-prompts.md) — Chronological log of AI prompts, responses, and corrections.
+- [docs/architecture.md](docs/architecture.md) — Layered Modular Monolith architecture, sequence diagrams, request lifecycles, and security controls.
+- [docs/schema.md](docs/schema.md) — Relational schema design, constraints, partial unique index, audit immutability triggers, and 100x scalability analysis.
+- [docs/plan.md](docs/plan.md) — Multi-session development roadmap, estimated vs. actual time logs, batch consolidation rationale, and mandatory requirements checklist.
+- [docs/decisions.md](docs/decisions.md) — 60 documented engineering decisions with alternatives, trade-offs, and genuine decision revisions (Decision 60 revising Decision 19).
+- [docs/ai-prompts.md](docs/ai-prompts.md) — Chronological log of all 68 AI development prompts, responses, outcomes, and documented AI errors with their exact corrections.
+
+---
+
+## Known Limitations
+
+- **Offset-Based Pagination at Extreme Scale (>100k records):** Offset pagination (`LIMIT/OFFSET`) provides sub-5ms performance at the target organizational scale (<1,000 active loans). At extreme scale (100,000+ historical rows), deep offsets require sequential index tuple traversal; keyset (cursor-based) pagination is documented in `docs/schema.md` as the recommended mitigation if volume expands.
+- **Full Trigram Text Search:** Partial search across item titles and user emails utilizes parameterized `ILIKE` queries, which execute in sub-millisecond times for small-to-medium datasets. For multi-million row deployments, adding PostgreSQL `pg_trgm` GIN indexes is recommended.

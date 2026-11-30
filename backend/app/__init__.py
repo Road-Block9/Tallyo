@@ -122,6 +122,20 @@ def create_app(config_name=None, config_override=None):
             f"Success: Librarian account '{user.email}' created successfully (ID: {user.id})."
         )
 
+    @app.cli.command("seed-demo")
+    def seed_demo_command():
+        """Flask CLI command to populate reproducible demonstration data."""
+        from app.seed import seed_demonstration_data
+
+        result = seed_demonstration_data()
+        if result["status"] == "already_seeded":
+            click.echo(f"Notice: {result['message']}")
+        else:
+            click.echo(f"Success: {result['message']}")
+            click.echo("\nDemonstration accounts provisioned:")
+            for acc in result["accounts"]:
+                click.echo(f"  [{acc['role'].upper()}] {acc['email']} (Password: {acc['password']})")
+
     # Register API blueprints
     from app.routes.alerts import alerts_bp
     from app.routes.auth import auth_bp
