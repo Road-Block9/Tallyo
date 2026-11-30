@@ -717,11 +717,26 @@
     10. Overdue Notification Queue, Badge & Dismissal: **Passed**
   - Duration: ~15 minutes.
 ### Module 18 — Final Documentation and Submission
+- **Scope:** Review, correction, and finalization of all five core technical documents (`architecture.md`, `schema.md`, `plan.md`, `decisions.md`, `ai-prompts.md`) and submission packaging.
+- **Status:** 🟡 In Progress (Batch 18.1 Complete)
+- **Estimated time:** 1 hour
+- **Actual time:** ~15 minutes (Batch 18.1)
+- **Batch 18.1 Progress:**
+  - Reviewed and updated `docs/architecture.md`: added representative Mermaid sequence diagram and step-by-step trace of the end-to-end equipment borrowing, issuance, return, and audit event lifecycle; updated security architecture with global `MAX_CONTENT_LENGTH` and defensive baseline HTTP response headers; finalized document status as completed & verified.
+  - Reviewed and updated `docs/schema.md`: updated status notes to reflect completed migration and verification across all six tables (`users`, `items`, `item_custodians`, `loans`, `loan_events`, `alert_dismissals`); verified table columns, constraints, partial unique index `uq_loans_one_open_per_item`, audit trigger `trg_loan_events_immutable`, denormalization decisions, and 100x scalability analysis.
+  - Reviewed and updated `docs/decisions.md`: documented Decision 60 as a genuine revision of Decision 19 (elevating blueprint-only security headers to application-wide `@app.after_request` headers and establishing `MAX_CONTENT_LENGTH`); cross-referenced revision in Decision 19; confirmed 60 comprehensive decisions covering context, alternatives, selected approach, and trade-offs.
+  - Reviewed and updated `docs/ai-prompts.md`: updated chronological prompt records through Prompt 68; verified grouping by purpose, outcomes, detailed AI error/correction records, and documented roadmap consolidation.
+  - Verified documentation consistency: confirmed full agreement across all five core documents regarding actual source code, database models, business logic, RBAC rules, and operational workflows.
+  - Duration: ~15 minutes.
 
-## Scope Changes
+## Scope Changes and Roadmap Consolidation
 
-- **Module 15 Consolidation:** Consolidated originally planned Batches 15.1, 15.2, and 15.3 into a single combined batch to optimize weekly usage and adhere to the 3 December submission deadline. Testing focused on newly written code, deferring full regression/integration testing to Module 16.
+To optimize development usage and maintain rigorous quality ahead of the submission deadline, the roadmap was consolidated while keeping all 10 mandatory assignment specifications intact:
+- **Module 15 Consolidation:** Consolidated originally planned Batches 15.1, 15.2, and 15.3 into a single combined frontend reliability batch (Prompt 62). Focused on loading state preservation, centralized session expiration (401) handling, defensive error fallbacks, and input boundary validation.
+- **Module 16 Consolidation:** Consolidated backend verification (Batches 16.1 and 16.5) into a single Pytest/Ruff pass (384 passed, 17 skipped; Prompt 63); consolidated Librarian and Member end-to-end browser verification (Batches 16.2 and 16.3) into a single Playwright suite (7 passed, 0 failed; Prompt 64); and executed a focused security audit using Semgrep (442 rules, 0 findings; Prompt 65).
+- **Module 17 Consolidation:** Combined defect resolution and code cleanup into Batch 17.1 (resolving SEC-01 and SEC-02 hardening items; Prompt 66); combined mandatory requirements verification, production compilation, and clean installation checks into Batch 17.2 (Prompt 67).
+- **Module 18 Structuring:** Structured into Batch 18.1 (Final Technical Documentation Review across all 5 files) and Batch 18.2 (Submission Packaging and Readiness).
 
 ---
 
-*Status: This plan will be updated with actual durations and scope adjustments after each batch/module.*
+*Status: In Progress. Module 18 Batch 18.1 complete; Batch 18.2 pending.*

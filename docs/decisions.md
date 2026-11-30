@@ -246,6 +246,9 @@
 
 ## Decision 19: Blueprint-Level Security Headers and Production Startup Validation
 
+> [!NOTE]
+> **Decision Revised in Decision 60 (Module 17):** In Batch 17.1, blueprint-only header scoping was identified as leaving non-auth API endpoints and static SPA responses without defensive headers. This approach was revised to implement an application-wide `@app.after_request` hook and global `MAX_CONTENT_LENGTH` ceiling.
+
 **Context:** Authentication responses (including error messages, CSRF tokens, and user profile data) must never be cached by intermediate proxies, browser disks, or shared caches. Additionally, production environments must fail fast if secrets are missing.
 
 **Selected:**
@@ -1281,6 +1284,21 @@
 
 **Trade-offs:** Implementing custom focus trapping and restoration requires careful query selector maintenance for interactive elements, but provides lightweight, zero-dependency WCAG AA compliance.
 
+## Decision 60: Global Application Security Headers and Request Payload Ceiling (Revision of Decision 19)
+
+**Context:** Decision 19 established security headers (`Cache-Control: no-store`) strictly at the blueprint level for authentication routes (`@auth_bp.after_request`). During the Module 16 security audit (Batch 16.3) and defect resolution (Batch 17.1), source review revealed that non-auth endpoints (`/api/items`, `/api/loans`, `/api/dashboard`, `/api/custodians`) and SPA routes lacked baseline defensive HTTP headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`). Furthermore, while CSV uploads enforced a 2 MB size limit within service code, Flask itself lacked a global request payload ceiling (`MAX_CONTENT_LENGTH`), leaving other endpoints exposed to potential memory exhaustion attacks from maliciously oversized payloads.
+
+**Selected:**
+1. **Application-Wide Response Hardening:** Replaced blueprint-only header scoping with a centralized `@app.after_request` handler on the Flask application instance in `app/__init__.py`. Uses `response.headers.setdefault(...)` to guarantee that all API responses and static file deliveries carry `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and `Referrer-Policy: strict-origin-when-cross-origin` without overriding custom headers (such as CSV download attachments or authentication cache-busting).
+2. **Global Payload Boundary:** Configured `MAX_CONTENT_LENGTH = 16 * 1024 * 1024` (16 MB) in `Config` (`app/config.py`), establishing a framework-level defense-in-depth ceiling for unparsed request streams.
+
+**Rejected alternatives:**
+- **Retaining blueprint-only security headers:** Leaves general catalogue and lending endpoints without defensive MIME-sniffing or clickjacking protection.
+- **Manually applying `@after_request` hooks to each blueprint independently:** Repetitive, error-prone, and fails to protect global 404 handlers or compiled static SPA file deliveries.
+- **External reverse proxy (Nginx/Caddy) headers:** Adds external process dependencies contrary to the standalone modular monolith deployment model required for the assignment.
+
+**Trade-offs:** Centralized `@app.after_request` adds negligible per-request overhead while ensuring complete application-wide defense-in-depth across all endpoints and SPA fallbacks.
+
 ---
 
-*Decisions will be added as development progresses. At least one decision will be genuinely reversed if circumstances warrant it during implementation.*
+*Status: Completed & Verified. All 60 engineering decisions documented with trade-offs and rationale; includes genuine revision of Decision 19 in Decision 60.*
