@@ -647,7 +647,21 @@
   - Duration: ~15 minutes.
   - **Module 14 Completed.** Total Module 14 Duration: ~45 minutes vs estimated 2–3 hours.
 
-### Module 15 — Error Handling and UX
+### Module 15 — Frontend Reliability (Combined Batch)
+- **Scope:** Loading indicators, empty states, background refresh data preservation, form validations (length bounds, future dates), error normalization (401 session expiration, 403, 404, 500, network), and success feedback synchronization.
+- **Status:** 🟢 Completed
+- **Estimated time:** 2 hours
+- **Actual time:** ~25 minutes (Combined batch)
+- **Module 15 Progress:**
+  - Consolidated Batches 15.1, 15.2, and 15.3 into a single combined reliability pass per optimized development strategy.
+  - Implemented background refresh state (`refreshing`) across `EquipmentList`, `LoanList`, `MyLoans`, `CustodianList`, `CustodianDetail`, `EquipmentDetail`, and `LoanDetail`, preserving mounted table rows and data views during re-fetching while indicating progress via spinning action icons.
+  - Added centralized 401 Unauthorized expiration hook (`setUnauthorizedHandler`) in `apiClient` wired to `AuthContext`, cleanly clearing expired sessions without broken UI states.
+  - Normalized fallback error messaging for 403 Forbidden, 404 Not Found, 500 Internal Error, and offline network connectivity failures in `apiClient`.
+  - Added 6-second auto-dismiss timers across transient success notification banners.
+  - Added client-side length validations (1000 character limits on inspection/return/loss notes, 100 max batch limit on bulk returns) in `LoanActionModals` and `BulkReturnModal`.
+  - Cleared server error alerts upon user modification in `Login` and `Register`.
+  - Verified production build (`npm run build`: 0 errors in 10.03s, gzip: 221.50 kB) and passed targeted component verification.
+  - **Module 15 Completed.**
 
 ## Session 6: Quality and Submission
 
@@ -657,7 +671,7 @@
 
 ## Scope Changes
 
-*None yet. Changes will be recorded as they occur.*
+- **Module 15 Consolidation:** Consolidated originally planned Batches 15.1, 15.2, and 15.3 into a single combined batch to optimize weekly usage and adhere to the 3 December submission deadline. Testing focused on newly written code, deferring full regression/integration testing to Module 16.
 
 ---
 

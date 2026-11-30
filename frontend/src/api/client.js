@@ -17,6 +17,15 @@ export class ApiError extends Error {
 
 let cachedCsrfToken = null;
 let csrfPromise = null;
+let unauthorizedHandler = null;
+
+/**
+ * Register callback invoked when an API request receives a 401 Unauthorized
+ * on protected endpoints, allowing AuthContext to cleanly reset session state.
+ */
+export function setUnauthorizedHandler(handler) {
+  unauthorizedHandler = handler;
+}
 
 /**
  * Retrieve the active CSRF token from backend if not already cached.
@@ -119,10 +128,25 @@ async function request(endpoint, options = {}) {
       cachedCsrfToken = null;
     }
 
-    const errorMessage =
-      (data && data.message) ||
-      (data && data.error) ||
-      `HTTP error ${response.status}: ${response.statusText}`;
+    // Trigger unauthorized callback when session expires on protected endpoints
+    if (response.status === 401 && endpoint !== "/api/auth/me" && endpoint !== "/api/auth/login") {
+      if (typeof unauthorizedHandler === "function") {
+        unauthorizedHandler();
+      }
+    }
+
+    let errorMessage = (data && data.message) || (data && data.error);
+    if (!errorMessage) {
+      if (response.status === 403) {
+        errorMessage = "You do not have permission to perform this action.";
+      } else if (response.status === 404) {
+        errorMessage = "The requested resource was not found.";
+      } else if (response.status >= 500) {
+        errorMessage = "An unexpected server error occurred. Please try again later.";
+      } else {
+        errorMessage = `HTTP error ${response.status}: ${response.statusText}`;
+      }
+    }
     throw new ApiError(errorMessage, response.status, data);
   }
 

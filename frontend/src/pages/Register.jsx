@@ -124,6 +124,7 @@ export function Register() {
               onChange={(e) => {
                 setEmail(e.target.value);
                 if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: "" }));
+                if (serverError) setServerError("");
               }}
               error={fieldErrors.email}
               required
@@ -141,6 +142,7 @@ export function Register() {
               onChange={(e) => {
                 setPassword(e.target.value);
                 if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: "" }));
+                if (serverError) setServerError("");
               }}
               error={fieldErrors.password}
               hint="Min. 8 characters with uppercase, lowercase, and numbers."
@@ -176,6 +178,7 @@ export function Register() {
                 if (fieldErrors.confirmPassword) {
                   setFieldErrors((prev) => ({ ...prev, confirmPassword: "" }));
                 }
+                if (serverError) setServerError("");
               }}
               error={fieldErrors.confirmPassword}
               required

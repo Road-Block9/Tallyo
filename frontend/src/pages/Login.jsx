@@ -112,6 +112,7 @@ export function Login() {
               onChange={(e) => {
                 setEmail(e.target.value);
                 if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: "" }));
+                if (serverError) setServerError("");
               }}
               error={fieldErrors.email}
               required
@@ -129,6 +130,7 @@ export function Login() {
               onChange={(e) => {
                 setPassword(e.target.value);
                 if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: "" }));
+                if (serverError) setServerError("");
               }}
               error={fieldErrors.password}
               required

@@ -39,6 +39,10 @@ export function IssueLoanModal({ isOpen, onClose, loan, onConfirm }) {
       setError("A future due date is required to issue a loan.");
       return;
     }
+    if (notes && notes.length > 1000) {
+      setError("Librarian notes cannot exceed 1000 characters.");
+      return;
+    }
 
     setIsSubmitting(true);
     setError(null);
@@ -173,6 +177,10 @@ export function ReturnLoanModal({ isOpen, onClose, loan, onConfirm }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (notes && notes.length > 1000) {
+      setError("Return notes cannot exceed 1000 characters.");
+      return;
+    }
     setIsSubmitting(true);
     setError(null);
     try {
@@ -292,6 +300,10 @@ export function MarkLostModal({ isOpen, onClose, loan, onConfirm }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (notes && notes.length > 1000) {
+      setError("Return notes cannot exceed 1000 characters.");
+      return;
+    }
     setIsSubmitting(true);
     setError(null);
     try {
@@ -418,6 +430,10 @@ export function DirectLoanModal({
     }
     if (!dueDate) {
       setError("Please set a future due date.");
+      return;
+    }
+    if (notes && notes.length > 1000) {
+      setError("Inspection notes cannot exceed 1000 characters.");
       return;
     }
 

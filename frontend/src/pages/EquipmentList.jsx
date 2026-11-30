@@ -31,6 +31,7 @@ export function EquipmentList() {
 
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
   const [notification, setNotification] = useState(null);
 
@@ -48,8 +49,19 @@ export function EquipmentList() {
   const [dialogLoading, setDialogLoading] = useState(false);
   const [dialogError, setDialogError] = useState(null);
 
-  const fetchItems = useCallback(async () => {
-    setLoading(true);
+  // Auto-dismiss transient notifications after 6 seconds
+  useEffect(() => {
+    if (!notification) return;
+    const timer = setTimeout(() => setNotification(null), 6000);
+    return () => clearTimeout(timer);
+  }, [notification]);
+
+  const fetchItems = useCallback(async (isRefresh = false) => {
+    if (isRefresh && items.length > 0) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
     setError(null);
     try {
       const params = {};
@@ -60,11 +72,12 @@ export function EquipmentList() {
       setItems(data.items || []);
     } catch (err) {
       setError(err.message || "Failed to load equipment catalogue.");
-      setItems([]);
+      if (!isRefresh) setItems([]);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  }, [isLibrarian, showArchived]);
+  }, [isLibrarian, showArchived, items.length]);
 
   useEffect(() => {
     fetchItems();
@@ -120,7 +133,7 @@ export function EquipmentList() {
   // Creation handler
   const handleCreateItem = async (payload) => {
     await apiClient.createItem(payload);
-    await fetchItems();
+    await fetchItems(true);
     setNotification({
       type: "success",
       message: `Equipment asset '${payload.code}' (${payload.title}) registered successfully.`,
@@ -135,7 +148,7 @@ export function EquipmentList() {
     try {
       await apiClient.archiveItem(archiveTarget.id);
       setArchiveTarget(null);
-      await fetchItems();
+      await fetchItems(true);
       setNotification({
         type: "success",
         message: `Equipment asset '${archiveTarget.code}' archived successfully.`,
@@ -162,7 +175,7 @@ export function EquipmentList() {
     try {
       await apiClient.restoreItem(restoreTarget.id);
       setRestoreTarget(null);
-      await fetchItems();
+      await fetchItems(true);
       setNotification({
         type: "success",
         message: `Equipment asset '${restoreTarget.code}' restored to active catalogue.`,
@@ -225,8 +238,8 @@ export function EquipmentList() {
               variant="secondary"
               size="sm"
               icon={RefreshCw}
-              isLoading={loading}
-              onClick={fetchItems}
+              isLoading={refreshing}
+              onClick={() => fetchItems(true)}
               title="Refresh catalogue list"
               aria-label="Refresh catalogue"
             >

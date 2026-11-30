@@ -58,6 +58,15 @@ export function BulkReturnModal({
     e.preventDefault();
     if (selectedLoans.length === 0 || isSubmitting) return;
 
+    if (selectedLoans.length > 100) {
+      setGeneralError("Bulk return limit exceeded: maximum 100 loans permitted per batch operation.");
+      return;
+    }
+    if (notes && notes.length > 1000) {
+      setGeneralError("Inspection notes cannot exceed 1000 characters.");
+      return;
+    }
+
     setIsSubmitting(true);
     setGeneralError(null);
     setResult(null);

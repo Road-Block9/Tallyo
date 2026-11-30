@@ -42,16 +42,28 @@ export function OverdueAlerts() {
 
   const [alerts, setAlerts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
   const [notification, setNotification] = useState(null);
+
+  // Auto-dismiss transient notifications after 6 seconds
+  useEffect(() => {
+    if (!notification) return;
+    const timer = setTimeout(() => setNotification(null), 6000);
+    return () => clearTimeout(timer);
+  }, [notification]);
 
   // Dismissal confirmation state
   const [alertToDismiss, setAlertToDismiss] = useState(null);
   const [dismissLoading, setDismissLoading] = useState(false);
   const [dismissError, setDismissError] = useState(null);
 
-  const fetchAlerts = useCallback(async () => {
-    setLoading(true);
+  const fetchAlerts = useCallback(async (isRefresh = false) => {
+    if (isRefresh && alerts.length > 0) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
     setError(null);
     try {
       const data = await apiClient.getOverdueAlerts();
@@ -60,11 +72,12 @@ export function OverdueAlerts() {
       refreshOverdueCount();
     } catch (err) {
       setError(err.message || "Failed to load overdue equipment alerts.");
-      setAlerts([]);
+      if (!isRefresh) setAlerts([]);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  }, [refreshOverdueCount]);
+  }, [refreshOverdueCount, alerts.length]);
 
   useEffect(() => {
     fetchAlerts();
@@ -104,8 +117,8 @@ export function OverdueAlerts() {
             variant="secondary"
             size="sm"
             icon={RefreshCw}
-            isLoading={loading}
-            onClick={fetchAlerts}
+            isLoading={refreshing}
+            onClick={() => fetchAlerts(true)}
             className="h-8 px-2.5 text-xs"
             title="Refresh overdue alerts"
           >

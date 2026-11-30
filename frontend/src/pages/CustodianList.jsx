@@ -37,22 +37,28 @@ export function CustodianList() {
   const navigate = useNavigate();
   const [custodians, setCustodians] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
 
-  const fetchCustodians = useCallback(async () => {
-    setLoading(true);
+  const fetchCustodians = useCallback(async (isRefresh = false) => {
+    if (isRefresh && custodians.length > 0) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
     setError(null);
     try {
       const data = await apiClient.getCustodians();
       setCustodians(data.custodians || []);
     } catch (err) {
       setError(err.message || "Failed to load custodian records.");
-      setCustodians([]);
+      if (!isRefresh) setCustodians([]);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  }, []);
+  }, [custodians.length]);
 
   useEffect(() => {
     fetchCustodians();
@@ -85,7 +91,8 @@ export function CustodianList() {
             variant="secondary"
             size="sm"
             icon={RefreshCw}
-            onClick={fetchCustodians}
+            isLoading={refreshing}
+            onClick={() => fetchCustodians(true)}
             className="h-8 px-2.5 text-xs"
             title="Refresh custodian records"
           >

@@ -41,9 +41,17 @@ export function LoanDetail() {
 
   const [loan, setLoan] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState(null);
   const [notification, setNotification] = useState(null);
+
+  // Auto-dismiss transient notifications after 6 seconds
+  useEffect(() => {
+    if (!notification) return;
+    const timer = setTimeout(() => setNotification(null), 6000);
+    return () => clearTimeout(timer);
+  }, [notification]);
 
   // Timeline state
   const [timelineEvents, setTimelineEvents] = useState([]);
@@ -67,8 +75,12 @@ export function LoanDetail() {
     }
   }, [loanId]);
 
-  const fetchLoanDetail = useCallback(async () => {
-    setLoading(true);
+  const fetchLoanDetail = useCallback(async (isRefresh = false) => {
+    if (isRefresh && loan) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
     setError(null);
     setNotFound(false);
     try {
@@ -80,20 +92,20 @@ export function LoanDetail() {
       } else {
         setError(err.message || "Failed to load loan record.");
       }
-      setLoan(null);
+      if (!isRefresh) setLoan(null);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  }, [loanId]);
+  }, [loanId, loan]);
 
   useEffect(() => {
     fetchLoanDetail();
     fetchTimeline();
-  }, [fetchLoanDetail, fetchTimeline]);
+  }, [loanId]);
 
-  const handleRefresh = useCallback(() => {
-    fetchLoanDetail();
-    fetchTimeline();
+  const handleRefresh = useCallback(async (isRefresh = true) => {
+    await Promise.all([fetchLoanDetail(isRefresh), fetchTimeline()]);
   }, [fetchLoanDetail, fetchTimeline]);
 
   // Action handlers
@@ -255,7 +267,8 @@ export function LoanDetail() {
           variant="secondary"
           size="sm"
           icon={RefreshCw}
-          onClick={handleRefresh}
+          isLoading={refreshing}
+          onClick={() => handleRefresh(true)}
           className="h-8 px-2.5 text-xs"
         >
           Refresh

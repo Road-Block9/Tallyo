@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
-import { apiClient, ApiError } from "../api/client";
+import { apiClient, ApiError, setUnauthorizedHandler } from "../api/client";
 
 const AuthContext = createContext(null);
 
@@ -41,6 +41,16 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     restoreSession();
   }, [restoreSession]);
+
+  // Cleanly clear user state if a protected request encounters a 401 session expiration
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setUser(null);
+    });
+    return () => {
+      setUnauthorizedHandler(null);
+    };
+  }, []);
 
   /**
    * Log in user and establish session cookie with backend.

@@ -41,11 +41,16 @@ export function CustodianDetail() {
   const [custodian, setCustodian] = useState(null);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState(null);
 
-  const fetchData = useCallback(async () => {
-    setLoading(true);
+  const fetchData = useCallback(async (isRefresh = false) => {
+    if (isRefresh && items.length > 0) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
     setError(null);
     setNotFound(false);
     try {
@@ -75,8 +80,9 @@ export function CustodianDetail() {
       }
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  }, [custodianId]);
+  }, [custodianId, items.length]);
 
   useEffect(() => {
     fetchData();
@@ -141,7 +147,8 @@ export function CustodianDetail() {
           variant="secondary"
           size="sm"
           icon={RefreshCw}
-          onClick={fetchData}
+          isLoading={refreshing}
+          onClick={() => fetchData(true)}
           className="h-8 px-2.5 text-xs"
         >
           Refresh

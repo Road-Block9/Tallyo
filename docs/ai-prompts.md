@@ -937,6 +937,25 @@ This document records actual AI-assisted development prompts in chronological or
   - `Node/Vite`: Production build verification.
 - **Outcome:** Accessibility and usability improvements completely implemented, audited, and verified; Decision 59 recorded; Batch 14.3 complete; Module 14 complete.
 
+## Prompt 62 — Module 15: Frontend Reliability (Combined Batch)
+
+- **Prompt Title:** Module 15: Frontend Reliability (Combined Batch)
+- **Context & Objective:** Consolidate Batches 15.1, 15.2, and 15.3 into a unified frontend reliability pass applying Vercel React Best Practices and Superpowers. Address loading preservation during background refresh, form validation boundaries, error handling normalization (including 401 session expiration, 403, 404, 500, network), and success feedback state synchronization.
+- **Key Technical Decisions & Implementations:**
+  - Implemented background refresh handling (`refreshing` state) across `EquipmentList`, `LoanList`, `MyLoans`, `CustodianList`, `CustodianDetail`, `EquipmentDetail`, and `LoanDetail`, ensuring data tables and details remain mounted and visible during background updates rather than flashing full-page loading cards.
+  - Implemented centralized `setUnauthorizedHandler` in `apiClient` (`frontend/src/api/client.js`) and bound it in `AuthContext` to reset authenticated user session immediately upon receiving a 401 on protected requests.
+  - Normalized fallback error messages in `apiClient` for 403 Forbidden ("You do not have permission to perform this action"), 404 Not Found, 500 Server Errors, and network connectivity drops.
+  - Added 6-second auto-dismiss timers on transient notification banners across all pages.
+  - Added length validations (1000 max note length, 100 max bulk return loan limit) in `LoanActionModals` and `BulkReturnModal`.
+  - Cleared server error notices on field typing in `Login` and `Register`.
+  - Verified compilation via production build (`npm run build`: 0 errors in 10.03s).
+  - Executed targeted verification script confirming endpoint health and component reliability patterns.
+- **Relevant Skills & Tools:**
+  - `Vercel React Best Practices`: State management, background refresh data preservation, and error handling.
+  - `Superpowers`: Focused implementation and targeted verification.
+  - `Node/Vite`: Production build verification.
+- **Outcome:** Frontend reliability, state synchronization, validation, and error handling completely implemented and verified; Module 15 complete.
+
 ---
 
 *This document will be updated after each development prompt with the actual prompts used, their outcomes, and any AI-generated errors that were identified and corrected.*

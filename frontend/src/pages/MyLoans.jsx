@@ -42,6 +42,7 @@ export function MyLoans() {
     has_previous: false,
   });
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
   const [equipmentList, setEquipmentList] = useState([]);
 
@@ -71,9 +72,13 @@ export function MyLoans() {
   }, []);
 
   // Fetch loans from backend (backend automatically scopes to current member)
-  const fetchMyLoans = useCallback(async () => {
+  const fetchMyLoans = useCallback(async (isRefresh = false) => {
     const currentReqId = ++requestIdRef.current;
-    setLoading(true);
+    if (isRefresh && loans.length > 0) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
     setError(null);
     try {
       const params = {
@@ -96,13 +101,14 @@ export function MyLoans() {
     } catch (err) {
       if (currentReqId !== requestIdRef.current) return;
       setError(err.message || "Failed to load your equipment loans.");
-      setLoans([]);
+      if (!isRefresh) setLoans([]);
     } finally {
       if (currentReqId === requestIdRef.current) {
         setLoading(false);
+        setRefreshing(false);
       }
     }
-  }, [page, pageSize, sortBy, sortOrder, search, status, itemId]);
+  }, [page, pageSize, sortBy, sortOrder, search, status, itemId, loans.length]);
 
   useEffect(() => {
     fetchMyLoans();
@@ -173,8 +179,8 @@ export function MyLoans() {
               variant="secondary"
               size="sm"
               icon={RefreshCw}
-              isLoading={loading}
-              onClick={fetchMyLoans}
+              isLoading={refreshing}
+              onClick={() => fetchMyLoans(true)}
               title="Refresh your loans list"
             >
               Refresh

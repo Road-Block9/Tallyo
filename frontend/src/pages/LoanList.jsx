@@ -58,8 +58,16 @@ export function LoanList() {
     has_previous: false,
   });
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
   const [notification, setNotification] = useState(null);
+
+  // Auto-dismiss transient notifications after 6 seconds
+  useEffect(() => {
+    if (!notification) return;
+    const timer = setTimeout(() => setNotification(null), 6000);
+    return () => clearTimeout(timer);
+  }, [notification]);
 
   // Filter options state
   const [equipmentList, setEquipmentList] = useState([]);
@@ -110,9 +118,13 @@ export function LoanList() {
   }, []);
 
   // Fetch loans from backend
-  const fetchLoans = useCallback(async () => {
+  const fetchLoans = useCallback(async (isRefresh = false) => {
     const currentReqId = ++requestIdRef.current;
-    setLoading(true);
+    if (isRefresh && loans.length > 0) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
     setError(null);
     try {
       const params = {
@@ -149,13 +161,14 @@ export function LoanList() {
     } catch (err) {
       if (currentReqId !== requestIdRef.current) return;
       setError(err.message || "Failed to load equipment loans.");
-      setLoans([]);
+      if (!isRefresh) setLoans([]);
     } finally {
       if (currentReqId === requestIdRef.current) {
         setLoading(false);
+        setRefreshing(false);
       }
     }
-  }, [page, pageSize, sortBy, sortOrder, search, status, itemId, borrowerId]);
+  }, [page, pageSize, sortBy, sortOrder, search, status, itemId, borrowerId, loans.length]);
 
   useEffect(() => {
     fetchLoans();
@@ -232,7 +245,7 @@ export function LoanList() {
   const handleIssueConfirm = async (payload) => {
     if (!issueTarget) return;
     await apiClient.issueLoan(issueTarget.id, payload);
-    await fetchLoans();
+    await fetchLoans(true);
     setNotification({
       type: "success",
       message: `Loan #${issueTarget.id} issued successfully to ${issueTarget.borrower?.email}.`,
@@ -242,7 +255,7 @@ export function LoanList() {
   const handleReturnConfirm = async (payload) => {
     if (!returnTarget) return;
     await apiClient.returnLoan(returnTarget.id, payload);
-    await fetchLoans();
+    await fetchLoans(true);
     refreshOverdueCount();
     setNotification({
       type: "success",
@@ -253,7 +266,7 @@ export function LoanList() {
   const handleLostConfirm = async (payload) => {
     if (!lostTarget) return;
     await apiClient.markLoanLost(lostTarget.id, payload);
-    await fetchLoans();
+    await fetchLoans(true);
     refreshOverdueCount();
     setNotification({
       type: "success",
@@ -263,7 +276,7 @@ export function LoanList() {
 
   const handleDirectConfirm = async (payload) => {
     const data = await apiClient.createDirectLoan(payload);
-    await fetchLoans();
+    await fetchLoans(true);
     setNotification({
       type: "success",
       message: `Direct walk-in loan created and issued successfully (Loan #${data.loan?.id}).`,
@@ -379,8 +392,8 @@ export function LoanList() {
               variant="secondary"
               size="sm"
               icon={RefreshCw}
-              isLoading={loading}
-              onClick={fetchLoans}
+              isLoading={refreshing}
+              onClick={() => fetchLoans(true)}
               title="Refresh loans list"
             >
               Refresh
