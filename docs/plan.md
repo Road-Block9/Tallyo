@@ -667,9 +667,9 @@
 
 ### Module 16 — Integration and Security Testing
 - **Scope:** Backend regression, concurrency and integrity verification, query performance, code quality, and security testing.
-- **Status:** 🟡 In Progress (Batch 16.1 & 16.2 Complete)
+- **Status:** 🟢 Complete
 - **Estimated time:** 1.5–2 hours
-- **Actual time:** ~35 minutes (Batches 16.1 & 16.2)
+- **Actual time:** ~45 minutes (Batches 16.1, 16.2, & 16.3)
 - **Batch 16.1 Progress:**
   - Consolidated Batches 16.1 and 16.5 into a single verification batch per revised strategy.
   - Executed full backend Pytest suite (401 tests total): 384 passed, 17 skipped (live PostgreSQL-only trigger tests offline).
@@ -683,6 +683,11 @@
   - Authored `frontend/e2e/member.spec.js` covering 3 end-to-end borrower workflows: registration/login/portal shell/sign-out, catalogue browsing & loan request & personal loans timeline, and strict RBAC route boundary enforcement.
   - Executed Playwright suite: 7 passed out of 7 tests in 8.7 seconds.
   - Duration: ~15 minutes.
+- **Batch 16.3 Progress:**
+  - Invoked `security-audit` skill and executed Semgrep analysis (`semgrep scan --config auto`) across 68 application files (442 rules): 0 blocking findings in ~25 seconds.
+  - Performed manual security review across authentication, session management, RBAC, ownership checks, CSRF, SQLi, XSS, CSV upload/formula injection, input boundaries, information disclosure, and audit immutability.
+  - Confirmed 0 critical/high vulnerabilities; identified 2 low-severity hardening opportunities for resolution in Module 17.1 (global `MAX_CONTENT_LENGTH` request body ceiling and baseline defensive HTTP headers `X-Content-Type-Options`/`X-Frame-Options` on API responses).
+  - Duration: ~10 minutes.
 ### Module 17 — Bug Fixes and Requirement Verification
 ### Module 18 — Final Documentation and Submission
 

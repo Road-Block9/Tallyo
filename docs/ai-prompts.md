@@ -993,6 +993,30 @@ This document records actual AI-assisted development prompts in chronological or
   - `Playwright`: Browser-based end-to-end testing on live running servers.
 - **Outcome:** Librarian and Member browser-based workflows fully verified; 7 passed, 0 failed; Batch 16.2 complete.
 
+## Prompt 65 — Module 16: Batch 16.3 - Security Audit
+
+- **Prompt Title:** Module 16: Batch 16.3 - Security Audit
+- **Context & Objective:** Conduct application security audit across frontend and backend implementations per revised roadmap. Execute Semgrep scan on source code, verify 13 critical security domains (authentication, session management, RBAC, ownership, CSRF, SQLi, XSS, CSV/formula injection, resource limits, information disclosure, credentials, audit immutability, and debug configuration), and record findings for Module 17.1 resolution.
+- **Key Technical Decisions & Implementations:**
+  - Invoked `security-audit` skill for structured review methodology.
+  - Executed Semgrep static analysis (`semgrep scan --config auto`) across 68 files (442 rules): 0 findings in ~25 seconds.
+  - Verified defensive implementations:
+    - Scrypt password hashing with constant-time dummy hash verification preventing timing enumeration attacks.
+    - Session cookie hardening (`HttpOnly=True`, `SameSite=Lax`, `Secure=True` in production), session regeneration on login/logout.
+    - Server-side RBAC decorators (`@librarian_required`, `@member_required`) rejecting unauthenticated (401) and unauthorized (403) requests.
+    - Resource ownership enforcement returning 404 Not Found on unauthorized member loan access to prevent resource enumeration.
+    - Double-submit CSRF protection with automatic client token lifecycle management and backend validation.
+    - Strict parameterized ORM queries preventing SQL injection; zero occurrences of `dangerouslySetInnerHTML` preventing XSS.
+    - CSV formula injection sanitization prefixing dangerous characters (`=`, `+`, `-`, `@`, `\t`, `\r`, `\n`) with `'`.
+    - PostgreSQL database trigger `trg_loan_events_immutable` enforcing audit log immutability.
+  - Identified 2 low-severity hardening opportunities for resolution in Module 17.1:
+    - SEC-01 (Low): Global `MAX_CONTENT_LENGTH` request size ceiling missing in `Config` (service-level CSV limits exist, but global request ceiling recommended).
+    - SEC-02 (Low / Hardening): Application-wide baseline HTTP security headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`) recommended via `@app.after_request`.
+- **Relevant Skills & Tools:**
+  - `security-audit`: Structured vulnerability review and defensive guidance.
+  - `Semgrep`: Automated static analysis scan (v1.187.0).
+- **Outcome:** Security audit complete; 0 critical/high findings; 2 low hardening items recorded for Module 17.1; Module 16 complete.
+
 ---
 
 *This document will be updated after each development prompt with the actual prompts used, their outcomes, and any AI-generated errors that were identified and corrected.*
