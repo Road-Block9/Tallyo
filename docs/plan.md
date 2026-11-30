@@ -667,9 +667,9 @@
 
 ### Module 16 — Integration and Security Testing
 - **Scope:** Backend regression, concurrency and integrity verification, query performance, code quality, and security testing.
-- **Status:** 🟡 In Progress
+- **Status:** 🟡 In Progress (Batch 16.1 & 16.2 Complete)
 - **Estimated time:** 1.5–2 hours
-- **Actual time:** ~20 minutes (Batch 16.1)
+- **Actual time:** ~35 minutes (Batches 16.1 & 16.2)
 - **Batch 16.1 Progress:**
   - Consolidated Batches 16.1 and 16.5 into a single verification batch per revised strategy.
   - Executed full backend Pytest suite (401 tests total): 384 passed, 17 skipped (live PostgreSQL-only trigger tests offline).
@@ -677,6 +677,12 @@
   - Verified database integrity, relational foreign keys, one-open-loan partial unique indexing, concurrency locking, and audit immutability.
   - Ran Ruff code quality audit across `app` and `tests`: 0 lint errors (excluding stylistic import sorting).
   - Duration: ~20 minutes.
+- **Batch 16.2 Progress:**
+  - Consolidated Librarian and Member browser-based end-to-end testing into a unified Playwright test suite using installed Chrome browser on live servers.
+  - Authored `frontend/e2e/librarian.spec.js` covering 4 end-to-end operational workflows: login/dashboard KPIs, equipment lifecycle (create, edit, custodian assign, archive, restore), direct walk-in loans & audit timeline, and custodians/alerts/CSV operations.
+  - Authored `frontend/e2e/member.spec.js` covering 3 end-to-end borrower workflows: registration/login/portal shell/sign-out, catalogue browsing & loan request & personal loans timeline, and strict RBAC route boundary enforcement.
+  - Executed Playwright suite: 7 passed out of 7 tests in 8.7 seconds.
+  - Duration: ~15 minutes.
 ### Module 17 — Bug Fixes and Requirement Verification
 ### Module 18 — Final Documentation and Submission
 

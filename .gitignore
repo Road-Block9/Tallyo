@@ -23,8 +23,10 @@ htmlcov/
 # Node.js
 node_modules/
 
-# Frontend build output
+# Frontend build and test output
 frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
 
 # Environment files with secrets
 .env

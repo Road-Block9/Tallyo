@@ -972,6 +972,27 @@ This document records actual AI-assisted development prompts in chronological or
   - `Pytest` & `Ruff`: Automated backend test suite and code quality auditing.
 - **Outcome:** Backend regression, integrity, concurrency, and performance verified; 384 passed, 17 skipped; Batch 16.1 complete.
 
+## Prompt 64 — Module 16: Batch 16.2 - Librarian and Member End-to-End Testing
+
+- **Prompt Title:** Module 16: Batch 16.2 - Librarian and Member End-to-End Testing
+- **Context & Objective:** Consolidate Librarian and Member end-to-end testing into a unified browser verification run per the revised usage-optimized development roadmap. Use Playwright to verify full user journeys across live frontend and backend instances on dedicated test accounts without mocking backend responses.
+- **Key Technical Decisions & Implementations:**
+  - Installed `@playwright/test` and configured `playwright.config.js` targeting installed Chrome browser (`channel: 'chrome'`) at `http://127.0.0.1:5173`.
+  - Authored `frontend/e2e/librarian.spec.js` covering 4 end-to-end operational workflows:
+    - Workflow 1: Librarian login, protected navigation shell, and operational dashboard KPI and visualization verification.
+    - Workflow 2: Equipment lifecycle (asset registration, specification editing, custodian assignment, archival, and restoration).
+    - Workflow 3: Direct walk-in loan creation, loan search, detail inspection, audit timeline review, and return processing.
+    - Workflow 4: Custodian overview, overdue alerts, and CSV operations (export).
+  - Authored `frontend/e2e/member.spec.js` covering 3 end-to-end borrower workflows:
+    - Workflow 1: Member self-registration, login with newly created account, borrower portal landing, and logout.
+    - Workflow 2: Catalogue browsing, available filter, equipment detail, loan request submission, personal loans listing (`/my-loans`), and timeline inspection.
+    - Workflow 3: Member security boundaries and RBAC enforcement (blocking direct URL access to `/dashboard`, `/custodians`, `/alerts`, `/loans` with automatic redirection to `/items`).
+  - Executed full Playwright test suite: all 7 end-to-end tests passed in 8.7 seconds.
+- **Relevant Skills & Tools:**
+  - `Superpowers`: Systematic verification, failure diagnosis, and iterative selector refinement.
+  - `Playwright`: Browser-based end-to-end testing on live running servers.
+- **Outcome:** Librarian and Member browser-based workflows fully verified; 7 passed, 0 failed; Batch 16.2 complete.
+
 ---
 
 *This document will be updated after each development prompt with the actual prompts used, their outcomes, and any AI-generated errors that were identified and corrected.*
