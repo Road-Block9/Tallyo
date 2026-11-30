@@ -689,6 +689,17 @@
   - Confirmed 0 critical/high vulnerabilities; identified 2 low-severity hardening opportunities for resolution in Module 17.1 (global `MAX_CONTENT_LENGTH` request body ceiling and baseline defensive HTTP headers `X-Content-Type-Options`/`X-Frame-Options` on API responses).
   - Duration: ~10 minutes.
 ### Module 17 — Bug Fixes and Requirement Verification
+- **Scope:** Defect resolution, security hardening, repository cleanliness, and production build verification.
+- **Status:** 🟡 In Progress (Batch 17.1 Complete)
+- **Estimated time:** 1 hour
+- **Actual time:** ~10 minutes (Batch 17.1)
+- **Batch 17.1 Progress:**
+  - Resolved verified low-severity security hardening findings from Module 16 (SEC-01 and SEC-02).
+  - Configured global request body limit `MAX_CONTENT_LENGTH = 16 * 1024 * 1024` (16 MB) in `backend/app/config.py` to prevent memory exhaustion from oversized payloads.
+  - Implemented application-wide `@app.after_request` handler in `backend/app/__init__.py` attaching baseline defensive HTTP headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`).
+  - Executed Ruff on modified Python files: 0 errors. Verified live server responses return security headers.
+  - Performed repository cleanup review: verified zero unused imports, zero stray debug console logs, `.gitignore` coverage, and clean `.env.example`.
+  - Duration: ~10 minutes.
 ### Module 18 — Final Documentation and Submission
 
 ## Scope Changes

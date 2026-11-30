@@ -16,6 +16,7 @@ class Config:
     TESTING = False
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     WTF_CSRF_ENABLED = True
+    MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16 MB max request payload ceiling
 
     # Session cookie hardening
     SESSION_COOKIE_HTTPONLY = True

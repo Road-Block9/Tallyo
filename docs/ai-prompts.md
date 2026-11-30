@@ -1017,6 +1017,21 @@ This document records actual AI-assisted development prompts in chronological or
   - `Semgrep`: Automated static analysis scan (v1.187.0).
 - **Outcome:** Security audit complete; 0 critical/high findings; 2 low hardening items recorded for Module 17.1; Module 16 complete.
 
+## Prompt 66 — Module 17: Batch 17.1 - Defect Resolution and Repository Cleanup
+
+- **Prompt Title:** Module 17: Batch 17.1 - Defect Resolution and Repository Cleanup
+- **Context & Objective:** Resolve confirmed defects and security hardening items from Module 16 and perform code quality and repository cleanup per the revised roadmap. Prioritize targeted fixes, execute Ruff only on modified files, verify repository cleanliness, and avoid unnecessary architectural churn.
+- **Key Technical Decisions & Implementations:**
+  - Resolved SEC-01: Added `MAX_CONTENT_LENGTH = 16 * 1024 * 1024` (16 MB) in `backend/app/config.py` to enforce a global request body limit across all endpoints, guarding against memory exhaustion attacks.
+  - Resolved SEC-02: Added an `@app.after_request` hook in `backend/app/__init__.py` attaching defensive baseline HTTP response headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`) using `setdefault` to preserve custom endpoint headers while hardening all API and SPA responses.
+  - Verified modified backend files with Ruff: 0 lint errors.
+  - Restarted Flask daemon and verified live endpoint responses now return the expected defensive security headers.
+  - Performed repository cleanup audit: verified zero unused imports (`ruff check --select F401`), zero stray `console.log` statements, clean `.gitignore` coverage (excluding test output and node_modules), and verified `.env.example` contains no real secrets.
+- **Relevant Skills & Tools:**
+  - `Superpowers`: Focused implementation and failure diagnosis.
+  - `Ruff`: Linter targeting modified Python files (`config.py`, `__init__.py`).
+- **Outcome:** All Module 16 confirmed items resolved and verified; repository clean; Batch 17.1 complete.
+
 ---
 
 *This document will be updated after each development prompt with the actual prompts used, their outcomes, and any AI-generated errors that were identified and corrected.*
