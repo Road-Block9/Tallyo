@@ -468,22 +468,21 @@ Session 4 integrates CSV operations (Module 10), bulk returns (Module 11), and d
    - All dashboard endpoints (`/kpis`, `/breakdowns`, `/return-trends`) and CSV exports require Librarian role (`@librarian_required`); unauthenticated requests return 401, Member requests return 403 Forbidden.
    - Dashboard endpoints are strictly read-only and execute without modifying database records, altering session state, or generating audit events.
 
-### Frontend Foundation & Design System (Module 13 - Batch 13.1)
+### Frontend Foundation & Design System (Finalized UI Redesign)
 
-The frontend architecture establishes Direction 1: *Technical Archive*, a purpose-built operational management console:
+The frontend architecture implements Tallyo's finalized Colorful UI design system across all Librarian and Member interfaces:
 1. **Visual Foundation & Tokens:**
-   - Dark slate sidebar (`#0F172A`) paired with a clean canvas (`#F8FAFC`) and white surfaces (`#FFFFFF`).
+   - Cool periwinkle-gray canvas (`#F3F5FA`) paired with crisp white `rounded-[24px]` surfaces (`#FFFFFF`), subtle `#ECEEF4` borders, and soft elevation.
    - Primary UI font: **Plus Jakarta Sans** (weights 400, 500, 600, 700).
    - Monospace font: **JetBrains Mono** for equipment identifying codes, serials, and timestamps.
    - Tabular numerals (`tabular-nums`) applied to KPI figures and numerical table cells for vertical alignment.
-   - Affirmative actions use Emerald-700 (`#047857`) ensuring WCAG AA accessible contrast ratio (4.88:1 on white text).
-   - Crisp 1px solid borders (`border-slate-200`) and restrained radii (`rounded-md`), avoiding drop shadows or gradient flourishes.
+   - Primary actions use Royal Blue (`#2457F5`) and Dark Charcoal (`#1A1D23`) pill-shaped controls (`rounded-full`); the Dashboard features a lime-green gradient hero banner (`#C8F169` &rarr; `#DCF898` &rarr; `#F1F9DF`) with floating white KPI tiles and a matte-black (`#16181D`) Circulation Status summary card.
+   - Brand assets (`frontend/public/tallyo-logo.png`, `favicon.ico`, `favicon-32x32.png`, `favicon-16x16.png`) are served consistently in the top navigation bar, mobile drawer, and browser tab.
 2. **Component Architecture:**
-   - `AppShell`: Persistent 240px sidebar, 56px sticky top header, mobile responsive drawer, and role-based navigation links.
-   - `Table`: Standardized 44px row heights, sentence-case sans-serif headers, monospace identifying code formatting, and hover highlighting.
-   - `StatusBadge`: Strict alignment with backend lifecycle statuses (`Requested`, `Issued`, `Returned`, `Lost`) with non-color-exclusive dot indicators.
-   - `KpiCard`: Functional numerical display with zero gratuitous decorative icons or badges.
-   - `Button` & `Input`: Standardized heights (36px–40px), focus-visible ring offsets, and accessible label/error associations.
+   - `Header` & `Sidebar`: Top horizontal floating pill navigation bar on desktop (`lg+`) with dark charcoal active pills (`#1A1D23`), paired with a responsive off-canvas drawer (`Sidebar`) on mobile/tablet (`< lg`).
+   - `Table`: Standardized 48px row heights, sentence-case sans-serif headers, monospace identifying code formatting, and soft hover highlighting.
+   - `StatusBadge`: Pill-shaped pastel status badges (`Requested`, `Issued`, `Returned`, `Lost`, `Overdue`, `Available`, `Archived`) with dot indicators.
+   - `Button`, `Input`, & `Modal`: Pill-shaped buttons, `rounded-xl` inputs with `#2457F5` focus rings, and `rounded-[24px]` accessible modal dialogs.
 
 ### Frontend Authentication & Protected Routing (Module 13 - Batch 13.2)
 
@@ -507,16 +506,15 @@ Establishes secure, session-authoritative frontend routing:
 Establishes a persistent application shell with strict role-based route separation:
 1. **Nested Layout Hierarchy:**
    - `AuthenticatedLayout` acts as the persistent parent route layout wrapping an `<Outlet />`.
-   - Navigating between operational pages swaps only child views without remounting the sidebar (240px) or sticky header (56px).
+   - Navigating between operational pages swaps only child views without remounting the sticky top pill navigation bar (`Header`) or mobile drawer (`Sidebar`).
    - Public authentication routes (`/login`, `/register`) remain standalone and outside the shell.
 2. **Role-Based Navigation Visibility:**
    - **Librarian (`role === "librarian"`):** Access to Dashboard (`/dashboard`), Equipment (`/items`), Loans (`/loans`), Custodians (`/custodians`), and Overdue Alerts (`/alerts`).
    - **Member (`role === "member"`):** Minimal, focused access to Equipment (`/items`) and My Loans (`/my-loans`).
    - Unauthorized attempts by Members to access Librarian routes redirect cleanly to `/items`.
-   - Sidebar links highlight parent items for nested paths (`/items/123` keeps `/items` active).
+   - Navigation links highlight parent items for nested paths (`/items/123` keeps `/items` active).
 3. **Contextual Header & Account Controls:**
-   - Displays dynamic section title derived from active route, user email, role tag, and accessible logout button with backend session termination (`POST /api/auth/logout`).
-   - Overdue alert badge space reserved on sidebar and header; displayed strictly when `overdueCount > 0` (zero fabricated counts).
+   - Displays the Tallyo logo and wordmark, role-scoped pill navigation, overdue alert bell (Librarians, with indicator dot when `overdueCount > 0`), dark charcoal user profile pill, and accessible logout button (`POST /api/auth/logout`).
 4. **Mobile Navigation Ergonomics:**
    - Off-canvas drawer on screens `< lg` with dark backdrop, automatic closure on route change, Escape-key listener, and background scroll locking (`overflow: hidden`).
    - Responsive 404 Not Found page for invalid routes.
