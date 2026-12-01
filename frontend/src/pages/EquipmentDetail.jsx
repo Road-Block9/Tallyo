@@ -554,7 +554,7 @@ export function EquipmentDetail() {
                     Identifying Code
                   </dt>
                   <dd>
-                    <span className="font-mono text-xs font-semibold text-slate-900 bg-slate-100 px-2 py-0.5 rounded border border-slate-200 inline-block">
+                    <span className="text-sm font-bold text-[#111827] whitespace-nowrap">
                       {item.code}
                     </span>
                   </dd>

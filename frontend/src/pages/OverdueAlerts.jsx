@@ -248,11 +248,11 @@ export function OverdueAlerts() {
                   </TableCell>
                   <TableCell>
                     <div>
-                      <span className="font-mono text-xs font-semibold text-slate-900 bg-slate-100 px-1 py-0.5 rounded border border-slate-200 inline-block mr-1">
+                      <span className="text-sm font-bold text-[#111827] whitespace-nowrap block">
                         {alert.item_code || "—"}
                       </span>
                       <span
-                        className="font-medium text-slate-800 text-xs block truncate max-w-[140px]"
+                        className="font-medium text-slate-500 text-xs block truncate max-w-[160px]"
                         title={alert.item_title}
                       >
                         {alert.item_title || "Unknown Asset"}

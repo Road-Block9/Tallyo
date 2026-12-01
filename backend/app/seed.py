@@ -61,44 +61,44 @@ def seed_demonstration_data() -> dict:
     item_cam = Item(
         title="Sony FX6 Cinema Camera",
         category="Audio/Visual",
-        code="CAM-DEMO-01",
+        code="CAM-002",
         is_archived=False,
     )
     item_mic = Item(
         title="Sennheiser MKH 416 Shotgun Microphone",
         category="Audio/Visual",
-        code="MIC-DEMO-02",
+        code="MIC-001",
         is_archived=False,
     )
     item_lpt = Item(
         title='MacBook Pro M3 Max 16"',
         category="Computing",
-        code="LPT-DEMO-03",
+        code="LPT-001",
         is_archived=False,
     )
     item_osc = Item(
         title="Tektronix 4-Channel Digital Oscilloscope",
         category="Lab Equipment",
-        code="OSC-DEMO-04",
+        code="OSC-001",
         is_archived=False,
     )
     item_lns = Item(
         title="Canon RF 50mm f/1.2L USM Lens",
         category="Optics",
-        code="LNS-DEMO-05",
+        code="LEN-001",
         is_archived=False,
     )
     item_drn = Item(
         title="DJI Inspire 3 Cinema Drone",
         category="Photography",
-        code="DRN-DEMO-06",
+        code="DRN-001",
         is_archived=True,
         archived_at=now - timedelta(days=5),
     )
     item_rec = Item(
         title="Zoom H6 All-Black Handy Recorder",
         category="Audio",
-        code="REC-DEMO-07",
+        code="REC-001",
         is_archived=False,
     )
 

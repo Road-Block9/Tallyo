@@ -1,8 +1,8 @@
 title,category,identifying_code
-Panasonic Lumix S5 IIX Cinema Camera,Audio/Visual,CAM-IMP-101
-Shure SM7B Cardioid Dynamic Vocal Microphone,Audio,MIC-IMP-102
-Apple Mac Studio M2 Ultra Workstation,Computing,MAC-IMP-103
-Fluke 87V Industrial True-RMS Digital Multimeter,Lab Equipment,FLK-IMP-104
-Sony FE 24-70mm f/2.8 GM II Zoom Lens,Optics,LNS-IMP-105
-Invalid Item Lacking Category,,INV-IMP-106
-Duplicate Code Collision Row,Computing,MAC-IMP-103
+Panasonic Lumix S5 IIX Cinema Camera,Audio/Visual,CAM-101
+Shure SM7B Cardioid Dynamic Vocal Microphone,Audio,MIC-102
+Apple Mac Studio M2 Ultra Workstation,Computing,MAC-103
+Fluke 87V Industrial True-RMS Digital Multimeter,Lab Equipment,LAB-104
+Sony FE 24-70mm f/2.8 GM II Zoom Lens,Optics,LEN-105
+Invalid Item Lacking Category,,INV-106
+Duplicate Code Collision Row,Computing,MAC-103
