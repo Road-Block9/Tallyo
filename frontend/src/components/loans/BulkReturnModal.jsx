@@ -174,7 +174,7 @@ export function BulkReturnModal({
 
             {/* Metrics Breakdown */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 py-1">
-              <div className="bg-slate-50 border border-slate-200 rounded p-2 text-center">
+              <div className="bg-[#F8F9FC] border border-[#ECEEF4] rounded p-2 text-center">
                 <span className="text-[10px] uppercase font-semibold text-slate-500 block">
                   Requested
                 </span>
@@ -183,7 +183,7 @@ export function BulkReturnModal({
                 </span>
               </div>
               <div className="bg-emerald-50 border border-emerald-200 rounded p-2 text-center">
-                <span className="text-[10px] uppercase font-semibold text-emerald-700 block">
+                <span className="text-[10px] uppercase font-semibold text-[#2457F5] block">
                   Returned
                 </span>
                 <span className="text-base font-bold text-emerald-800 font-mono tabular-nums">
@@ -231,7 +231,7 @@ export function BulkReturnModal({
                           </TableCell>
                           <TableCell>
                             {item.outcome === "success" ? (
-                              <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded text-[11px]">
+                              <span className="inline-flex items-center gap-1 font-semibold text-[#2457F5] bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded text-[11px]">
                                 <CheckCircle2 className="h-3 w-3" />
                                 Returned
                               </span>
@@ -276,7 +276,7 @@ export function BulkReturnModal({
         ) : (
           /* Confirmation Form */
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="bg-slate-50 border border-slate-200 rounded p-3 text-slate-700 leading-relaxed">
+            <div className="bg-[#F8F9FC] border border-[#ECEEF4] rounded p-3 text-slate-700 leading-relaxed">
               <p className="font-semibold text-slate-900 mb-1">
                 Confirm Return of {selectedLoans.length} Equipment {selectedLoans.length === 1 ? "Loan" : "Loans"}
               </p>

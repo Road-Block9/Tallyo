@@ -279,7 +279,7 @@ export function MyLoans() {
           </div>
         </Card>
       ) : (
-        <div className="space-y-0 bg-white rounded-md border border-slate-200 overflow-hidden">
+        <div className="space-y-0 bg-white rounded-[24px] border border-[#ECEEF4] shadow-[0_2px_10px_rgba(17,24,39,0.03)] overflow-hidden">
           <Table bordered={false}>
             <TableHeader>
               <TableRow>

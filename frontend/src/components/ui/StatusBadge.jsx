@@ -18,78 +18,78 @@ export function StatusBadge({ status, label, className = "", size = "md" }) {
   const configs = {
     requested: {
       label: label || "Requested",
-      bg: "bg-amber-50",
-      text: "text-amber-800",
-      border: "border-amber-200",
-      dot: "bg-amber-500",
+      bg: "bg-[#FEF3C7]",
+      text: "text-[#B45309]",
+      border: "border-[#FDE68A]",
+      dot: "bg-[#F59E0B]",
     },
     issued: {
       label: label || "Issued",
-      bg: "bg-sky-50",
-      text: "text-sky-800",
-      border: "border-sky-200",
-      dot: "bg-sky-500",
+      bg: "bg-[#DBEAFE]",
+      text: "text-[#1D4ED8]",
+      border: "border-[#BFDBFE]",
+      dot: "bg-[#2457F5]",
     },
     returned: {
       label: label || "Returned",
-      bg: "bg-emerald-50",
-      text: "text-emerald-800",
-      border: "border-emerald-200",
-      dot: "bg-emerald-600",
+      bg: "bg-[#ECFCCB]",
+      text: "text-[#3F6212]",
+      border: "border-[#D9F99D]",
+      dot: "bg-[#65A30D]",
     },
     lost: {
       label: label || "Lost",
-      bg: "bg-slate-100",
-      text: "text-slate-700",
-      border: "border-slate-300",
-      dot: "bg-slate-500",
+      bg: "bg-[#F1F5F9]",
+      text: "text-[#475569]",
+      border: "border-[#E2E8F0]",
+      dot: "bg-[#64748B]",
     },
     overdue: {
       label: label || "Overdue",
-      bg: "bg-red-50",
-      text: "text-red-800",
-      border: "border-red-200",
-      dot: "bg-red-600",
+      bg: "bg-[#FFE4E6]",
+      text: "text-[#BE123C]",
+      border: "border-[#FECDD3]",
+      dot: "bg-[#F43F5E]",
     },
     available: {
       label: label || "Available",
-      bg: "bg-emerald-50",
-      text: "text-emerald-800",
-      border: "border-emerald-200",
-      dot: "bg-emerald-600",
+      bg: "bg-[#ECFCCB]",
+      text: "text-[#3F6212]",
+      border: "border-[#D9F99D]",
+      dot: "bg-[#65A30D]",
     },
     unavailable: {
       label: label || "Unavailable",
-      bg: "bg-slate-100",
-      text: "text-slate-600",
-      border: "border-slate-200",
-      dot: "bg-slate-400",
+      bg: "bg-[#F1F5F9]",
+      text: "text-[#475569]",
+      border: "border-[#E2E8F0]",
+      dot: "bg-[#94A3B8]",
     },
     archived: {
       label: label || "Archived",
-      bg: "bg-slate-100",
-      text: "text-slate-600",
-      border: "border-slate-200",
-      dot: "bg-slate-400",
+      bg: "bg-[#F1F5F9]",
+      text: "text-[#475569]",
+      border: "border-[#E2E8F0]",
+      dot: "bg-[#94A3B8]",
     },
   };
 
   const config = configs[normalized] || {
     label: label || status || "Unknown",
-    bg: "bg-slate-50",
-    text: "text-slate-700",
-    border: "border-slate-200",
-    dot: "bg-slate-400",
+    bg: "bg-[#F8F9FC]",
+    text: "text-[#475569]",
+    border: "border-[#E2E8F0]",
+    dot: "bg-[#94A3B8]",
   };
 
   const sizeClasses = {
-    sm: "px-2 py-0.5 text-xs gap-1.5",
-    md: "px-2.5 py-1 text-xs gap-1.5",
+    sm: "px-2.5 py-0.5 text-[11px] gap-1.5",
+    md: "px-3 py-1 text-xs gap-1.5",
   };
 
   return (
     <span
-      className={`inline-flex items-center font-medium rounded border ${config.bg} ${
+      className={`inline-flex items-center font-semibold rounded-full border ${config.bg} ${
         config.text
       } ${config.border} ${sizeClasses[size] || sizeClasses.md} ${className}`}
     >

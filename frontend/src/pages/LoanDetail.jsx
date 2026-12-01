@@ -431,7 +431,7 @@ export function LoanDetail() {
                       <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                       Returned Date
                     </dt>
-                    <dd className="text-emerald-700 font-medium">
+                    <dd className="text-[#2457F5] font-medium">
                       {new Date(loan.returned_at).toLocaleString()}
                     </dd>
                   </div>

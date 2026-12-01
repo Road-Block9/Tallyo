@@ -46,7 +46,7 @@ export function LoanPagination({
             value={pageSize}
             onChange={(e) => onPageSizeChange(Number(e.target.value))}
             disabled={loading}
-            className="h-7 rounded border border-slate-300 bg-white px-2 text-xs text-slate-800 font-medium focus:border-slate-900 focus:outline-none"
+            className="h-7 rounded border border-slate-300 bg-white px-2 text-xs text-slate-800 font-medium focus:border-[#2457F5] focus:outline-none"
             aria-label="Select rows per page"
           >
             {PAGE_SIZE_OPTIONS.map((size) => (

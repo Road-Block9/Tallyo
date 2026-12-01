@@ -1,9 +1,8 @@
 import React from "react";
 
 /**
- * Reusable Button component for Tallyo.
- * Supports primary, affirmative (emerald-700 for accessible 4.88:1 contrast),
- * secondary, destructive, and ghost variants.
+ * Reusable Button component for Tallyo (Colorful UI Redesign).
+ * Pill-shaped controls with vivid Royal Blue primary CTA and Dark Charcoal / White secondary options.
  */
 export function Button({
   children,
@@ -19,27 +18,29 @@ export function Button({
   ...props
 }) {
   const baseClasses =
-    "inline-flex items-center justify-center font-medium rounded-md transition-colors duration-150 select-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2";
+    "inline-flex items-center justify-center font-semibold rounded-full transition-all duration-150 select-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2457F5] focus-visible:ring-offset-2";
 
   const sizeClasses = {
-    sm: "h-8 px-2.5 text-xs gap-1.5",
-    md: "h-9 px-3.5 text-sm gap-2",
-    lg: "h-10 px-4 text-sm gap-2",
+    sm: "h-8 px-3.5 text-xs gap-1.5",
+    md: "h-9 px-4 text-sm gap-2",
+    lg: "h-10 px-5 text-sm gap-2",
   };
 
   const variantClasses = {
     primary:
-      "bg-slate-900 text-white hover:bg-slate-800 active:bg-slate-950 border border-transparent shadow-none",
+      "bg-[#2457F5] text-white hover:bg-[#1D4ED8] active:bg-[#1E40AF] border border-transparent shadow-sm",
     affirmative:
-      "bg-emerald-700 text-white hover:bg-emerald-800 active:bg-emerald-900 border border-transparent shadow-none",
+      "bg-[#2457F5] text-white hover:bg-[#1D4ED8] active:bg-[#1E40AF] border border-transparent shadow-sm",
+    dark:
+      "bg-[#1A1D23] text-white hover:bg-[#2A2F3A] active:bg-[#111317] border border-transparent shadow-sm",
     secondary:
-      "bg-white text-slate-700 hover:bg-slate-50 active:bg-slate-100 border border-slate-300 shadow-none",
+      "bg-white text-[#111827] hover:bg-[#F5F7FC] active:bg-[#EBEFF8] border border-[#E2E6F0] shadow-[0_1px_2px_rgba(17,24,39,0.03)]",
     destructive:
-      "bg-red-600 text-white hover:bg-red-700 active:bg-red-800 border border-transparent shadow-none",
+      "bg-[#F43F5E] text-white hover:bg-[#E11D48] active:bg-[#BE123C] border border-transparent shadow-sm",
     destructiveSecondary:
-      "bg-white text-red-700 hover:bg-red-50 active:bg-red-100 border border-red-300 shadow-none",
+      "bg-white text-[#BE123C] hover:bg-[#FFF1F2] active:bg-[#FFE4E6] border border-[#FECDD3] shadow-[0_1px_2px_rgba(17,24,39,0.03)]",
     ghost:
-      "bg-transparent text-slate-700 hover:bg-slate-100 active:bg-slate-200 border border-transparent shadow-none",
+      "bg-transparent text-[#5A6072] hover:text-[#111827] hover:bg-white/80 active:bg-white border border-transparent shadow-none",
   };
 
   return (

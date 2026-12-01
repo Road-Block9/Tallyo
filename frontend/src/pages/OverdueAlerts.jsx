@@ -209,7 +209,7 @@ export function OverdueAlerts() {
           </div>
         </Card>
       ) : (
-        <div className="space-y-0 bg-white rounded-md border border-slate-200 overflow-hidden">
+        <div className="space-y-0 bg-white rounded-[24px] border border-[#ECEEF4] shadow-[0_2px_10px_rgba(17,24,39,0.03)] overflow-hidden">
           <div className="px-4 py-2.5 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs">
               <AlertTriangle className="h-4 w-4 text-amber-600" aria-hidden="true" />

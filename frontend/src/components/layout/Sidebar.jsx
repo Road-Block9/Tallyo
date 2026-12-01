@@ -11,14 +11,9 @@ import {
 } from "lucide-react";
 
 /**
- * Sidebar navigation component for Tallyo.
- * Features:
- * - High-contrast dark slate styling (bg-slate-900)
- * - Role-based link separation (Librarian vs Member)
- * - Active parent route matching (supports nested child pages)
- * - Dynamic overdue alert badge without fabricated counts (hidden if 0)
- * - Mobile responsive off-canvas drawer with ESC key and backdrop dismissal
- * - Body scroll locking during mobile drawer activation
+ * Mobile Off-Canvas Navigation Drawer for Tallyo (Colorful UI Redesign).
+ * On desktop (lg+), primary navigation lives in the top horizontal pill Header.
+ * On mobile/tablet (< lg), this drawer provides clean touch-friendly navigation.
  */
 export function Sidebar({
   role = "librarian",
@@ -28,14 +23,12 @@ export function Sidebar({
 }) {
   const location = useLocation();
 
-  // Close mobile drawer automatically when route changes
   useEffect(() => {
     if (isOpen && onClose) {
       onClose();
     }
   }, [location.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Keyboard accessibility: Dismiss on Escape key
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === "Escape" && isOpen && onClose) {
@@ -46,7 +39,6 @@ export function Sidebar({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, onClose]);
 
-  // Prevent background scrolling on mobile when drawer is active
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = "hidden";
@@ -80,53 +72,51 @@ export function Sidebar({
 
   return (
     <>
-      {/* Mobile Backdrop */}
       {isOpen && (
         <div
-          className="fixed inset-0 z-40 bg-slate-950/60 lg:hidden transition-opacity"
+          className="fixed inset-0 z-40 bg-[#16181D]/40 backdrop-blur-[2px] lg:hidden transition-opacity"
           onClick={onClose}
           aria-hidden="true"
         />
       )}
 
-      {/* Sidebar Container */}
       <aside
         id="application-sidebar"
-        className={`fixed top-0 bottom-0 left-0 z-50 w-60 bg-slate-900 text-slate-100 flex flex-col justify-between border-r border-slate-800 transition-transform duration-200 ease-in-out lg:translate-x-0 ${
+        className={`fixed top-0 bottom-0 left-0 z-50 w-64 bg-white text-[#111827] flex flex-col justify-between border-r border-[#ECEEF4] shadow-xl transition-transform duration-200 ease-in-out lg:hidden ${
           isOpen ? "translate-x-0" : "-translate-x-full"
         }`}
-        aria-label="Sidebar navigation"
+        aria-label="Mobile navigation"
       >
         <div>
-          {/* Brand Header */}
-          <div className="h-14 px-4 flex items-center justify-center relative border-b border-slate-800">
+          <div className="h-16 px-5 flex items-center justify-between border-b border-[#F1F3F9]">
             <Link
               to={role === "librarian" ? "/dashboard" : "/items"}
-              className="flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 rounded px-2 py-1"
+              className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2457F5] rounded-lg"
               onClick={onClose}
-              title="Tallyo"
             >
-              <span className="text-2xl font-bold tracking-tight text-white">
+              <img
+                src="/tallyo-logo.png"
+                alt="Tallyo logo"
+                className="h-9 w-9 object-contain shrink-0"
+              />
+              <span className="text-lg font-bold tracking-tight text-[#111827]">
                 Tallyo
               </span>
             </Link>
 
-            {/* Mobile Close Button */}
             <button
               type="button"
               onClick={onClose}
-              className="lg:hidden absolute right-3 p-1.5 rounded text-slate-400 hover:text-white hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white cursor-pointer"
+              className="p-1.5 rounded-full text-[#9CA3AF] hover:text-[#111827] hover:bg-[#F3F5FA] cursor-pointer"
               aria-label="Close navigation sidebar"
             >
               <X className="h-5 w-5" />
             </button>
           </div>
 
-          {/* Navigation Links */}
-          <nav className="p-3 space-y-1" aria-label="Main Navigation">
+          <nav className="p-3 space-y-1.5" aria-label="Main Navigation">
             {links.map((link) => {
               const Icon = link.icon;
-              // Active matching: exact match or child route match (e.g. /items/123 matches /items)
               const isActive =
                 location.pathname === link.path ||
                 (link.path !== "/" && location.pathname.startsWith(`${link.path}/`));
@@ -137,19 +127,18 @@ export function Sidebar({
                   to={link.path}
                   onClick={onClose}
                   aria-current={isActive ? "page" : undefined}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-sm rounded-md transition-colors duration-150 text-left font-medium select-none ${
+                  className={`w-full flex items-center justify-between px-4 py-2.5 text-sm rounded-full transition-colors ${
                     isActive
-                      ? "bg-slate-800 text-white border-l-2 border-emerald-500 rounded-l-none pl-2.5"
-                      : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/60"
-                  } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400`}
+                      ? "bg-[#1A1D23] text-white font-semibold"
+                      : "text-[#5A6072] hover:text-[#111827] hover:bg-[#F3F5FA] font-medium"
+                  }`}
                 >
                   <div className="flex items-center gap-2.5">
                     <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span>{link.label}</span>
                   </div>
-
                   {link.badge !== null && link.badge !== undefined && (
-                    <span className="px-1.5 py-0.5 text-xs font-semibold tabular-nums rounded bg-red-600 text-white">
+                    <span className="px-2 py-0.5 text-[11px] font-bold tabular-nums rounded-full bg-[#F43F5E] text-white">
                       {link.badge}
                     </span>
                   )}
@@ -159,14 +148,11 @@ export function Sidebar({
           </nav>
         </div>
 
-        {/* Footer Role Indicator */}
-        <div className="p-4 border-t border-slate-800 text-xs text-slate-400">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] uppercase tracking-wider text-slate-400">Role</span>
-            <span className="px-2 py-0.5 rounded text-[11px] font-semibold capitalize bg-slate-800 text-slate-300">
-              {role}
-            </span>
-          </div>
+        <div className="p-4 border-t border-[#F1F3F9] flex items-center justify-between text-xs text-[#6B7280]">
+          <span>Role</span>
+          <span className="px-2.5 py-0.5 rounded-full font-semibold capitalize bg-[#DBEAFE] text-[#1D4ED8]">
+            {role}
+          </span>
         </div>
       </aside>
     </>

@@ -299,7 +299,7 @@ export function EquipmentList() {
               <select
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value)}
-                className="w-full h-9 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:border-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none"
+                className="w-full h-9 rounded-xl border border-[#E2E6F0] bg-white px-3 text-sm text-slate-800 focus:border-[#2457F5] focus:ring-1 focus:ring-[#2457F5] focus:outline-none"
                 aria-label="Filter by equipment category"
               >
                 <option value="all">All categories</option>
@@ -316,7 +316,7 @@ export function EquipmentList() {
               <select
                 value={selectedAvailability}
                 onChange={(e) => setSelectedAvailability(e.target.value)}
-                className="w-full h-9 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:border-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none"
+                className="w-full h-9 rounded-xl border border-[#E2E6F0] bg-white px-3 text-sm text-slate-800 focus:border-[#2457F5] focus:ring-1 focus:ring-[#2457F5] focus:outline-none"
                 aria-label="Filter by availability status"
                 disabled={showArchived}
               >
@@ -511,7 +511,7 @@ export function EquipmentList() {
                           variant="ghost"
                           size="sm"
                           icon={RotateCcw}
-                          className="h-7 px-2 text-xs text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50"
+                          className="h-7 px-2 text-xs text-[#2457F5] hover:text-emerald-800 hover:bg-emerald-50"
                           onClick={() => {
                             setDialogError(null);
                             setRestoreTarget(item);

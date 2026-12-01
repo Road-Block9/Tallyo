@@ -169,7 +169,7 @@ export function CustodianDetail() {
 
       {/* Custodian Metrics Summary */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-white border border-slate-200 rounded-md p-3.5 flex items-center gap-3">
+        <div className="bg-white border border-[#ECEEF4] rounded-[24px] shadow-[0_2px_10px_rgba(17,24,39,0.03)] p-3.5 flex items-center gap-3">
           <div className="h-8 w-8 rounded bg-slate-100 flex items-center justify-center text-slate-700 shrink-0">
             <Package className="h-4 w-4" aria-hidden="true" />
           </div>
@@ -183,8 +183,8 @@ export function CustodianDetail() {
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-md p-3.5 flex items-center gap-3">
-          <div className="h-8 w-8 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center shrink-0">
+        <div className="bg-white border border-[#ECEEF4] rounded-[24px] shadow-[0_2px_10px_rgba(17,24,39,0.03)] p-3.5 flex items-center gap-3">
+          <div className="h-8 w-8 rounded bg-emerald-50 text-[#2457F5] border border-emerald-200 flex items-center justify-center shrink-0">
             <Package className="h-4 w-4" aria-hidden="true" />
           </div>
           <div>
@@ -197,7 +197,7 @@ export function CustodianDetail() {
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-md p-3.5 flex items-center gap-3">
+        <div className="bg-white border border-[#ECEEF4] rounded-[24px] shadow-[0_2px_10px_rgba(17,24,39,0.03)] p-3.5 flex items-center gap-3">
           <div className="h-8 w-8 rounded bg-amber-50 text-amber-700 border border-amber-200 flex items-center justify-center shrink-0">
             <Archive className="h-4 w-4" aria-hidden="true" />
           </div>
@@ -211,7 +211,7 @@ export function CustodianDetail() {
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-md p-3.5 flex items-center gap-3">
+        <div className="bg-white border border-[#ECEEF4] rounded-[24px] shadow-[0_2px_10px_rgba(17,24,39,0.03)] p-3.5 flex items-center gap-3">
           <div className="h-8 w-8 rounded bg-blue-50 text-blue-700 border border-blue-200 flex items-center justify-center shrink-0">
             <Tag className="h-4 w-4" aria-hidden="true" />
           </div>

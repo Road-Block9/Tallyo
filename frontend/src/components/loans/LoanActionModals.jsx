@@ -81,7 +81,7 @@ export function IssueLoanModal({ isOpen, onClose, loan, onConfirm }) {
         )}
 
         {/* Equipment & Borrower Summary */}
-        <div className="p-3 rounded-md bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
+        <div className="p-3 rounded-md bg-[#F8F9FC] border border-[#ECEEF4] space-y-1.5 text-xs">
           <div className="flex justify-between">
             <span className="text-slate-500 font-medium">Equipment:</span>
             <span className="font-semibold text-slate-900">
@@ -128,7 +128,7 @@ export function IssueLoanModal({ isOpen, onClose, loan, onConfirm }) {
             onChange={(e) => setNotes(e.target.value)}
             maxLength={1000}
             placeholder="Add internal fulfillment remarks or equipment condition notes..."
-            className="block w-full rounded-md border border-slate-300 p-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none"
+            className="block w-full rounded-xl border border-[#E2E6F0] p-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#2457F5] focus:ring-1 focus:ring-[#2457F5] focus:outline-none"
             disabled={isSubmitting}
           />
         </div>
@@ -216,7 +216,7 @@ export function ReturnLoanModal({ isOpen, onClose, loan, onConfirm }) {
           </div>
         )}
 
-        <div className="p-3 rounded-md bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
+        <div className="p-3 rounded-md bg-[#F8F9FC] border border-[#ECEEF4] space-y-1.5 text-xs">
           <div className="flex justify-between">
             <span className="text-slate-500 font-medium">Equipment:</span>
             <span className="font-semibold text-slate-900">
@@ -252,7 +252,7 @@ export function ReturnLoanModal({ isOpen, onClose, loan, onConfirm }) {
             onChange={(e) => setNotes(e.target.value)}
             maxLength={1000}
             placeholder="Record equipment inspection notes or condition remarks..."
-            className="block w-full rounded-md border border-slate-300 p-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none"
+            className="block w-full rounded-xl border border-[#E2E6F0] p-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#2457F5] focus:ring-1 focus:ring-[#2457F5] focus:outline-none"
             disabled={isSubmitting}
           />
         </div>
@@ -357,7 +357,7 @@ export function MarkLostModal({ isOpen, onClose, loan, onConfirm }) {
             onChange={(e) => setNotes(e.target.value)}
             maxLength={1000}
             placeholder="Record incident details, communication with borrower, or police report info..."
-            className="block w-full rounded-md border border-slate-300 p-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none"
+            className="block w-full rounded-xl border border-[#E2E6F0] p-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#2457F5] focus:ring-1 focus:ring-[#2457F5] focus:outline-none"
             disabled={isSubmitting}
           />
         </div>
@@ -482,7 +482,7 @@ export function DirectLoanModal({
             id="direct-item-select"
             value={itemId}
             onChange={(e) => setItemId(e.target.value)}
-            className="w-full h-9 rounded-md border border-slate-300 bg-white px-3 text-xs text-slate-800 focus:border-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none"
+            className="w-full h-9 rounded-xl border border-[#E2E6F0] bg-white px-3 text-xs text-slate-800 focus:border-[#2457F5] focus:ring-1 focus:ring-[#2457F5] focus:outline-none"
             required
             disabled={isSubmitting}
           >
@@ -551,7 +551,7 @@ export function DirectLoanModal({
             onChange={(e) => setNotes(e.target.value)}
             maxLength={1000}
             placeholder="Walk-in counter issuance remarks..."
-            className="block w-full rounded-md border border-slate-300 p-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:ring-1 focus:ring-slate-900 focus:outline-none"
+            className="block w-full rounded-xl border border-[#E2E6F0] p-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#2457F5] focus:ring-1 focus:ring-[#2457F5] focus:outline-none"
             disabled={isSubmitting}
           />
         </div>

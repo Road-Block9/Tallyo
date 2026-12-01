@@ -151,7 +151,7 @@ export function AssignCustodianModal({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Filter by email..."
-                  className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-800 focus:bg-white transition-colors"
+                  className="w-full pl-8 pr-3 py-1.5 text-xs bg-[#F8F9FC] border border-[#ECEEF4] rounded text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-800 focus:bg-white transition-colors"
                 />
               </div>
             </div>
@@ -181,7 +181,7 @@ export function AssignCustodianModal({
               )}
             </div>
 
-            <div className="bg-slate-50 border border-slate-200 rounded p-2.5 text-[11px] text-slate-600">
+            <div className="bg-[#F8F9FC] border border-[#ECEEF4] rounded p-2.5 text-[11px] text-slate-600">
               <span className="font-semibold text-slate-800 block mb-0.5">Informational Stewardship</span>
               Custodian assignments represent inventory stewardship and operational oversight. Custodianship does not restrict other staff from issuing or returning equipment.
             </div>

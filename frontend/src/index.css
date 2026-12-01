@@ -10,8 +10,8 @@
   }
 
   body {
-    background-color: #F8FAFC; /* slate-50 */
-    color: #0F172A; /* slate-900 */
+    background-color: #F3F5FA;
+    color: #111827;
   }
 
   /* Equipment codes, serials, and exact identifiers */
@@ -28,5 +28,5 @@
 /* Global focus-visible ring styles for accessible keyboard navigation */
 :focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px #0F172A;
+  box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px #2457F5;
 }

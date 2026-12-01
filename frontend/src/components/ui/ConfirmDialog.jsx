@@ -35,21 +35,21 @@ export function ConfirmDialog({
         {/* Error Callout if action failed */}
         {error && (
           <div
-            className="p-3 rounded-md bg-red-50 border border-red-200 text-xs text-red-800 flex items-start gap-2.5"
+            className="p-3 rounded-xl bg-[#FFF1F2] border border-[#FECDD3] text-xs text-[#BE123C] flex items-start gap-2.5"
             role="alert"
           >
-            <AlertCircle className="h-4 w-4 shrink-0 text-red-600 mt-0.5" aria-hidden="true" />
+            <AlertCircle className="h-4 w-4 shrink-0 text-[#F43F5E] mt-0.5" aria-hidden="true" />
             <div className="flex-1 font-medium leading-relaxed">{error}</div>
           </div>
         )}
 
         {/* Main description */}
-        <p className="text-xs text-slate-600 leading-relaxed">{description}</p>
+        <p className="text-sm text-[#5A6072] leading-relaxed">{description}</p>
 
         {/* Optional Warning Notice */}
         {warningText && (
-          <div className="p-3 rounded-md bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" aria-hidden="true" />
+          <div className="p-3 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-xs text-[#B45309] flex items-start gap-2">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-[#F59E0B] mt-0.5" aria-hidden="true" />
             <span className="leading-relaxed">{warningText}</span>
           </div>
         )}

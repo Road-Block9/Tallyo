@@ -28,7 +28,7 @@ const EVENT_CONFIG = {
     label: "Equipment Returned",
     description: "Asset checked in and returned to active circulation",
     icon: RotateCcw,
-    markerStyle: "border-emerald-600 bg-emerald-50 text-emerald-700",
+    markerStyle: "border-emerald-600 bg-emerald-50 text-[#2457F5]",
     badgeStyle: "bg-emerald-50 text-emerald-800 border-emerald-200",
   },
   lost: {
@@ -161,7 +161,7 @@ export function AuditTimeline({ events = [], loading = false, isLibrarian = fals
 
               {/* Optional Librarian / Staff remarks (Librarian-only; backend redacts for Members) */}
               {event.notes && (
-                <div className="mt-2 p-2.5 rounded bg-slate-50 border border-slate-200 text-xs text-slate-800 leading-relaxed">
+                <div className="mt-2 p-2.5 rounded bg-[#F8F9FC] border border-[#ECEEF4] text-xs text-slate-800 leading-relaxed">
                   <span className="font-semibold text-slate-600 block text-[11px] mb-0.5">
                     Staff remarks:
                   </span>

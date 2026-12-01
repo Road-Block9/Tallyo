@@ -210,7 +210,7 @@ export function CsvImportModal({ isOpen, onClose, onSuccess }) {
 
             {/* Metrics Pills */}
             <div className="grid grid-cols-3 gap-2 py-1">
-              <div className="bg-slate-50 border border-slate-200 rounded p-2 text-center">
+              <div className="bg-[#F8F9FC] border border-[#ECEEF4] rounded p-2 text-center">
                 <span className="text-[10px] uppercase font-semibold text-slate-500 block">
                   Processed
                 </span>
@@ -219,7 +219,7 @@ export function CsvImportModal({ isOpen, onClose, onSuccess }) {
                 </span>
               </div>
               <div className="bg-emerald-50 border border-emerald-200 rounded p-2 text-center">
-                <span className="text-[10px] uppercase font-semibold text-emerald-700 block">
+                <span className="text-[10px] uppercase font-semibold text-[#2457F5] block">
                   Imported
                 </span>
                 <span className="text-base font-bold text-emerald-800 font-mono tabular-nums">
@@ -297,7 +297,7 @@ export function CsvImportModal({ isOpen, onClose, onSuccess }) {
           /* File Upload Form */
           <form onSubmit={handleSubmit} className="space-y-4">
             {/* Template & Specs Guidance */}
-            <div className="bg-slate-50 border border-slate-200 rounded p-3 space-y-2">
+            <div className="bg-[#F8F9FC] border border-[#ECEEF4] rounded p-3 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-slate-800 flex items-center gap-1.5">
                   <FileSpreadsheet className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
@@ -306,7 +306,7 @@ export function CsvImportModal({ isOpen, onClose, onSuccess }) {
                 <button
                   type="button"
                   onClick={handleDownloadTemplate}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:text-emerald-900 underline"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2457F5] hover:text-emerald-900 underline"
                   title="Download standard CSV header template"
                 >
                   <Download className="h-3 w-3" />

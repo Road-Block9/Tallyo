@@ -10,19 +10,19 @@ export function NotFound() {
 
   return (
     <div className="min-h-[60vh] flex flex-col items-center justify-center p-6 text-center font-sans">
-      <div className="h-12 w-12 rounded-md bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-500 mb-4">
+      <div className="h-14 w-14 rounded-2xl bg-white border border-[#ECEEF4] shadow-[0_2px_10px_rgba(17,24,39,0.03)] flex items-center justify-center text-[#2457F5] mb-4">
         <FileQuestion className="h-6 w-6" aria-hidden="true" />
       </div>
 
-      <span className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-500">
+      <span className="text-xs font-mono font-semibold uppercase tracking-wider text-[#9CA3AF]">
         404 Not Found
       </span>
 
-      <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 mt-1 mb-2">
+      <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#111827] mt-1 mb-2">
         Page does not exist
       </h1>
 
-      <p className="text-sm text-slate-500 max-w-md mb-6 leading-relaxed">
+      <p className="text-sm text-[#6B7280] max-w-md mb-6 leading-relaxed">
         The requested URL was not recognized. Please check the address or return to the main operational workspace.
       </p>
 

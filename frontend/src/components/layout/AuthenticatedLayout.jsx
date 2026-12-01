@@ -36,16 +36,16 @@ export function AuthenticatedLayout() {
   const pageTitle = getContextualTitle(location.pathname);
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
+    <div className="min-h-screen bg-[#F3F5FA] text-[#111827] flex flex-col font-sans">
       {/* Skip to Main Content Link for Keyboard / Screen Reader Navigation */}
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-3 focus:py-2 focus:bg-slate-900 focus:text-white focus:rounded-md focus:text-xs focus:font-semibold focus:shadow-md focus:outline-none focus:ring-2 focus:ring-emerald-400"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-3 focus:py-2 focus:bg-[#2457F5] focus:text-white focus:rounded-full focus:text-xs focus:font-semibold focus:shadow-md focus:outline-none focus:ring-2 focus:ring-white"
       >
         Skip to main content
       </a>
 
-      {/* Persistent Sidebar Navigation */}
+      {/* Mobile Off-Canvas Drawer */}
       <Sidebar
         role={user?.role || "member"}
         overdueCount={overdueCount}
@@ -53,8 +53,8 @@ export function AuthenticatedLayout() {
         onClose={() => setIsSidebarOpen(false)}
       />
 
-      {/* Main Viewport Container */}
-      <div className="lg:pl-60 flex flex-col flex-1 min-w-0">
+      {/* Full-Width Top-Nav Viewport Container (No Desktop Sidebar) */}
+      <div className="flex flex-col flex-1 min-w-0">
         <Header
           title={pageTitle}
           userEmail={user?.email || "user@tallyo.dev"}
@@ -68,7 +68,7 @@ export function AuthenticatedLayout() {
         <main
           id="main-content"
           tabIndex="-1"
-          className="flex-1 p-3.5 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-5 sm:space-y-6 outline-none"
+          className="flex-1 px-4 pb-8 pt-3 sm:px-6 lg:px-8 max-w-[1400px] w-full mx-auto space-y-6 outline-none"
         >
           <Outlet />
         </main>

@@ -117,7 +117,7 @@ export function Modal({
     >
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-slate-900/40 transition-opacity duration-150"
+        className="fixed inset-0 bg-[#16181D]/35 backdrop-blur-[2px] transition-opacity duration-150"
         onClick={closeOnBackdrop ? onClose : undefined}
         aria-hidden="true"
       />
@@ -126,16 +126,16 @@ export function Modal({
       <div
         ref={modalRef}
         tabIndex="-1"
-        className={`relative w-full ${maxWidth} max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] flex flex-col bg-white rounded-md border border-slate-200 shadow-md overflow-hidden z-10 font-sans my-auto outline-none`}
+        className={`relative w-full ${maxWidth} max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] flex flex-col bg-white rounded-[24px] border border-[#ECEEF4] shadow-xl overflow-hidden z-10 font-sans my-auto outline-none`}
       >
         {/* Header */}
-        <div className="flex items-start justify-between px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200 bg-slate-50/50 shrink-0">
+        <div className="flex items-start justify-between px-5 sm:px-6 py-4 border-b border-[#F1F3F9] bg-white shrink-0">
           <div>
-            <h2 id="modal-title" className="text-sm font-bold text-slate-900">
+            <h2 id="modal-title" className="text-base font-bold text-[#111827]">
               {title}
             </h2>
             {description && (
-              <p className="mt-0.5 text-xs text-slate-500 leading-relaxed">
+              <p className="mt-0.5 text-xs text-[#6B7280] leading-relaxed">
                 {description}
               </p>
             )}
@@ -143,7 +143,7 @@ export function Modal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 -mr-1 text-slate-400 hover:text-slate-600 rounded-md hover:bg-slate-100 transition-colors focus:outline-none focus:ring-2 focus:ring-slate-900 min-h-[32px] min-w-[32px] flex items-center justify-center cursor-pointer"
+            className="p-1.5 -mr-1 text-[#9CA3AF] hover:text-[#111827] rounded-full hover:bg-[#F3F5FA] transition-colors focus:outline-none focus:ring-2 focus:ring-[#2457F5] min-h-[32px] min-w-[32px] flex items-center justify-center cursor-pointer"
             aria-label="Close dialog"
           >
             <X className="h-4 w-4" />
@@ -151,7 +151,7 @@ export function Modal({
         </div>
 
         {/* Content */}
-        <div className="p-4 sm:p-5 overflow-y-auto flex-1">{children}</div>
+        <div className="p-5 sm:p-6 overflow-y-auto flex-1">{children}</div>
       </div>
     </div>
   );

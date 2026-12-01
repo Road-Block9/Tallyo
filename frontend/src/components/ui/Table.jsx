@@ -10,7 +10,7 @@ import React from "react";
  */
 
 export function Table({ children, className = "", containerClassName = "", bordered = true, ...props }) {
-  const borderClass = bordered ? "border border-slate-200 rounded-md" : "";
+  const borderClass = bordered ? "border border-[#ECEEF4] rounded-[24px] shadow-[0_2px_10px_rgba(17,24,39,0.03)]" : "";
   return (
     <div className={`w-full overflow-x-auto bg-white ${borderClass} ${containerClassName}`.trim()}>
       <table className={`w-full text-left border-collapse text-sm min-w-[640px] ${className}`} {...props}>
@@ -22,7 +22,7 @@ export function Table({ children, className = "", containerClassName = "", borde
 
 export function TableHeader({ children, className = "", ...props }) {
   return (
-    <thead className={`bg-slate-50/80 border-b border-slate-200 ${className}`} {...props}>
+    <thead className={`bg-[#F8F9FC] border-b border-[#ECEEF4] ${className}`} {...props}>
       {children}
     </thead>
   );
@@ -33,7 +33,7 @@ export function TableHead({ children, className = "", align = "left", ...props }
   return (
     <th
       scope="col"
-      className={`px-4 py-3 text-xs font-semibold text-slate-600 tracking-normal ${alignClass} ${className}`}
+      className={`px-4 py-3.5 text-xs font-semibold text-[#5A6072] tracking-normal ${alignClass} ${className}`}
       {...props}
     >
       {children}
@@ -43,7 +43,7 @@ export function TableHead({ children, className = "", align = "left", ...props }
 
 export function TableBody({ children, className = "", ...props }) {
   return (
-    <tbody className={`divide-y divide-slate-200 bg-white ${className}`} {...props}>
+    <tbody className={`divide-y divide-[#F1F3F9] bg-white ${className}`} {...props}>
       {children}
     </tbody>
   );
@@ -52,8 +52,8 @@ export function TableBody({ children, className = "", ...props }) {
 export function TableRow({ children, className = "", isClickable = false, ...props }) {
   return (
     <tr
-      className={`h-[44px] transition-colors duration-100 ${
-        isClickable ? "cursor-pointer hover:bg-slate-50 active:bg-slate-100" : "hover:bg-slate-50/60"
+      className={`h-[48px] transition-colors duration-100 ${
+        isClickable ? "cursor-pointer hover:bg-[#F4F6FF]/60 active:bg-[#EEF2FF]" : "hover:bg-[#F8F9FC]/70"
       } ${className}`}
       {...props}
     >

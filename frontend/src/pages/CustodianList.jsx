@@ -102,7 +102,7 @@ export function CustodianList() {
 
       {/* Aggregate Metrics Bar */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-white border border-slate-200 rounded-md p-3.5 flex flex-col justify-between">
+        <div className="bg-white border border-[#ECEEF4] rounded-[24px] shadow-[0_2px_10px_rgba(17,24,39,0.03)] p-3.5 flex flex-col justify-between">
           <span className="text-xs font-semibold text-slate-500">
             Eligible Staff
           </span>
@@ -114,7 +114,7 @@ export function CustodianList() {
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-md p-3.5 flex flex-col justify-between">
+        <div className="bg-white border border-[#ECEEF4] rounded-[24px] shadow-[0_2px_10px_rgba(17,24,39,0.03)] p-3.5 flex flex-col justify-between">
           <span className="text-xs font-semibold text-slate-500">
             Total Assigned
           </span>
@@ -126,7 +126,7 @@ export function CustodianList() {
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-md p-3.5 flex flex-col justify-between">
+        <div className="bg-white border border-[#ECEEF4] rounded-[24px] shadow-[0_2px_10px_rgba(17,24,39,0.03)] p-3.5 flex flex-col justify-between">
           <span className="text-xs font-semibold text-slate-500">
             Active Items
           </span>
@@ -134,11 +134,11 @@ export function CustodianList() {
             <span className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
               {summary.activeAssigned}
             </span>
-            <span className="text-[11px] text-emerald-700 font-medium">In circulation</span>
+            <span className="text-[11px] text-[#2457F5] font-medium">In circulation</span>
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-md p-3.5 flex flex-col justify-between">
+        <div className="bg-white border border-[#ECEEF4] rounded-[24px] shadow-[0_2px_10px_rgba(17,24,39,0.03)] p-3.5 flex flex-col justify-between">
           <span className="text-xs font-semibold text-slate-500">
             Archived Items
           </span>
@@ -160,7 +160,7 @@ export function CustodianList() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by custodian email..."
-            className="w-full pl-8 pr-8 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-800 focus:bg-white transition-colors"
+            className="w-full pl-8 pr-8 py-1.5 text-xs bg-[#F8F9FC] border border-[#ECEEF4] rounded text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-slate-800 focus:bg-white transition-colors"
           />
           {searchQuery && (
             <button
@@ -267,7 +267,7 @@ export function CustodianList() {
                 </TableCell>
                 <TableCell align="center">
                   <span className={`font-mono text-xs font-semibold tabular-nums ${
-                    c.active_items_count > 0 ? "text-emerald-700" : "text-slate-400"
+                    c.active_items_count > 0 ? "text-[#2457F5]" : "text-slate-400"
                   }`}>
                     {c.active_items_count}
                   </span>

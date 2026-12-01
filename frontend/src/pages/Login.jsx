@@ -61,30 +61,44 @@ export function Login() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8 font-sans">
+    <div className="min-h-screen bg-[#F3F5FA] flex flex-col justify-center py-12 sm:px-6 lg:px-8 font-sans">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         {/* Brand Header */}
         <div className="flex items-center justify-center gap-2.5 mb-2">
-          <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" aria-hidden="true" />
-          <span className="text-2xl font-bold tracking-tight text-slate-900">Tallyo</span>
+          <span
+            className="h-10 w-10 rounded-full bg-[#2457F5] flex items-center justify-center text-white shadow-sm shrink-0"
+            aria-hidden="true"
+          >
+            <svg
+              className="h-5 w-5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M7 7h10" />
+              <path d="M12 7v11" />
+              <circle cx="12" cy="12" r="9" strokeOpacity="0.35" />
+            </svg>
+          </span>
+          <span className="text-2xl font-bold tracking-tight text-[#111827]">Tallyo</span>
         </div>
-        <p className="text-center text-xs font-semibold uppercase tracking-wider text-slate-500">
-          Equipment Lending Management
-        </p>
-        <h1 className="mt-4 text-center text-xl font-bold tracking-tight text-slate-900">
+        <h1 className="mt-4 text-center text-2xl font-bold tracking-tight text-[#111827]">
           Sign in to your account
         </h1>
       </div>
 
       <div className="mt-6 sm:mx-auto sm:w-full sm:max-w-md px-3 sm:px-0">
-        <div className="bg-white py-7 sm:py-8 px-5 sm:px-8 border border-slate-200 rounded-md shadow-none">
+        <div className="bg-white py-7 sm:py-8 px-5 sm:px-8 border border-[#ECEEF4] rounded-[24px] shadow-[0_2px_12px_rgba(17,24,39,0.04)]">
           {/* Registration Success Banner */}
           {registeredMessage && (
             <div
-              className="mb-5 p-3 rounded bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center gap-2"
+              className="mb-5 p-3 rounded-xl bg-[#ECFCCB] border border-[#D9F99D] text-xs text-[#3F6212] flex items-center gap-2"
               role="status"
             >
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-[#65A30D]" aria-hidden="true" />
               <span>{registeredMessage}</span>
             </div>
           )}
@@ -92,10 +106,10 @@ export function Login() {
           {/* Server Error Alert */}
           {serverError && (
             <div
-              className="mb-5 p-3 rounded bg-red-50 border border-red-200 text-xs text-red-800 flex items-start gap-2"
+              className="mb-5 p-3 rounded-xl bg-[#FFF1F2] border border-[#FECDD3] text-xs text-[#BE123C] flex items-start gap-2"
               role="alert"
             >
-              <AlertCircle className="h-4 w-4 shrink-0 text-red-600 mt-0.5" aria-hidden="true" />
+              <AlertCircle className="h-4 w-4 shrink-0 text-[#F43F5E] mt-0.5" aria-hidden="true" />
               <span>{serverError}</span>
             </div>
           )}
@@ -171,7 +185,7 @@ export function Login() {
               Need an equipment borrowing account?{" "}
               <Link
                 to="/register"
-                className="font-semibold text-emerald-700 hover:text-emerald-800 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 rounded px-1"
+                className="font-semibold text-[#2457F5] hover:text-emerald-800 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 rounded px-1"
               >
                 Register as Member
               </Link>

@@ -10,11 +10,11 @@ export function PageHeader({ title, description, actions, children, className = 
       className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 ${className}`}
     >
       <div className="space-y-1">
-        <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-slate-900">
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#111827]">
           {title}
         </h1>
         {description && (
-          <p className="text-xs sm:text-sm text-slate-500 max-w-3xl leading-relaxed">
+          <p className="text-xs sm:text-sm text-[#6B7280] max-w-3xl leading-relaxed">
             {description}
           </p>
         )}
