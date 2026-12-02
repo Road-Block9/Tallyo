@@ -19,6 +19,18 @@ def _normalize_database_url(url: str | None) -> str | None:
     return url
 
 
+def _parse_trusted_origins(raw: str | None) -> list[str]:
+    """Parse comma-separated explicit origin allowlist, rejecting wildcards."""
+    if not raw:
+        return []
+    origins = []
+    for item in raw.split(","):
+        origin = item.strip().rstrip("/")
+        if origin and origin != "*":
+            origins.append(origin)
+    return origins
+
+
 class Config:
     """Base application configuration."""
 
@@ -62,6 +74,9 @@ class ProductionConfig(Config):
     DEBUG = False
     TESTING = False
     SESSION_COOKIE_SECURE = True
+    TRUST_PROXY_HEADERS = True
+    TRUSTED_ORIGINS = _parse_trusted_origins(os.environ.get("TRUSTED_ORIGINS"))
+    WTF_CSRF_SSL_STRICT = not bool(TRUSTED_ORIGINS)
     SQLALCHEMY_DATABASE_URI = _normalize_database_url(os.environ.get("DATABASE_URL"))
     SQLALCHEMY_ENGINE_OPTIONS = {
         "pool_pre_ping": True,
@@ -73,6 +88,9 @@ class ProductionConfig(Config):
         database_url = _normalize_database_url(os.environ.get("DATABASE_URL"))
         assert database_url, "DATABASE_URL environment variable must be set in production"
         app.config["SQLALCHEMY_DATABASE_URI"] = database_url
+        trusted_origins = _parse_trusted_origins(os.environ.get("TRUSTED_ORIGINS"))
+        app.config["TRUSTED_ORIGINS"] = trusted_origins
+        app.config["WTF_CSRF_SSL_STRICT"] = not bool(trusted_origins)
 
 
 config_by_name = {

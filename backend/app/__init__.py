@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from urllib.parse import urlparse
 
 import click
 from flask import Flask, jsonify, request, send_from_directory
@@ -7,6 +8,7 @@ from flask_login import LoginManager
 from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app.config import config_by_name
 
@@ -34,6 +36,10 @@ def create_app(config_name=None, config_override=None):
         config_cls.init_app(app)
     if config_override:
         app.config.update(config_override)
+
+    # Trust reverse-proxy headers (e.g., Render TLS terminator) when explicitly enabled
+    if app.config.get("TRUST_PROXY_HEADERS"):
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 
     # Initialize extensions with application instance
     db.init_app(app)
@@ -83,6 +89,28 @@ def create_app(config_name=None, config_override=None):
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
         return response
+
+    # Explicit origin/referrer validation for proxied HTTPS deployments (e.g., Vercel rewrite -> Render)
+    @app.before_request
+    def validate_trusted_origin():
+        if not app.config.get("WTF_CSRF_ENABLED", True):
+            return
+        csrf_methods = app.config.get("WTF_CSRF_METHODS", ("POST", "PUT", "PATCH", "DELETE"))
+        if request.method not in csrf_methods:
+            return
+        trusted_origins = app.config.get("TRUSTED_ORIGINS") or []
+        if not request.is_secure or not trusted_origins:
+            return
+
+        source_url = request.headers.get("Origin") or request.referrer
+        if not source_url:
+            raise CSRFError("The referrer or origin header is missing.")
+
+        parsed = urlparse(source_url)
+        source_origin = f"{parsed.scheme}://{parsed.netloc}".rstrip("/")
+        host_origin = f"{request.scheme}://{request.host}".rstrip("/")
+        if source_origin != host_origin and source_origin not in trusted_origins:
+            raise CSRFError("The referrer does not match a trusted origin.")
 
     # Register CLI commands for database connectivity verification
     @app.cli.command("check-db")
