@@ -1,4 +1,4 @@
-# Tallyo — Project Submission
+# Tallyo
 
 ## 1. Project Overview
 
