@@ -65,24 +65,11 @@ export function Login() {
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         {/* Brand Header */}
         <div className="flex items-center justify-center gap-2.5 mb-2">
-          <span
-            className="h-10 w-10 rounded-full bg-[#2457F5] flex items-center justify-center text-white shadow-sm shrink-0"
-            aria-hidden="true"
-          >
-            <svg
-              className="h-5 w-5"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M7 7h10" />
-              <path d="M12 7v11" />
-              <circle cx="12" cy="12" r="9" strokeOpacity="0.35" />
-            </svg>
-          </span>
+          <img
+            src="/tallyo-logo.png"
+            alt="Tallyo logo"
+            className="h-10 w-10 object-contain shrink-0"
+          />
           <span className="text-2xl font-bold tracking-tight text-[#111827]">Tallyo</span>
         </div>
         <h1 className="mt-4 text-center text-2xl font-bold tracking-tight text-[#111827]">
