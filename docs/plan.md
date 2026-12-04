@@ -12,6 +12,7 @@
 | 6 | Quality and Submission | ~2 hours | 🟢 Completed (~1h 40m actual) |
 
 **Total estimated time:** 12 hours
+
 **Total actual time:** ~18 hours 30 minutes (~18.5 hours across Sessions 1–6; ~18–20 hours including post-Module 18 UI redesign and production deployment)
 
 ## Session 1: Project Foundation
