@@ -5,13 +5,14 @@
 | Session | Focus | Estimated Time | Status |
 |---------|-------|---------------|--------|
 | 1 | Project Foundation | ~2 hours | 🟢 Completed (~3h 40m actual) |
-| 2 | Core Lending System | ~2 hours | 🟡 In Progress |
-| 3 | Management Features | ~2 hours | ⬜ Not Started |
-| 4 | Operations and Analytics | ~2 hours | ⬜ Not Started |
-| 5 | Frontend Integration | ~2 hours | ⬜ Not Started |
-| 6 | Quality and Submission | ~2 hours | ⬜ Not Started |
+| 2 | Core Lending System | ~2 hours | 🟢 Completed (~3h 10m actual) |
+| 3 | Management Features | ~2 hours | 🟢 Completed (~2h 05m actual) |
+| 4 | Operations and Analytics | ~2 hours | 🟢 Completed (~2h 45m actual) |
+| 5 | Frontend Integration | ~2 hours | 🟢 Completed (~5h 10m actual) |
+| 6 | Quality and Submission | ~2 hours | 🟢 Completed (~1h 40m actual) |
 
 **Total estimated time:** 12 hours
+**Total actual time:** ~18 hours 30 minutes (~18.5 hours across Sessions 1–6; ~18–20 hours including post-Module 18 UI redesign and production deployment)
 
 ## Session 1: Project Foundation
 
